@@ -19,8 +19,8 @@ from fastapi import APIRouter, Body, HTTPException, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
-from v1.logic.multi_agent_controller import get_orchestrator
-from v1.logic.multi_agent_core import AgentContext
+from v1.logic.social_gateway.graph import gateway_app
+from v1.logic.social_gateway.schemas import UnifiedIncomingMessage
 
 router = APIRouter()
 logger = logging.getLogger("pig_inspection")
@@ -84,51 +84,59 @@ def _build_briefing_intent() -> str:
 # --- 核心执行逻辑 ---
 
 async def _run_growth_curve_via_agent(pig_id: str, trace_id: Optional[str] = None) -> str:
-    """调用智能体调度器执行生长曲线分析任务。"""
-    context = AgentContext(
-        user_id=f"growth_curve_{pig_id}",
-        user_input=_build_growth_curve_intent(pig_id),
-        chat_history=[],
-        metadata={
+    """调用 Social Gateway 执行生长曲线分析任务。"""
+    user_input = _build_growth_curve_intent(pig_id)
+    raw_event = {
+        "channel": "web",
+        "external_user_id": f"growth_curve_{pig_id}",
+        "raw_text": user_input,
+        "metadata": {
             "source": "growth_curve_page",
             "report_type": "growth_curve",
             "pig_id": pig_id,
-        },
-        client_id=trace_id or f"growth_curve_{pig_id}",
-        image_urls=None,
-    )
-    logger.info("growth_curve: routing via orchestrator, pig_id=%s", pig_id)
-    result = await get_orchestrator().execute(context)
+            "trace_id": trace_id or f"growth_curve_{pig_id}"
+        }
+    }
+    logger.info("growth_curve: routing via social gateway, pig_id=%s", pig_id)
+    unified_msg = UnifiedIncomingMessage(**raw_event)
     
-    answer = (result.answer or "").strip()
-    if not result.success or not answer:
-        logger.error("growth_curve execution failed: %s", result.error)
-        return f"error: {result.error or 'agent returned empty answer'}"
-    return answer
+    try:
+        res_state = await gateway_app.ainvoke({"message": unified_msg})
+        answer = res_state.get("final_response", "").strip()
+        if not answer:
+            return "error: gateway returned empty answer"
+        return answer
+    except Exception as e:
+        logger.error("growth_curve execution failed: %s", e)
+        return f"error: {str(e)}"
 
 
 async def _run_briefing_via_agent(trace_id: Optional[str] = None) -> str:
-    """调用智能体调度器生成每日养殖简报。"""
+    """调用 Social Gateway 生成每日养殖简报。"""
     client_id = trace_id or f"briefing_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
-    context = AgentContext(
-        user_id="briefing_system",
-        user_input=_build_briefing_intent(),
-        chat_history=[],
-        metadata={
+    user_input = _build_briefing_intent()
+    raw_event = {
+        "channel": "web",
+        "external_user_id": "briefing_system",
+        "raw_text": user_input,
+        "metadata": {
             "source": "briefing_page",
             "report_type": "daily_briefing",
-        },
-        client_id=client_id,
-        image_urls=None,
-    )
-    logger.info("briefing: routing via orchestrator")
-    result = await get_orchestrator().execute(context)
+            "trace_id": client_id
+        }
+    }
+    logger.info("briefing: routing via social gateway")
+    unified_msg = UnifiedIncomingMessage(**raw_event)
     
-    answer = (result.answer or "").strip()
-    if not result.success or not answer:
-        logger.error("briefing execution failed: %s", result.error)
-        return f"error: {result.error or 'agent returned empty answer'}"
-    return answer
+    try:
+        res_state = await gateway_app.ainvoke({"message": unified_msg})
+        answer = res_state.get("final_response", "").strip()
+        if not answer:
+            return "error: gateway returned empty answer"
+        return answer
+    except Exception as e:
+        logger.error("briefing execution failed: %s", e)
+        return f"error: {str(e)}"
 
 
 # --- 接口端点：生长曲线 ---

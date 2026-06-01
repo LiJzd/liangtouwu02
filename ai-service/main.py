@@ -166,6 +166,22 @@ app.add_middleware(
 app.add_middleware(CORSPreflightMiddleware)
 logger.info("[CORS] 已启用 allow_origin_regex 匹配所有 localhost/127.0.0.1 源")
 
+@app.middleware("http")
+async def check_x_user_id(request: Request, call_next):
+    # 静态资源、接口文档及健康检查放行
+    if request.url.path in ["/docs", "/redoc", "/openapi.json", "/health"] or request.url.path.startswith("/static"):
+        return await call_next(request)
+    
+    x_user_id = request.headers.get("x-user-id")
+    if not x_user_id:
+        logger.warning(f"Unauthorized request to {request.url.path} missing X-User-ID")
+        return JSONResponse(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            content={"code": 401, "message": "Missing X-User-ID header", "timestamp": datetime.now().isoformat()}
+        )
+    return await call_next(request)
+
+
 
 # --- 全局异常处理 ---
 
@@ -215,15 +231,7 @@ async def health_check():
 # --- 业务路由集成 ---
 
 # 生猪检测报告模块
-try:
-    from v1.logic.pig_inspection_controller import router as inspection_router
-    app.include_router(
-        inspection_router,
-        prefix="/api/v1/inspection",
-        tags=["Pig Inspection"]
-    )
-except ImportError as e:
-    logger.warning(f"Failed to load Pig Inspection module: {e}")
+
 
 # 视觉感知推理模块
 try:
@@ -247,27 +255,22 @@ try:
 except ImportError as e:
     logger.warning(f"Failed to load Bot Controller: {e}")
 
-# Central Agent 模块 (V1)
+# Social Gateway 模块
 try:
-    from v1.logic.central_agent_controller import router as central_agent_router
+    from v1.logic.social_gateway.controller import router as gateway_router
     app.include_router(
-        central_agent_router,
-        prefix="/api/v1/agent",
-        tags=["Agent V1"]
+        gateway_router,
+        prefix="/api/v1/gateway",
+        tags=["Social Gateway"]
     )
 except ImportError as e:
-    logger.warning(f"Failed to load Agent V1 module: {e}")
+    logger.warning(f"Failed to load Social Gateway Controller: {e}")
+
+# Central Agent 模块 (V1)
+
 
 # Multi Agent 模块 (V2)
-try:
-    from v1.logic.multi_agent_controller import router as multi_agent_router
-    app.include_router(
-        multi_agent_router,
-        prefix="/api/v1/agent",
-        tags=["Agent V2"]
-    )
-except ImportError as e:
-    logger.warning(f"Failed to load Agent V2 module: {e}")
+
 
 # Agent 调试模块
 try:

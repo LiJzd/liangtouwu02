@@ -1,0 +1,1421 @@
+{
+  "static_analysis": {
+    "multi_agent_core": [
+      {
+        "file": ".\\audit.py",
+        "line": 6,
+        "content": "\"multi_agent_core\","
+      },
+      {
+        "file": ".\\ai-service\\static_check_results.txt",
+        "line": 1,
+        "content": "\\n--- Matches for data_node ---\\nv1\\logic\\growth_prediction_workflow.py:91: async def load_growth_base_data_node(state: GrowthPredictionState) -> dict:\\nv1\\logic\\growth_prediction_workflow.py:92: logger.info(\"Node: load_growth_base_data_node\")\\nv1\\logic\\growth_prediction_workflow.py:117: errors.append({\"node\": \"load_growth_base_data_node\", \"error_type\": type(e).__name__, \"message\": str(e)})\\nv1\\logic\\growth_prediction_workflow.py:354: workflow.add_node(\"load_growth_base_data_node\", load_growth_base_data_node)\\nv1\\logic\\growth_prediction_workflow.py:365: workflow.add_edge(\"extract_growth_request_node\", \"load_growth_base_data_node\")\\nv1\\logic\\growth_prediction_workflow.py:367: workflow.add_conditional_edges(\"load_growth_base_data_node\", check_data_router, {\"insufficient_data_response\": \"insufficient_data_response\", \"fallback_node\": \"fallback_node\", \"baseline_growth_model_node\": \"baseline_growth_model_node\"})\\n\\n--- Matches for AgentExecutor ---\\ndocs\\AGENT_DEBUG_GUIDE.md:154: agent_executor = AgentExecutor(\\nv1\\common\\langchain_compat.py:27: from langchain_classic.agents import create_tool_calling_agent, AgentExecutor\\nv1\\common\\langchain_compat.py:47: create_tool_calling_agent = AgentExecutor = create_react_agent = None\\nv1\\logic\\central_agent_core.py:37: AgentExecutor,\\nv1\\logic\\central_agent_core.py:481: agent_executor = AgentExecutor(\\nv1\\logic\\multi_agent_core.py:30: AgentExecutor,\\nv1\\logic\\multi_agent_core.py:171: # 修改：AgentExecutor 场景下关闭底层流式，由 RichTraceHandler 处理思考过程推送，以规避 DashScope 流式工具调用兼容性报错\\nv1\\logic\\multi_agent_core.py:182: executor = AgentExecutor(agent=agent, tools=tools, verbose=True, max_iterations=max_iterations)\\n\\n--- Matches for create_tool_calling_agent ---\\nv1\\common\\langchain_compat.py:27: from langchain_classic.agents import create_tool_calling_agent, AgentExecutor\\nv1\\common\\langchain_compat.py:47: create_tool_calling_agent = AgentExecutor = create_react_agent = None\\nv1\\logic\\multi_agent_core.py:31: create_tool_calling_agent,\\nv1\\logic\\multi_agent_core.py:181: agent = create_tool_calling_agent(llm, tools, prompt)\\n\\n--- Matches for SupervisorAgent ---\\ndocs\\MULTI_AGENT_GUIDE.md:10: SupervisorAgent (意图路由)\\ndocs\\MULTI_AGENT_GUIDE.md:22: ### 1. SupervisorAgent（调度中心）\\ndocs\\MULTI_AGENT_GUIDE.md:38: supervisor = SupervisorAgent()\\ndocs\\MULTI_AGENT_GUIDE.md:227: 编辑 `SupervisorAgent._rule_based_route()`：\\nv1\\logic\\diagnose_report.md:341: - **`class SupervisorAgent`**：包含方法 -> `__init__()`, `route()`, `_llm_route()`\\nv1\\logic\\multi_agent_core.py:70: class SupervisorAgent:\\nv1\\logic\\multi_agent_core.py:726: self.supervisor = SupervisorAgent()\\n\\n--- Matches for WorkerAgent ---\\ndocs\\MULTI_AGENT_GUIDE.md:43: ### 2. WorkerAgent（专家基类）\\ndocs\\MULTI_AGENT_GUIDE.md:187: 1. 继承 `WorkerAgent` 基类\\ndocs\\MULTI_AGENT_GUIDE.md:194: class FeedAgent(WorkerAgent):\\nv1\\logic\\diagnose_report.md:342: - **`class WorkerAgent`**：包含方法 -> `__init__()`, `get_tools()`, `_get_llm_config()`, `execute()`\\nv1\\logic\\multi_agent_core.py:152: class WorkerAgent(ABC):\\nv1\\logic\\multi_agent_core.py:194: class VetAgent(WorkerAgent):\\nv1\\logic\\multi_agent_core.py:485: class DataAgent(WorkerAgent):\\nv1\\logic\\multi_agent_core.py:529: class PerceptionAgent(WorkerAgent):\\nv1\\logic\\multi_agent_core.py:537: class GrowthCurveAgent(WorkerAgent):\\nv1\\logic\\multi_agent_core.py:565: class HardwareAgent(WorkerAgent):\\nv1\\logic\\multi_agent_core.py:677: class BriefingAgent(WorkerAgent):\\n\\n--- Matches for central_agent_core ---\\ndocs\\AGENT_DEBUG_GUIDE.md:151: # v1/logic/central_agent_core.py\\ntests\\test_architecture_isolation.py:17: 断言新的 workflow 文件绝对不能 import multi_agent_core 或 central_agent_core。\\ntests\\test_architecture_isolation.py:28: assert \"central_agent_core\" not in content, f\"{os.path.basename(wf)} 中违规引用了 central_agent_core\"\\nv1\\logic\\central_agent_controller.py:8: from v1.logic.central_agent_core import generate_reply\\nv1\\logic\\diagnose_report.md:21: | `central_agent_core.py` | 22.97 | 658 | 1 | 14 | 0 | 1 | 🟡 中度耦合 (Medium) |\\nv1\\logic\\diagnose_report.md:36: - **`central_agent_core.py`** (658 行, 22.97 KB)\\nv1\\logic\\diagnose_report.md:256: ### 📄 3.10 `central_agent_core.py`\\nv1\\logic\\diagnose_report.md:257: - **物理路径**：`c:\\Users\\lost\\Desktop\\两头乌\\ai-service\\v1\\logic\\central_agent_core.py`\\nv1\\logic\\multi_agent_controller.py:227: from v1.logic.central_agent_core import _call_llm\\n\\n--- Matches for multi_agent_core ---\\ntests\\test_architecture_isolation.py:15: def test_workflows_do_not_import_multi_agent_core():\\ntests\\test_architecture_isolation.py:17: 断言新的 workflow 文件绝对不能 import multi_agent_core 或 central_agent_core。\\ntests\\test_architecture_isolation.py:27: assert \"multi_agent_core\" not in content, f\"{os.path.basename(wf)} 中违规引用了 multi_agent_core\"\\nv1\\logic\\agent_simulation_service.py:19: from v1.logic.multi_agent_core import AgentContext, MultiAgentOrchestrator\\nv1\\logic\\diagnose_report.md:8: 以下表格展示了递归扫描的所有 Python 文件的基本物理度量以及对核心组件（`multi_agent_core` 和 `bot_tools`）的耦合情况：\\nv1\\logic\\diagnose_report.md:10: | 文件名 | 大小 (KB) | 物理行数 | 定义的类数 | 定义的顶级函数数 | `multi_agent_core` 强引用数 | `bot_tools` 强引用数 | 耦合评级 |\\nv1\\logic\\diagnose_report.md:24: | `multi_agent_core.py` | 71.5 | 1215 | 12 | 3 | 0 | 15 | 🔴 高度耦合 (High 🚨) |\\nv1\\logic\\diagnose_report.md:37: - **`multi_agent_core.py`** (1215 行, 71.5 KB)\\nv1\\logic\\diagnose_report.md:42: 以下文件与 `multi_agent_core` 或 `bot_tools` 存在严重的强引用耦合。直接引用具体实体（如类、函数）会导致“修改连锁反应 (Ripple Effect)”，增加系统脆弱性：\\nv1\\logic\\diagnose_report.md:44: - **`multi_agent_core.py`**：引用 `multi_agent_core` 共 0 次，引用 `bot_tools` 共 15 次。\\nv1\\logic\\diagnose_report.md:50: - **⚠️ 核心引用**：`multi_agent_core.py` ➡️ `bot_tools.py` 单向直接引用。\\nv1\\logic\\diagnose_report.md:68: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:88: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:104: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:123: | 41 | `multi_agent_core` | Class | `MultiAgentOrchestrator` | `_ORCHESTRATOR: Optional[MultiAgentOrchestrator] = None` |\\nv1\\logic\\diagnose_report.md:124: | 45 | `multi_agent_core` | Class | `MultiAgentOrchestrator` | `def get_orchestrator() -&gt; MultiAgentOrchestrator:` |\\nv1\\logic\\diagnose_report.md:125: | 48 | `multi_agent_core` | Class | `MultiAgentOrchestrator` | `_ORCHESTRATOR = MultiAgentOrchestrator()` |\\nv1\\logic\\diagnose_report.md:126: | 113 | `multi_agent_core` | Class | `AgentContext` | `context = AgentContext(` |\\nv1\\logic\\diagnose_report.md:165: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:183: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:199: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:238: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:253: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:303: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:324: | 26 | `multi_agent_core` | Class | `MultiAgentOrchestrator` | `_orchestrator: MultiAgentOrchestrator \\| None = None` |\\nv1\\logic\\diagnose_report.md:325: | 29 | `multi_agent_core` | Class | `MultiAgentOrchestrator` | `def get_orchestrator() -&gt; MultiAgentOrchestrator:` |\\nv1\\logic\\diagnose_report.md:326: | 33 | `multi_agent_core` | Class | `MultiAgentOrchestrator` | `_orchestrator = MultiAgentOrchestrator()` |\\nv1\\logic\\diagnose_report.md:327: | 147 | `multi_agent_core` | Class | `AgentContext` | `context = AgentContext(` |\\nv1\\logic\\diagnose_report.md:328: | 165 | `multi_agent_core` | Class | `AgentResult` | `result = AgentResult(` |\\nv1\\logic\\diagnose_report.md:331: ### 📄 3.13 `multi_agent_core.py`\\nv1\\logic\\diagnose_report.md:332: - **物理路径**：`c:\\Users\\lost\\Desktop\\两头乌\\ai-service\\v1\\logic\\multi_agent_core.py`\\nv1\\logic\\diagnose_report.md:402: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:431: | 88 | `multi_agent_core` | Class | `AgentContext` | `context = AgentContext(` |\\nv1\\logic\\diagnose_report.md:432: | 113 | `multi_agent_core` | Class | `AgentContext` | `context = AgentContext(` |\\nv1\\logic\\diagnose_report.md:449: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:459: - **现状**：各模块在需要调用某些 Bot 智能体或工具时，通过直接 `from multi_agent_core import ...` 或 `from bot_tools import ...` 强引用具体实体，造成强耦合。\\nv1\\logic\\diagnose_report.md:462: 2. 在 `multi_agent_core` 中只提供抽象的 `BaseAgent` 定义，各个具体智能体（如 `BotAgent`）启动时**动态注册**到 `AgentRegistry` 中。\\nv1\\logic\\diagnose_report.md:469: 2. Controller 不直接引用 `multi_agent_core` 的具体对象，而是依赖 `IAgentService` 接口，通过构造函数注入（Dependency Injection）方式传入具体实现。\\nv1\\logic\\diagnose_report.md:473: 1. **层级切分**：将 `bot_tools` 和 `multi_agent_core` 中互相引用的部分进行分层。通常，底层的工具集不应该知道上层的智能体逻辑；如果工具需要智能体协作，应通过回调函数（Callback）或事件通知（Event Emitter）方式进行异步松耦合交互。\\nv1\\logic\\multi_agent_controller.py:21: from v1.logic.multi_agent_core import AgentContext, MultiAgentOrchestrator, AgentResult\\nv1\\logic\\pig_inspection_controller.py:23: from v1.logic.multi_agent_core import AgentContext\\n\\n--- Matches for bot_agent ---\\nv1\\logic\\bot_agent_archive_deprecated.py:11: logger = logging.getLogger(\"bot_agent\")\\nv1\\logic\\bot_controller.py:12: # from v1.logic.bot_agent import handle_message  # 弃用旧版 Agent\\nv1\\logic\\diagnose_report.md:16: | `bot_agent.py` | 15.82 | 470 | 0 | 24 | 0 | 0 | 🟢 极松耦合 (Low) |\\nv1\\logic\\diagnose_report.md:130: ### 📄 3.5 `bot_agent.py`\\nv1\\logic\\diagnose_report.md:131: - **物理路径**：`c:\\Users\\lost\\Desktop\\两头乌\\ai-service\\v1\\logic\\bot_agent.py`\\n\\n--- Matches for /api/v1/agent/chat/v2 ---\\ntest_endpoints.py:27: \"http://localhost:8000/api/v1/agent/chat/v2\",\\ndocs\\GROWTH_CURVE_USAGE.md:37: curl -X POST \"http://localhost:8000/api/v1/agent/chat/v2\" \\\\ndocs\\GROWTH_CURVE_USAGE.md:254: const response = await axios.post('/api/v1/agent/chat/v2', {\\ndocs\\MULTI_AGENT_GUIDE.md:147: **端点**：`POST /api/v1/agent/chat/v2`\\ndocs\\MULTI_AGENT_GUIDE.md:356: curl -X POST http://localhost:8000/api/v1/agent/chat/v2 \\\\ntests\\test_architecture_isolation.py:51: response = client.post(\"/api/v1/agent/chat/v2\", json=payload)\\ntests\\test_multi_agent.py:12: url = \"http://localhost:8000/api/v1/agent/chat/v2\"\\ntests\\test_unified_gateway.py:18: 测试 Web 前端入口 (/api/v1/agent/chat/v2) 是否已成功转发至 Social Gateway，\\ntests\\test_unified_gateway.py:40: response = await client.post(\"/api/v1/agent/chat/v2\", json=payload)\\n\\n--- Matches for DashScopeNativeChat ---\\ntests\\test_daily_briefing_workflow.py:58: monkeypatch.setattr(\"v1.logic.daily_briefing_workflow.DashScopeNativeChat\", MockLLM)\\ntests\\test_disease_workflow.py:19: patch(\"v1.common.llm_client.DashScopeNativeChat.ainvoke\", new_callable=AsyncMock) as m5:\\nv1\\common\\llm_client.py:80: class DashScopeNativeChat(BaseChatModel):\\nv1\\logic\\daily_briefing_workflow.py:22: from v1.common.llm_client import DashScopeNativeChat\\nv1\\logic\\daily_briefing_workflow.py:203: llm = DashScopeNativeChat(model=model, api_key=api_key, streaming=False)\\nv1\\logic\\diagnose_report.md:338: - **`class DashScopeNativeChat`**：包含方法 -> `__init__()`, `bind_tools()`, `_format_messages()`, `_astream()`, `_agenerate()`, `_generate()`, `_llm_type()`\\nv1\\logic\\disease_analysis_workflow.py:14: from v1.common.llm_client import DashScopeNativeChat\\nv1\\logic\\disease_analysis_workflow.py:76: return DashScopeNativeChat(model=model, api_key=api_key, streaming=False)\\nv1\\logic\\growth_prediction_workflow.py:14: from v1.common.llm_client import DashScopeNativeChat\\nv1\\logic\\growth_prediction_workflow.py:61: return DashScopeNativeChat(streaming=False)\\nv1\\logic\\multi_agent_core.py:47: # DashScopeNativeChat 已经抽离到 v1.common.llm_client\\nv1\\logic\\multi_agent_core.py:172: from v1.common.llm_client import DashScopeNativeChat\\nv1\\logic\\multi_agent_core.py:173: llm = DashScopeNativeChat(model=self.model, api_key=self.api_key, streaming=False)\\n"
+      },
+      {
+        "file": ".\\ai-service\\tests\\test_architecture_isolation.py",
+        "line": 15,
+        "content": "def test_workflows_do_not_import_multi_agent_core():"
+      },
+      {
+        "file": ".\\ai-service\\tests\\test_architecture_isolation.py",
+        "line": 17,
+        "content": "断言新的 workflow 文件绝对不能 import multi_agent_core 或 central_agent_core。"
+      },
+      {
+        "file": ".\\ai-service\\tests\\test_architecture_isolation.py",
+        "line": 27,
+        "content": "assert \"multi_agent_core\" not in content, f\"{os.path.basename(wf)} 中违规引用了 multi_agent_core\""
+      },
+      {
+        "file": ".\\ai-service\\v1\\logic\\diagnose_report.md",
+        "line": 8,
+        "content": "以下表格展示了递归扫描的所有 Python 文件的基本物理度量以及对核心组件（`multi_agent_core` 和 `bot_tools`）的耦合情况："
+      },
+      {
+        "file": ".\\ai-service\\v1\\logic\\diagnose_report.md",
+        "line": 10,
+        "content": "| 文件名 | 大小 (KB) | 物理行数 | 定义的类数 | 定义的顶级函数数 | `multi_agent_core` 强引用数 | `bot_tools` 强引用数 | 耦合评级 |"
+      },
+      {
+        "file": ".\\ai-service\\v1\\logic\\diagnose_report.md",
+        "line": 24,
+        "content": "| `multi_agent_core.py` | 71.5 | 1215 | 12 | 3 | 0 | 15 | 🔴 高度耦合 (High 🚨) |"
+      },
+      {
+        "file": ".\\ai-service\\v1\\logic\\diagnose_report.md",
+        "line": 37,
+        "content": "- **`multi_agent_core.py`** (1215 行, 71.5 KB)"
+      },
+      {
+        "file": ".\\ai-service\\v1\\logic\\diagnose_report.md",
+        "line": 42,
+        "content": "以下文件与 `multi_agent_core` 或 `bot_tools` 存在严重的强引用耦合。直接引用具体实体（如类、函数）会导致“修改连锁反应 (Ripple Effect)”，增加系统脆弱性："
+      },
+      {
+        "file": ".\\ai-service\\v1\\logic\\diagnose_report.md",
+        "line": 44,
+        "content": "- **`multi_agent_core.py`**：引用 `multi_agent_core` 共 0 次，引用 `bot_tools` 共 15 次。"
+      },
+      {
+        "file": ".\\ai-service\\v1\\logic\\diagnose_report.md",
+        "line": 50,
+        "content": "- **⚠️ 核心引用**：`multi_agent_core.py` ➡️ `bot_tools.py` 单向直接引用。"
+      },
+      {
+        "file": ".\\ai-service\\v1\\logic\\diagnose_report.md",
+        "line": 68,
+        "content": "🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。"
+      },
+      {
+        "file": ".\\ai-service\\v1\\logic\\diagnose_report.md",
+        "line": 88,
+        "content": "🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。"
+      },
+      {
+        "file": ".\\ai-service\\v1\\logic\\diagnose_report.md",
+        "line": 104,
+        "content": "🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。"
+      },
+      {
+        "file": ".\\ai-service\\v1\\logic\\diagnose_report.md",
+        "line": 123,
+        "content": "| 41 | `multi_agent_core` | Class | `MultiAgentOrchestrator` | `_ORCHESTRATOR: Optional[MultiAgentOrchestrator] = None` |"
+      },
+      {
+        "file": ".\\ai-service\\v1\\logic\\diagnose_report.md",
+        "line": 124,
+        "content": "| 45 | `multi_agent_core` | Class | `MultiAgentOrchestrator` | `def get_orchestrator() -&gt; MultiAgentOrchestrator:` |"
+      },
+      {
+        "file": ".\\ai-service\\v1\\logic\\diagnose_report.md",
+        "line": 125,
+        "content": "| 48 | `multi_agent_core` | Class | `MultiAgentOrchestrator` | `_ORCHESTRATOR = MultiAgentOrchestrator()` |"
+      },
+      {
+        "file": ".\\ai-service\\v1\\logic\\diagnose_report.md",
+        "line": 126,
+        "content": "| 113 | `multi_agent_core` | Class | `AgentContext` | `context = AgentContext(` |"
+      },
+      {
+        "file": ".\\ai-service\\v1\\logic\\diagnose_report.md",
+        "line": 165,
+        "content": "🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。"
+      },
+      {
+        "file": ".\\ai-service\\v1\\logic\\diagnose_report.md",
+        "line": 183,
+        "content": "🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。"
+      },
+      {
+        "file": ".\\ai-service\\v1\\logic\\diagnose_report.md",
+        "line": 199,
+        "content": "🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。"
+      },
+      {
+        "file": ".\\ai-service\\v1\\logic\\diagnose_report.md",
+        "line": 238,
+        "content": "🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。"
+      },
+      {
+        "file": ".\\ai-service\\v1\\logic\\diagnose_report.md",
+        "line": 253,
+        "content": "🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。"
+      },
+      {
+        "file": ".\\ai-service\\v1\\logic\\diagnose_report.md",
+        "line": 303,
+        "content": "🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。"
+      },
+      {
+        "file": ".\\ai-service\\v1\\logic\\diagnose_report.md",
+        "line": 324,
+        "content": "| 26 | `multi_agent_core` | Class | `MultiAgentOrchestrator` | `_orchestrator: MultiAgentOrchestrator \\| None = None` |"
+      },
+      {
+        "file": ".\\ai-service\\v1\\logic\\diagnose_report.md",
+        "line": 325,
+        "content": "| 29 | `multi_agent_core` | Class | `MultiAgentOrchestrator` | `def get_orchestrator() -&gt; MultiAgentOrchestrator:` |"
+      },
+      {
+        "file": ".\\ai-service\\v1\\logic\\diagnose_report.md",
+        "line": 326,
+        "content": "| 33 | `multi_agent_core` | Class | `MultiAgentOrchestrator` | `_orchestrator = MultiAgentOrchestrator()` |"
+      },
+      {
+        "file": ".\\ai-service\\v1\\logic\\diagnose_report.md",
+        "line": 327,
+        "content": "| 147 | `multi_agent_core` | Class | `AgentContext` | `context = AgentContext(` |"
+      },
+      {
+        "file": ".\\ai-service\\v1\\logic\\diagnose_report.md",
+        "line": 328,
+        "content": "| 165 | `multi_agent_core` | Class | `AgentResult` | `result = AgentResult(` |"
+      },
+      {
+        "file": ".\\ai-service\\v1\\logic\\diagnose_report.md",
+        "line": 331,
+        "content": "### 📄 3.13 `multi_agent_core.py`"
+      },
+      {
+        "file": ".\\ai-service\\v1\\logic\\diagnose_report.md",
+        "line": 332,
+        "content": "- **物理路径**：`c:\\Users\\lost\\Desktop\\两头乌\\ai-service\\v1\\logic\\multi_agent_core.py`"
+      },
+      {
+        "file": ".\\ai-service\\v1\\logic\\diagnose_report.md",
+        "line": 402,
+        "content": "🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。"
+      },
+      {
+        "file": ".\\ai-service\\v1\\logic\\diagnose_report.md",
+        "line": 431,
+        "content": "| 88 | `multi_agent_core` | Class | `AgentContext` | `context = AgentContext(` |"
+      },
+      {
+        "file": ".\\ai-service\\v1\\logic\\diagnose_report.md",
+        "line": 432,
+        "content": "| 113 | `multi_agent_core` | Class | `AgentContext` | `context = AgentContext(` |"
+      },
+      {
+        "file": ".\\ai-service\\v1\\logic\\diagnose_report.md",
+        "line": 449,
+        "content": "🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。"
+      },
+      {
+        "file": ".\\ai-service\\v1\\logic\\diagnose_report.md",
+        "line": 459,
+        "content": "- **现状**：各模块在需要调用某些 Bot 智能体或工具时，通过直接 `from multi_agent_core import ...` 或 `from bot_tools import ...` 强引用具体实体，造成强耦合。"
+      },
+      {
+        "file": ".\\ai-service\\v1\\logic\\diagnose_report.md",
+        "line": 462,
+        "content": "2. 在 `multi_agent_core` 中只提供抽象的 `BaseAgent` 定义，各个具体智能体（如 `BotAgent`）启动时**动态注册**到 `AgentRegistry` 中。"
+      },
+      {
+        "file": ".\\ai-service\\v1\\logic\\diagnose_report.md",
+        "line": 469,
+        "content": "2. Controller 不直接引用 `multi_agent_core` 的具体对象，而是依赖 `IAgentService` 接口，通过构造函数注入（Dependency Injection）方式传入具体实现。"
+      },
+      {
+        "file": ".\\ai-service\\v1\\logic\\diagnose_report.md",
+        "line": 473,
+        "content": "1. **层级切分**：将 `bot_tools` 和 `multi_agent_core` 中互相引用的部分进行分层。通常，底层的工具集不应该知道上层的智能体逻辑；如果工具需要智能体协作，应通过回调函数（Callback）或事件通知（Event Emitter）方式进行异步松耦合交互。"
+      }
+    ],
+    "central_agent_core": [
+      {
+        "file": ".\\audit.py",
+        "line": 7,
+        "content": "\"central_agent_core\","
+      },
+      {
+        "file": ".\\ai-service\\static_check_results.txt",
+        "line": 1,
+        "content": "\\n--- Matches for data_node ---\\nv1\\logic\\growth_prediction_workflow.py:91: async def load_growth_base_data_node(state: GrowthPredictionState) -> dict:\\nv1\\logic\\growth_prediction_workflow.py:92: logger.info(\"Node: load_growth_base_data_node\")\\nv1\\logic\\growth_prediction_workflow.py:117: errors.append({\"node\": \"load_growth_base_data_node\", \"error_type\": type(e).__name__, \"message\": str(e)})\\nv1\\logic\\growth_prediction_workflow.py:354: workflow.add_node(\"load_growth_base_data_node\", load_growth_base_data_node)\\nv1\\logic\\growth_prediction_workflow.py:365: workflow.add_edge(\"extract_growth_request_node\", \"load_growth_base_data_node\")\\nv1\\logic\\growth_prediction_workflow.py:367: workflow.add_conditional_edges(\"load_growth_base_data_node\", check_data_router, {\"insufficient_data_response\": \"insufficient_data_response\", \"fallback_node\": \"fallback_node\", \"baseline_growth_model_node\": \"baseline_growth_model_node\"})\\n\\n--- Matches for AgentExecutor ---\\ndocs\\AGENT_DEBUG_GUIDE.md:154: agent_executor = AgentExecutor(\\nv1\\common\\langchain_compat.py:27: from langchain_classic.agents import create_tool_calling_agent, AgentExecutor\\nv1\\common\\langchain_compat.py:47: create_tool_calling_agent = AgentExecutor = create_react_agent = None\\nv1\\logic\\central_agent_core.py:37: AgentExecutor,\\nv1\\logic\\central_agent_core.py:481: agent_executor = AgentExecutor(\\nv1\\logic\\multi_agent_core.py:30: AgentExecutor,\\nv1\\logic\\multi_agent_core.py:171: # 修改：AgentExecutor 场景下关闭底层流式，由 RichTraceHandler 处理思考过程推送，以规避 DashScope 流式工具调用兼容性报错\\nv1\\logic\\multi_agent_core.py:182: executor = AgentExecutor(agent=agent, tools=tools, verbose=True, max_iterations=max_iterations)\\n\\n--- Matches for create_tool_calling_agent ---\\nv1\\common\\langchain_compat.py:27: from langchain_classic.agents import create_tool_calling_agent, AgentExecutor\\nv1\\common\\langchain_compat.py:47: create_tool_calling_agent = AgentExecutor = create_react_agent = None\\nv1\\logic\\multi_agent_core.py:31: create_tool_calling_agent,\\nv1\\logic\\multi_agent_core.py:181: agent = create_tool_calling_agent(llm, tools, prompt)\\n\\n--- Matches for SupervisorAgent ---\\ndocs\\MULTI_AGENT_GUIDE.md:10: SupervisorAgent (意图路由)\\ndocs\\MULTI_AGENT_GUIDE.md:22: ### 1. SupervisorAgent（调度中心）\\ndocs\\MULTI_AGENT_GUIDE.md:38: supervisor = SupervisorAgent()\\ndocs\\MULTI_AGENT_GUIDE.md:227: 编辑 `SupervisorAgent._rule_based_route()`：\\nv1\\logic\\diagnose_report.md:341: - **`class SupervisorAgent`**：包含方法 -> `__init__()`, `route()`, `_llm_route()`\\nv1\\logic\\multi_agent_core.py:70: class SupervisorAgent:\\nv1\\logic\\multi_agent_core.py:726: self.supervisor = SupervisorAgent()\\n\\n--- Matches for WorkerAgent ---\\ndocs\\MULTI_AGENT_GUIDE.md:43: ### 2. WorkerAgent（专家基类）\\ndocs\\MULTI_AGENT_GUIDE.md:187: 1. 继承 `WorkerAgent` 基类\\ndocs\\MULTI_AGENT_GUIDE.md:194: class FeedAgent(WorkerAgent):\\nv1\\logic\\diagnose_report.md:342: - **`class WorkerAgent`**：包含方法 -> `__init__()`, `get_tools()`, `_get_llm_config()`, `execute()`\\nv1\\logic\\multi_agent_core.py:152: class WorkerAgent(ABC):\\nv1\\logic\\multi_agent_core.py:194: class VetAgent(WorkerAgent):\\nv1\\logic\\multi_agent_core.py:485: class DataAgent(WorkerAgent):\\nv1\\logic\\multi_agent_core.py:529: class PerceptionAgent(WorkerAgent):\\nv1\\logic\\multi_agent_core.py:537: class GrowthCurveAgent(WorkerAgent):\\nv1\\logic\\multi_agent_core.py:565: class HardwareAgent(WorkerAgent):\\nv1\\logic\\multi_agent_core.py:677: class BriefingAgent(WorkerAgent):\\n\\n--- Matches for central_agent_core ---\\ndocs\\AGENT_DEBUG_GUIDE.md:151: # v1/logic/central_agent_core.py\\ntests\\test_architecture_isolation.py:17: 断言新的 workflow 文件绝对不能 import multi_agent_core 或 central_agent_core。\\ntests\\test_architecture_isolation.py:28: assert \"central_agent_core\" not in content, f\"{os.path.basename(wf)} 中违规引用了 central_agent_core\"\\nv1\\logic\\central_agent_controller.py:8: from v1.logic.central_agent_core import generate_reply\\nv1\\logic\\diagnose_report.md:21: | `central_agent_core.py` | 22.97 | 658 | 1 | 14 | 0 | 1 | 🟡 中度耦合 (Medium) |\\nv1\\logic\\diagnose_report.md:36: - **`central_agent_core.py`** (658 行, 22.97 KB)\\nv1\\logic\\diagnose_report.md:256: ### 📄 3.10 `central_agent_core.py`\\nv1\\logic\\diagnose_report.md:257: - **物理路径**：`c:\\Users\\lost\\Desktop\\两头乌\\ai-service\\v1\\logic\\central_agent_core.py`\\nv1\\logic\\multi_agent_controller.py:227: from v1.logic.central_agent_core import _call_llm\\n\\n--- Matches for multi_agent_core ---\\ntests\\test_architecture_isolation.py:15: def test_workflows_do_not_import_multi_agent_core():\\ntests\\test_architecture_isolation.py:17: 断言新的 workflow 文件绝对不能 import multi_agent_core 或 central_agent_core。\\ntests\\test_architecture_isolation.py:27: assert \"multi_agent_core\" not in content, f\"{os.path.basename(wf)} 中违规引用了 multi_agent_core\"\\nv1\\logic\\agent_simulation_service.py:19: from v1.logic.multi_agent_core import AgentContext, MultiAgentOrchestrator\\nv1\\logic\\diagnose_report.md:8: 以下表格展示了递归扫描的所有 Python 文件的基本物理度量以及对核心组件（`multi_agent_core` 和 `bot_tools`）的耦合情况：\\nv1\\logic\\diagnose_report.md:10: | 文件名 | 大小 (KB) | 物理行数 | 定义的类数 | 定义的顶级函数数 | `multi_agent_core` 强引用数 | `bot_tools` 强引用数 | 耦合评级 |\\nv1\\logic\\diagnose_report.md:24: | `multi_agent_core.py` | 71.5 | 1215 | 12 | 3 | 0 | 15 | 🔴 高度耦合 (High 🚨) |\\nv1\\logic\\diagnose_report.md:37: - **`multi_agent_core.py`** (1215 行, 71.5 KB)\\nv1\\logic\\diagnose_report.md:42: 以下文件与 `multi_agent_core` 或 `bot_tools` 存在严重的强引用耦合。直接引用具体实体（如类、函数）会导致“修改连锁反应 (Ripple Effect)”，增加系统脆弱性：\\nv1\\logic\\diagnose_report.md:44: - **`multi_agent_core.py`**：引用 `multi_agent_core` 共 0 次，引用 `bot_tools` 共 15 次。\\nv1\\logic\\diagnose_report.md:50: - **⚠️ 核心引用**：`multi_agent_core.py` ➡️ `bot_tools.py` 单向直接引用。\\nv1\\logic\\diagnose_report.md:68: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:88: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:104: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:123: | 41 | `multi_agent_core` | Class | `MultiAgentOrchestrator` | `_ORCHESTRATOR: Optional[MultiAgentOrchestrator] = None` |\\nv1\\logic\\diagnose_report.md:124: | 45 | `multi_agent_core` | Class | `MultiAgentOrchestrator` | `def get_orchestrator() -&gt; MultiAgentOrchestrator:` |\\nv1\\logic\\diagnose_report.md:125: | 48 | `multi_agent_core` | Class | `MultiAgentOrchestrator` | `_ORCHESTRATOR = MultiAgentOrchestrator()` |\\nv1\\logic\\diagnose_report.md:126: | 113 | `multi_agent_core` | Class | `AgentContext` | `context = AgentContext(` |\\nv1\\logic\\diagnose_report.md:165: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:183: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:199: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:238: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:253: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:303: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:324: | 26 | `multi_agent_core` | Class | `MultiAgentOrchestrator` | `_orchestrator: MultiAgentOrchestrator \\| None = None` |\\nv1\\logic\\diagnose_report.md:325: | 29 | `multi_agent_core` | Class | `MultiAgentOrchestrator` | `def get_orchestrator() -&gt; MultiAgentOrchestrator:` |\\nv1\\logic\\diagnose_report.md:326: | 33 | `multi_agent_core` | Class | `MultiAgentOrchestrator` | `_orchestrator = MultiAgentOrchestrator()` |\\nv1\\logic\\diagnose_report.md:327: | 147 | `multi_agent_core` | Class | `AgentContext` | `context = AgentContext(` |\\nv1\\logic\\diagnose_report.md:328: | 165 | `multi_agent_core` | Class | `AgentResult` | `result = AgentResult(` |\\nv1\\logic\\diagnose_report.md:331: ### 📄 3.13 `multi_agent_core.py`\\nv1\\logic\\diagnose_report.md:332: - **物理路径**：`c:\\Users\\lost\\Desktop\\两头乌\\ai-service\\v1\\logic\\multi_agent_core.py`\\nv1\\logic\\diagnose_report.md:402: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:431: | 88 | `multi_agent_core` | Class | `AgentContext` | `context = AgentContext(` |\\nv1\\logic\\diagnose_report.md:432: | 113 | `multi_agent_core` | Class | `AgentContext` | `context = AgentContext(` |\\nv1\\logic\\diagnose_report.md:449: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:459: - **现状**：各模块在需要调用某些 Bot 智能体或工具时，通过直接 `from multi_agent_core import ...` 或 `from bot_tools import ...` 强引用具体实体，造成强耦合。\\nv1\\logic\\diagnose_report.md:462: 2. 在 `multi_agent_core` 中只提供抽象的 `BaseAgent` 定义，各个具体智能体（如 `BotAgent`）启动时**动态注册**到 `AgentRegistry` 中。\\nv1\\logic\\diagnose_report.md:469: 2. Controller 不直接引用 `multi_agent_core` 的具体对象，而是依赖 `IAgentService` 接口，通过构造函数注入（Dependency Injection）方式传入具体实现。\\nv1\\logic\\diagnose_report.md:473: 1. **层级切分**：将 `bot_tools` 和 `multi_agent_core` 中互相引用的部分进行分层。通常，底层的工具集不应该知道上层的智能体逻辑；如果工具需要智能体协作，应通过回调函数（Callback）或事件通知（Event Emitter）方式进行异步松耦合交互。\\nv1\\logic\\multi_agent_controller.py:21: from v1.logic.multi_agent_core import AgentContext, MultiAgentOrchestrator, AgentResult\\nv1\\logic\\pig_inspection_controller.py:23: from v1.logic.multi_agent_core import AgentContext\\n\\n--- Matches for bot_agent ---\\nv1\\logic\\bot_agent_archive_deprecated.py:11: logger = logging.getLogger(\"bot_agent\")\\nv1\\logic\\bot_controller.py:12: # from v1.logic.bot_agent import handle_message  # 弃用旧版 Agent\\nv1\\logic\\diagnose_report.md:16: | `bot_agent.py` | 15.82 | 470 | 0 | 24 | 0 | 0 | 🟢 极松耦合 (Low) |\\nv1\\logic\\diagnose_report.md:130: ### 📄 3.5 `bot_agent.py`\\nv1\\logic\\diagnose_report.md:131: - **物理路径**：`c:\\Users\\lost\\Desktop\\两头乌\\ai-service\\v1\\logic\\bot_agent.py`\\n\\n--- Matches for /api/v1/agent/chat/v2 ---\\ntest_endpoints.py:27: \"http://localhost:8000/api/v1/agent/chat/v2\",\\ndocs\\GROWTH_CURVE_USAGE.md:37: curl -X POST \"http://localhost:8000/api/v1/agent/chat/v2\" \\\\ndocs\\GROWTH_CURVE_USAGE.md:254: const response = await axios.post('/api/v1/agent/chat/v2', {\\ndocs\\MULTI_AGENT_GUIDE.md:147: **端点**：`POST /api/v1/agent/chat/v2`\\ndocs\\MULTI_AGENT_GUIDE.md:356: curl -X POST http://localhost:8000/api/v1/agent/chat/v2 \\\\ntests\\test_architecture_isolation.py:51: response = client.post(\"/api/v1/agent/chat/v2\", json=payload)\\ntests\\test_multi_agent.py:12: url = \"http://localhost:8000/api/v1/agent/chat/v2\"\\ntests\\test_unified_gateway.py:18: 测试 Web 前端入口 (/api/v1/agent/chat/v2) 是否已成功转发至 Social Gateway，\\ntests\\test_unified_gateway.py:40: response = await client.post(\"/api/v1/agent/chat/v2\", json=payload)\\n\\n--- Matches for DashScopeNativeChat ---\\ntests\\test_daily_briefing_workflow.py:58: monkeypatch.setattr(\"v1.logic.daily_briefing_workflow.DashScopeNativeChat\", MockLLM)\\ntests\\test_disease_workflow.py:19: patch(\"v1.common.llm_client.DashScopeNativeChat.ainvoke\", new_callable=AsyncMock) as m5:\\nv1\\common\\llm_client.py:80: class DashScopeNativeChat(BaseChatModel):\\nv1\\logic\\daily_briefing_workflow.py:22: from v1.common.llm_client import DashScopeNativeChat\\nv1\\logic\\daily_briefing_workflow.py:203: llm = DashScopeNativeChat(model=model, api_key=api_key, streaming=False)\\nv1\\logic\\diagnose_report.md:338: - **`class DashScopeNativeChat`**：包含方法 -> `__init__()`, `bind_tools()`, `_format_messages()`, `_astream()`, `_agenerate()`, `_generate()`, `_llm_type()`\\nv1\\logic\\disease_analysis_workflow.py:14: from v1.common.llm_client import DashScopeNativeChat\\nv1\\logic\\disease_analysis_workflow.py:76: return DashScopeNativeChat(model=model, api_key=api_key, streaming=False)\\nv1\\logic\\growth_prediction_workflow.py:14: from v1.common.llm_client import DashScopeNativeChat\\nv1\\logic\\growth_prediction_workflow.py:61: return DashScopeNativeChat(streaming=False)\\nv1\\logic\\multi_agent_core.py:47: # DashScopeNativeChat 已经抽离到 v1.common.llm_client\\nv1\\logic\\multi_agent_core.py:172: from v1.common.llm_client import DashScopeNativeChat\\nv1\\logic\\multi_agent_core.py:173: llm = DashScopeNativeChat(model=self.model, api_key=self.api_key, streaming=False)\\n"
+      },
+      {
+        "file": ".\\ai-service\\docs\\AGENT_DEBUG_GUIDE.md",
+        "line": 151,
+        "content": "# v1/logic/central_agent_core.py"
+      },
+      {
+        "file": ".\\ai-service\\tests\\test_architecture_isolation.py",
+        "line": 17,
+        "content": "断言新的 workflow 文件绝对不能 import multi_agent_core 或 central_agent_core。"
+      },
+      {
+        "file": ".\\ai-service\\tests\\test_architecture_isolation.py",
+        "line": 28,
+        "content": "assert \"central_agent_core\" not in content, f\"{os.path.basename(wf)} 中违规引用了 central_agent_core\""
+      },
+      {
+        "file": ".\\ai-service\\v1\\logic\\central_agent_controller.py",
+        "line": 8,
+        "content": "from v1.logic.central_agent_core import generate_reply"
+      },
+      {
+        "file": ".\\ai-service\\v1\\logic\\diagnose_report.md",
+        "line": 21,
+        "content": "| `central_agent_core.py` | 22.97 | 658 | 1 | 14 | 0 | 1 | 🟡 中度耦合 (Medium) |"
+      },
+      {
+        "file": ".\\ai-service\\v1\\logic\\diagnose_report.md",
+        "line": 36,
+        "content": "- **`central_agent_core.py`** (658 行, 22.97 KB)"
+      },
+      {
+        "file": ".\\ai-service\\v1\\logic\\diagnose_report.md",
+        "line": 256,
+        "content": "### 📄 3.10 `central_agent_core.py`"
+      },
+      {
+        "file": ".\\ai-service\\v1\\logic\\diagnose_report.md",
+        "line": 257,
+        "content": "- **物理路径**：`c:\\Users\\lost\\Desktop\\两头乌\\ai-service\\v1\\logic\\central_agent_core.py`"
+      }
+    ],
+    "AgentExecutor": [
+      {
+        "file": ".\\audit.py",
+        "line": 8,
+        "content": "\"AgentExecutor\","
+      },
+      {
+        "file": ".\\ai-service\\static_check_results.txt",
+        "line": 1,
+        "content": "\\n--- Matches for data_node ---\\nv1\\logic\\growth_prediction_workflow.py:91: async def load_growth_base_data_node(state: GrowthPredictionState) -> dict:\\nv1\\logic\\growth_prediction_workflow.py:92: logger.info(\"Node: load_growth_base_data_node\")\\nv1\\logic\\growth_prediction_workflow.py:117: errors.append({\"node\": \"load_growth_base_data_node\", \"error_type\": type(e).__name__, \"message\": str(e)})\\nv1\\logic\\growth_prediction_workflow.py:354: workflow.add_node(\"load_growth_base_data_node\", load_growth_base_data_node)\\nv1\\logic\\growth_prediction_workflow.py:365: workflow.add_edge(\"extract_growth_request_node\", \"load_growth_base_data_node\")\\nv1\\logic\\growth_prediction_workflow.py:367: workflow.add_conditional_edges(\"load_growth_base_data_node\", check_data_router, {\"insufficient_data_response\": \"insufficient_data_response\", \"fallback_node\": \"fallback_node\", \"baseline_growth_model_node\": \"baseline_growth_model_node\"})\\n\\n--- Matches for AgentExecutor ---\\ndocs\\AGENT_DEBUG_GUIDE.md:154: agent_executor = AgentExecutor(\\nv1\\common\\langchain_compat.py:27: from langchain_classic.agents import create_tool_calling_agent, AgentExecutor\\nv1\\common\\langchain_compat.py:47: create_tool_calling_agent = AgentExecutor = create_react_agent = None\\nv1\\logic\\central_agent_core.py:37: AgentExecutor,\\nv1\\logic\\central_agent_core.py:481: agent_executor = AgentExecutor(\\nv1\\logic\\multi_agent_core.py:30: AgentExecutor,\\nv1\\logic\\multi_agent_core.py:171: # 修改：AgentExecutor 场景下关闭底层流式，由 RichTraceHandler 处理思考过程推送，以规避 DashScope 流式工具调用兼容性报错\\nv1\\logic\\multi_agent_core.py:182: executor = AgentExecutor(agent=agent, tools=tools, verbose=True, max_iterations=max_iterations)\\n\\n--- Matches for create_tool_calling_agent ---\\nv1\\common\\langchain_compat.py:27: from langchain_classic.agents import create_tool_calling_agent, AgentExecutor\\nv1\\common\\langchain_compat.py:47: create_tool_calling_agent = AgentExecutor = create_react_agent = None\\nv1\\logic\\multi_agent_core.py:31: create_tool_calling_agent,\\nv1\\logic\\multi_agent_core.py:181: agent = create_tool_calling_agent(llm, tools, prompt)\\n\\n--- Matches for SupervisorAgent ---\\ndocs\\MULTI_AGENT_GUIDE.md:10: SupervisorAgent (意图路由)\\ndocs\\MULTI_AGENT_GUIDE.md:22: ### 1. SupervisorAgent（调度中心）\\ndocs\\MULTI_AGENT_GUIDE.md:38: supervisor = SupervisorAgent()\\ndocs\\MULTI_AGENT_GUIDE.md:227: 编辑 `SupervisorAgent._rule_based_route()`：\\nv1\\logic\\diagnose_report.md:341: - **`class SupervisorAgent`**：包含方法 -> `__init__()`, `route()`, `_llm_route()`\\nv1\\logic\\multi_agent_core.py:70: class SupervisorAgent:\\nv1\\logic\\multi_agent_core.py:726: self.supervisor = SupervisorAgent()\\n\\n--- Matches for WorkerAgent ---\\ndocs\\MULTI_AGENT_GUIDE.md:43: ### 2. WorkerAgent（专家基类）\\ndocs\\MULTI_AGENT_GUIDE.md:187: 1. 继承 `WorkerAgent` 基类\\ndocs\\MULTI_AGENT_GUIDE.md:194: class FeedAgent(WorkerAgent):\\nv1\\logic\\diagnose_report.md:342: - **`class WorkerAgent`**：包含方法 -> `__init__()`, `get_tools()`, `_get_llm_config()`, `execute()`\\nv1\\logic\\multi_agent_core.py:152: class WorkerAgent(ABC):\\nv1\\logic\\multi_agent_core.py:194: class VetAgent(WorkerAgent):\\nv1\\logic\\multi_agent_core.py:485: class DataAgent(WorkerAgent):\\nv1\\logic\\multi_agent_core.py:529: class PerceptionAgent(WorkerAgent):\\nv1\\logic\\multi_agent_core.py:537: class GrowthCurveAgent(WorkerAgent):\\nv1\\logic\\multi_agent_core.py:565: class HardwareAgent(WorkerAgent):\\nv1\\logic\\multi_agent_core.py:677: class BriefingAgent(WorkerAgent):\\n\\n--- Matches for central_agent_core ---\\ndocs\\AGENT_DEBUG_GUIDE.md:151: # v1/logic/central_agent_core.py\\ntests\\test_architecture_isolation.py:17: 断言新的 workflow 文件绝对不能 import multi_agent_core 或 central_agent_core。\\ntests\\test_architecture_isolation.py:28: assert \"central_agent_core\" not in content, f\"{os.path.basename(wf)} 中违规引用了 central_agent_core\"\\nv1\\logic\\central_agent_controller.py:8: from v1.logic.central_agent_core import generate_reply\\nv1\\logic\\diagnose_report.md:21: | `central_agent_core.py` | 22.97 | 658 | 1 | 14 | 0 | 1 | 🟡 中度耦合 (Medium) |\\nv1\\logic\\diagnose_report.md:36: - **`central_agent_core.py`** (658 行, 22.97 KB)\\nv1\\logic\\diagnose_report.md:256: ### 📄 3.10 `central_agent_core.py`\\nv1\\logic\\diagnose_report.md:257: - **物理路径**：`c:\\Users\\lost\\Desktop\\两头乌\\ai-service\\v1\\logic\\central_agent_core.py`\\nv1\\logic\\multi_agent_controller.py:227: from v1.logic.central_agent_core import _call_llm\\n\\n--- Matches for multi_agent_core ---\\ntests\\test_architecture_isolation.py:15: def test_workflows_do_not_import_multi_agent_core():\\ntests\\test_architecture_isolation.py:17: 断言新的 workflow 文件绝对不能 import multi_agent_core 或 central_agent_core。\\ntests\\test_architecture_isolation.py:27: assert \"multi_agent_core\" not in content, f\"{os.path.basename(wf)} 中违规引用了 multi_agent_core\"\\nv1\\logic\\agent_simulation_service.py:19: from v1.logic.multi_agent_core import AgentContext, MultiAgentOrchestrator\\nv1\\logic\\diagnose_report.md:8: 以下表格展示了递归扫描的所有 Python 文件的基本物理度量以及对核心组件（`multi_agent_core` 和 `bot_tools`）的耦合情况：\\nv1\\logic\\diagnose_report.md:10: | 文件名 | 大小 (KB) | 物理行数 | 定义的类数 | 定义的顶级函数数 | `multi_agent_core` 强引用数 | `bot_tools` 强引用数 | 耦合评级 |\\nv1\\logic\\diagnose_report.md:24: | `multi_agent_core.py` | 71.5 | 1215 | 12 | 3 | 0 | 15 | 🔴 高度耦合 (High 🚨) |\\nv1\\logic\\diagnose_report.md:37: - **`multi_agent_core.py`** (1215 行, 71.5 KB)\\nv1\\logic\\diagnose_report.md:42: 以下文件与 `multi_agent_core` 或 `bot_tools` 存在严重的强引用耦合。直接引用具体实体（如类、函数）会导致“修改连锁反应 (Ripple Effect)”，增加系统脆弱性：\\nv1\\logic\\diagnose_report.md:44: - **`multi_agent_core.py`**：引用 `multi_agent_core` 共 0 次，引用 `bot_tools` 共 15 次。\\nv1\\logic\\diagnose_report.md:50: - **⚠️ 核心引用**：`multi_agent_core.py` ➡️ `bot_tools.py` 单向直接引用。\\nv1\\logic\\diagnose_report.md:68: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:88: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:104: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:123: | 41 | `multi_agent_core` | Class | `MultiAgentOrchestrator` | `_ORCHESTRATOR: Optional[MultiAgentOrchestrator] = None` |\\nv1\\logic\\diagnose_report.md:124: | 45 | `multi_agent_core` | Class | `MultiAgentOrchestrator` | `def get_orchestrator() -&gt; MultiAgentOrchestrator:` |\\nv1\\logic\\diagnose_report.md:125: | 48 | `multi_agent_core` | Class | `MultiAgentOrchestrator` | `_ORCHESTRATOR = MultiAgentOrchestrator()` |\\nv1\\logic\\diagnose_report.md:126: | 113 | `multi_agent_core` | Class | `AgentContext` | `context = AgentContext(` |\\nv1\\logic\\diagnose_report.md:165: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:183: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:199: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:238: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:253: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:303: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:324: | 26 | `multi_agent_core` | Class | `MultiAgentOrchestrator` | `_orchestrator: MultiAgentOrchestrator \\| None = None` |\\nv1\\logic\\diagnose_report.md:325: | 29 | `multi_agent_core` | Class | `MultiAgentOrchestrator` | `def get_orchestrator() -&gt; MultiAgentOrchestrator:` |\\nv1\\logic\\diagnose_report.md:326: | 33 | `multi_agent_core` | Class | `MultiAgentOrchestrator` | `_orchestrator = MultiAgentOrchestrator()` |\\nv1\\logic\\diagnose_report.md:327: | 147 | `multi_agent_core` | Class | `AgentContext` | `context = AgentContext(` |\\nv1\\logic\\diagnose_report.md:328: | 165 | `multi_agent_core` | Class | `AgentResult` | `result = AgentResult(` |\\nv1\\logic\\diagnose_report.md:331: ### 📄 3.13 `multi_agent_core.py`\\nv1\\logic\\diagnose_report.md:332: - **物理路径**：`c:\\Users\\lost\\Desktop\\两头乌\\ai-service\\v1\\logic\\multi_agent_core.py`\\nv1\\logic\\diagnose_report.md:402: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:431: | 88 | `multi_agent_core` | Class | `AgentContext` | `context = AgentContext(` |\\nv1\\logic\\diagnose_report.md:432: | 113 | `multi_agent_core` | Class | `AgentContext` | `context = AgentContext(` |\\nv1\\logic\\diagnose_report.md:449: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:459: - **现状**：各模块在需要调用某些 Bot 智能体或工具时，通过直接 `from multi_agent_core import ...` 或 `from bot_tools import ...` 强引用具体实体，造成强耦合。\\nv1\\logic\\diagnose_report.md:462: 2. 在 `multi_agent_core` 中只提供抽象的 `BaseAgent` 定义，各个具体智能体（如 `BotAgent`）启动时**动态注册**到 `AgentRegistry` 中。\\nv1\\logic\\diagnose_report.md:469: 2. Controller 不直接引用 `multi_agent_core` 的具体对象，而是依赖 `IAgentService` 接口，通过构造函数注入（Dependency Injection）方式传入具体实现。\\nv1\\logic\\diagnose_report.md:473: 1. **层级切分**：将 `bot_tools` 和 `multi_agent_core` 中互相引用的部分进行分层。通常，底层的工具集不应该知道上层的智能体逻辑；如果工具需要智能体协作，应通过回调函数（Callback）或事件通知（Event Emitter）方式进行异步松耦合交互。\\nv1\\logic\\multi_agent_controller.py:21: from v1.logic.multi_agent_core import AgentContext, MultiAgentOrchestrator, AgentResult\\nv1\\logic\\pig_inspection_controller.py:23: from v1.logic.multi_agent_core import AgentContext\\n\\n--- Matches for bot_agent ---\\nv1\\logic\\bot_agent_archive_deprecated.py:11: logger = logging.getLogger(\"bot_agent\")\\nv1\\logic\\bot_controller.py:12: # from v1.logic.bot_agent import handle_message  # 弃用旧版 Agent\\nv1\\logic\\diagnose_report.md:16: | `bot_agent.py` | 15.82 | 470 | 0 | 24 | 0 | 0 | 🟢 极松耦合 (Low) |\\nv1\\logic\\diagnose_report.md:130: ### 📄 3.5 `bot_agent.py`\\nv1\\logic\\diagnose_report.md:131: - **物理路径**：`c:\\Users\\lost\\Desktop\\两头乌\\ai-service\\v1\\logic\\bot_agent.py`\\n\\n--- Matches for /api/v1/agent/chat/v2 ---\\ntest_endpoints.py:27: \"http://localhost:8000/api/v1/agent/chat/v2\",\\ndocs\\GROWTH_CURVE_USAGE.md:37: curl -X POST \"http://localhost:8000/api/v1/agent/chat/v2\" \\\\ndocs\\GROWTH_CURVE_USAGE.md:254: const response = await axios.post('/api/v1/agent/chat/v2', {\\ndocs\\MULTI_AGENT_GUIDE.md:147: **端点**：`POST /api/v1/agent/chat/v2`\\ndocs\\MULTI_AGENT_GUIDE.md:356: curl -X POST http://localhost:8000/api/v1/agent/chat/v2 \\\\ntests\\test_architecture_isolation.py:51: response = client.post(\"/api/v1/agent/chat/v2\", json=payload)\\ntests\\test_multi_agent.py:12: url = \"http://localhost:8000/api/v1/agent/chat/v2\"\\ntests\\test_unified_gateway.py:18: 测试 Web 前端入口 (/api/v1/agent/chat/v2) 是否已成功转发至 Social Gateway，\\ntests\\test_unified_gateway.py:40: response = await client.post(\"/api/v1/agent/chat/v2\", json=payload)\\n\\n--- Matches for DashScopeNativeChat ---\\ntests\\test_daily_briefing_workflow.py:58: monkeypatch.setattr(\"v1.logic.daily_briefing_workflow.DashScopeNativeChat\", MockLLM)\\ntests\\test_disease_workflow.py:19: patch(\"v1.common.llm_client.DashScopeNativeChat.ainvoke\", new_callable=AsyncMock) as m5:\\nv1\\common\\llm_client.py:80: class DashScopeNativeChat(BaseChatModel):\\nv1\\logic\\daily_briefing_workflow.py:22: from v1.common.llm_client import DashScopeNativeChat\\nv1\\logic\\daily_briefing_workflow.py:203: llm = DashScopeNativeChat(model=model, api_key=api_key, streaming=False)\\nv1\\logic\\diagnose_report.md:338: - **`class DashScopeNativeChat`**：包含方法 -> `__init__()`, `bind_tools()`, `_format_messages()`, `_astream()`, `_agenerate()`, `_generate()`, `_llm_type()`\\nv1\\logic\\disease_analysis_workflow.py:14: from v1.common.llm_client import DashScopeNativeChat\\nv1\\logic\\disease_analysis_workflow.py:76: return DashScopeNativeChat(model=model, api_key=api_key, streaming=False)\\nv1\\logic\\growth_prediction_workflow.py:14: from v1.common.llm_client import DashScopeNativeChat\\nv1\\logic\\growth_prediction_workflow.py:61: return DashScopeNativeChat(streaming=False)\\nv1\\logic\\multi_agent_core.py:47: # DashScopeNativeChat 已经抽离到 v1.common.llm_client\\nv1\\logic\\multi_agent_core.py:172: from v1.common.llm_client import DashScopeNativeChat\\nv1\\logic\\multi_agent_core.py:173: llm = DashScopeNativeChat(model=self.model, api_key=self.api_key, streaming=False)\\n"
+      },
+      {
+        "file": ".\\ai-service\\docs\\AGENT_DEBUG_GUIDE.md",
+        "line": 154,
+        "content": "agent_executor = AgentExecutor("
+      },
+      {
+        "file": ".\\ai-service\\v1\\common\\langchain_compat.py",
+        "line": 27,
+        "content": "from langchain_classic.agents import create_tool_calling_agent, AgentExecutor"
+      },
+      {
+        "file": ".\\ai-service\\v1\\common\\langchain_compat.py",
+        "line": 47,
+        "content": "create_tool_calling_agent = AgentExecutor = create_react_agent = None"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\agent.py",
+        "line": 45,
+        "content": "from langchain_classic.agents.agent_iterator import AgentExecutorIterator"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\agent.py",
+        "line": 401,
+        "content": "`AgentExecutor`. If `False` then LLM is invoked in a non-streaming fashion and"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\agent.py",
+        "line": 442,
+        "content": "# when using stream_log with the AgentExecutor."
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\agent.py",
+        "line": 478,
+        "content": "# when using stream_log with the AgentExecutor."
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\agent.py",
+        "line": 509,
+        "content": "`AgentExecutor`. If `False` then LLM is invoked in a non-streaming fashion and"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\agent.py",
+        "line": 554,
+        "content": "# when using stream_log with the AgentExecutor."
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\agent.py",
+        "line": 590,
+        "content": "# when using stream_log with the AgentExecutor."
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\agent.py",
+        "line": 1012,
+        "content": "class AgentExecutor(Chain):"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\agent.py",
+        "line": 1065,
+        "content": ") -> AgentExecutor:"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\agent.py",
+        "line": 1192,
+        "content": ") -> AgentExecutorIterator:"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\agent.py",
+        "line": 1204,
+        "content": "return AgentExecutorIterator("
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\agent.py",
+        "line": 1331,
+        "content": "\"again, pass `handle_parsing_errors=True` to the AgentExecutor. \""
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\agent.py",
+        "line": 1470,
+        "content": "\"again, pass `handle_parsing_errors=True` to the AgentExecutor. \""
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\agent.py",
+        "line": 1749,
+        "content": "iterator = AgentExecutorIterator("
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\agent.py",
+        "line": 1780,
+        "content": "iterator = AgentExecutorIterator("
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\agent_iterator.py",
+        "line": 35,
+        "content": "from langchain_classic.agents.agent import AgentExecutor, NextStepOutput"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\agent_iterator.py",
+        "line": 40,
+        "content": "class AgentExecutorIterator:"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\agent_iterator.py",
+        "line": 41,
+        "content": "\"\"\"Iterator for AgentExecutor.\"\"\""
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\agent_iterator.py",
+        "line": 45,
+        "content": "agent_executor: AgentExecutor,"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\agent_iterator.py",
+        "line": 56,
+        "content": "\"\"\"Initialize the `AgentExecutorIterator`."
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\agent_iterator.py",
+        "line": 58,
+        "content": "Initialize the `AgentExecutorIterator` with the given `AgentExecutor`,"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\agent_iterator.py",
+        "line": 62,
+        "content": "agent_executor: The `AgentExecutor` to iterate over."
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\agent_iterator.py",
+        "line": 63,
+        "content": "inputs: The inputs to the `AgentExecutor`."
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\agent_iterator.py",
+        "line": 94,
+        "content": "\"\"\"The inputs to the `AgentExecutor`.\"\"\""
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\agent_iterator.py",
+        "line": 102,
+        "content": "def agent_executor(self) -> AgentExecutor:"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\agent_iterator.py",
+        "line": 103,
+        "content": "\"\"\"The `AgentExecutor` to iterate over.\"\"\""
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\agent_iterator.py",
+        "line": 107,
+        "content": "def agent_executor(self, agent_executor: AgentExecutor) -> None:"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\agent_iterator.py",
+        "line": 131,
+        "content": "logger.debug(\"(Re)setting AgentExecutorIterator to fresh state\")"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\agent_iterator.py",
+        "line": 173,
+        "content": "def __iter__(self: AgentExecutorIterator) -> Iterator[AddableDict]:"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\agent_iterator.py",
+        "line": 174,
+        "content": "\"\"\"Create an async iterator for the `AgentExecutor`.\"\"\""
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\agent_iterator.py",
+        "line": 175,
+        "content": "logger.debug(\"Initialising AgentExecutorIterator\")"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\agent_iterator.py",
+        "line": 238,
+        "content": "\"\"\"Create an async iterator for the `AgentExecutor`."
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\agent_iterator.py",
+        "line": 243,
+        "content": "logger.debug(\"Initialising AgentExecutorIterator (async)\")"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\initialize.py",
+        "line": 13,
+        "content": "from langchain_classic.agents.agent import AgentExecutor"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\initialize.py",
+        "line": 34,
+        "content": ") -> AgentExecutor:"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\initialize.py",
+        "line": 47,
+        "content": "[Migrating from AgentExecutor](https://python.langchain.com/docs/how_to/migrate_agent/)."
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\initialize.py",
+        "line": 110,
+        "content": "return AgentExecutor.from_agent_and_tools("
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\__init__.py",
+        "line": 20,
+        "content": "AgentExecutor,"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\__init__.py",
+        "line": 26,
+        "content": "from langchain_classic.agents.agent_iterator import AgentExecutorIterator"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\__init__.py",
+        "line": 123,
+        "content": "\"AgentExecutor\","
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\__init__.py",
+        "line": 124,
+        "content": "\"AgentExecutorIterator\","
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\agent_toolkits\\conversational_retrieval\\openai_functions.py",
+        "line": 8,
+        "content": "from langchain_classic.agents.agent import AgentExecutor"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\agent_toolkits\\conversational_retrieval\\openai_functions.py",
+        "line": 36,
+        "content": ") -> AgentExecutor:"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\agent_toolkits\\conversational_retrieval\\openai_functions.py",
+        "line": 50,
+        "content": "verbose: Whether or not the final AgentExecutor should be verbose or not."
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\agent_toolkits\\conversational_retrieval\\openai_functions.py",
+        "line": 52,
+        "content": "**kwargs: Additional keyword arguments to pass to the `AgentExecutor`."
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\agent_toolkits\\conversational_retrieval\\openai_functions.py",
+        "line": 78,
+        "content": "return AgentExecutor("
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\agent_toolkits\\vectorstore\\base.py",
+        "line": 9,
+        "content": "from langchain_classic.agents.agent import AgentExecutor"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\agent_toolkits\\vectorstore\\base.py",
+        "line": 39,
+        "content": ") -> AgentExecutor:"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\agent_toolkits\\vectorstore\\base.py",
+        "line": 92,
+        "content": "Returns a callable AgentExecutor object."
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\agent_toolkits\\vectorstore\\base.py",
+        "line": 105,
+        "content": "return AgentExecutor.from_agent_and_tools("
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\agent_toolkits\\vectorstore\\base.py",
+        "line": 131,
+        "content": ") -> AgentExecutor:"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\agent_toolkits\\vectorstore\\base.py",
+        "line": 201,
+        "content": "Returns a callable `AgentExecutor` object."
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\agent_toolkits\\vectorstore\\base.py",
+        "line": 214,
+        "content": "return AgentExecutor.from_agent_and_tools("
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\json_chat\\base.py",
+        "line": 54,
+        "content": "from langchain_classic.agents import AgentExecutor, create_json_chat_agent"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\json_chat\\base.py",
+        "line": 61,
+        "content": "agent_executor = AgentExecutor(agent=agent, tools=tools)"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\mrkl\\base.py",
+        "line": 18,
+        "content": "from langchain_classic.agents.agent import Agent, AgentExecutor, AgentOutputParser"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\mrkl\\base.py",
+        "line": 184,
+        "content": "class MRKLChain(AgentExecutor):"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\mrkl\\base.py",
+        "line": 193,
+        "content": ") -> AgentExecutor:"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\openai_assistant\\base.py",
+        "line": 160,
+        "content": "Example using custom tools and AgentExecutor:"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\openai_assistant\\base.py",
+        "line": 163,
+        "content": "from langchain_classic.agents import AgentExecutor"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\openai_assistant\\base.py",
+        "line": 177,
+        "content": "agent_executor = AgentExecutor(agent=agent, tools=tools)"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\openai_assistant\\base.py",
+        "line": 184,
+        "content": "from langchain_classic.agents import AgentExecutor"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\openai_assistant\\base.py",
+        "line": 244,
+        "content": "\"\"\"Use as a LangChain agent, compatible with the `AgentExecutor`.\"\"\""
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\openai_assistant\\base.py",
+        "line": 340,
+        "content": "# Being run within AgentExecutor and there are tool outputs to submit."
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\openai_assistant\\base.py",
+        "line": 369,
+        "content": "# Submitting tool outputs to an existing run, outside the AgentExecutor"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\openai_assistant\\base.py",
+        "line": 472,
+        "content": "# Being run within AgentExecutor and there are tool outputs to submit."
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\openai_assistant\\base.py",
+        "line": 502,
+        "content": "# Submitting tool outputs to an existing run, outside the AgentExecutor"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\openai_functions_agent\\base.py",
+        "line": 315,
+        "content": "AgentExecutor,"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\openai_functions_agent\\base.py",
+        "line": 325,
+        "content": "agent_executor = AgentExecutor(agent=agent, tools=tools)"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\openai_tools\\base.py",
+        "line": 45,
+        "content": "AgentExecutor,"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\openai_tools\\base.py",
+        "line": 54,
+        "content": "agent_executor = AgentExecutor(agent=agent, tools=tools)"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\react\\agent.py",
+        "line": 66,
+        "content": "from langchain_classic.agents import AgentExecutor, create_react_agent"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\react\\agent.py",
+        "line": 73,
+        "content": "agent_executor = AgentExecutor(agent=agent, tools=tools)"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\react\\base.py",
+        "line": 17,
+        "content": "from langchain_classic.agents.agent import Agent, AgentExecutor, AgentOutputParser"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\react\\base.py",
+        "line": 170,
+        "content": "class ReActChain(AgentExecutor):"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\self_ask_with_search\\base.py",
+        "line": 16,
+        "content": "from langchain_classic.agents.agent import Agent, AgentExecutor, AgentOutputParser"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\self_ask_with_search\\base.py",
+        "line": 77,
+        "content": "class SelfAskWithSearchChain(AgentExecutor):"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\self_ask_with_search\\base.py",
+        "line": 121,
+        "content": "AgentExecutor,"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\self_ask_with_search\\base.py",
+        "line": 130,
+        "content": "agent_executor = AgentExecutor(agent=agent, tools=tools)"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\structured_chat\\base.py",
+        "line": 200,
+        "content": "AgentExecutor,"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\structured_chat\\base.py",
+        "line": 209,
+        "content": "agent_executor = AgentExecutor(agent=agent, tools=tools)"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\tool_calling_agent\\base.py",
+        "line": 43,
+        "content": "AgentExecutor,"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\tool_calling_agent\\base.py",
+        "line": 68,
+        "content": "agent_executor = AgentExecutor(agent=agent, tools=tools, verbose=True)"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\xml\\base.py",
+        "line": 150,
+        "content": "from langchain_classic.agents import AgentExecutor, create_xml_agent"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\xml\\base.py",
+        "line": 157,
+        "content": "agent_executor = AgentExecutor(agent=agent, tools=tools)"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_community\\agents\\openai_assistant\\base.py",
+        "line": 170,
+        "content": "Example using custom tools and AgentExecutor:"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_community\\agents\\openai_assistant\\base.py",
+        "line": 174,
+        "content": "from langchain_classic.agents import AgentExecutor"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_community\\agents\\openai_assistant\\base.py",
+        "line": 187,
+        "content": "agent_executor = AgentExecutor(agent=agent, tools=tools)"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_community\\agents\\openai_assistant\\base.py",
+        "line": 194,
+        "content": "from langchain_classic.agents import AgentExecutor"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_community\\agents\\openai_assistant\\base.py",
+        "line": 240,
+        "content": "\"\"\"Use as a LangChain agent, compatible with the AgentExecutor.\"\"\""
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_community\\agents\\openai_assistant\\base.py",
+        "line": 349,
+        "content": "# Being run within AgentExecutor and there are tool outputs to submit."
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_community\\agents\\openai_assistant\\base.py",
+        "line": 379,
+        "content": "# Submitting tool outputs to an existing run, outside the AgentExecutor"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_community\\agents\\openai_assistant\\base.py",
+        "line": 489,
+        "content": "# Being run within AgentExecutor and there are tool outputs to submit."
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_community\\agents\\openai_assistant\\base.py",
+        "line": 521,
+        "content": "# Submitting tool outputs to an existing run, outside the AgentExecutor"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_community\\agent_toolkits\\json\\base.py",
+        "line": 14,
+        "content": "from langchain_classic.agents.agent import AgentExecutor"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_community\\agent_toolkits\\json\\base.py",
+        "line": 28,
+        "content": ") -> AgentExecutor:"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_community\\agent_toolkits\\json\\base.py",
+        "line": 46,
+        "content": "from langchain_classic.agents.agent import AgentExecutor"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_community\\agent_toolkits\\json\\base.py",
+        "line": 70,
+        "content": "return AgentExecutor.from_agent_and_tools("
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_community\\agent_toolkits\\openapi\\base.py",
+        "line": 17,
+        "content": "from langchain_classic.agents.agent import AgentExecutor"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_community\\agent_toolkits\\openapi\\base.py",
+        "line": 35,
+        "content": ") -> AgentExecutor:"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_community\\agent_toolkits\\openapi\\base.py",
+        "line": 72,
+        "content": "from langchain_classic.agents.agent import AgentExecutor"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_community\\agent_toolkits\\openapi\\base.py",
+        "line": 96,
+        "content": "return AgentExecutor.from_agent_and_tools("
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_community\\agent_toolkits\\openapi\\planner.py",
+        "line": 261,
+        "content": "from langchain_classic.agents.agent import AgentExecutor"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_community\\agent_toolkits\\openapi\\planner.py",
+        "line": 329,
+        "content": "return AgentExecutor.from_agent_and_tools(agent=agent, tools=tools, verbose=True)"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_community\\agent_toolkits\\openapi\\planner.py",
+        "line": 429,
+        "content": "from langchain_classic.agents.agent import AgentExecutor"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_community\\agent_toolkits\\openapi\\planner.py",
+        "line": 458,
+        "content": "return AgentExecutor.from_agent_and_tools("
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_community\\agent_toolkits\\powerbi\\base.py",
+        "line": 18,
+        "content": "from langchain_classic.agents import AgentExecutor"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_community\\agent_toolkits\\powerbi\\base.py",
+        "line": 35,
+        "content": ") -> AgentExecutor:"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_community\\agent_toolkits\\powerbi\\base.py",
+        "line": 57,
+        "content": "from langchain_classic.agents import AgentExecutor"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_community\\agent_toolkits\\powerbi\\base.py",
+        "line": 88,
+        "content": "return AgentExecutor.from_agent_and_tools("
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_community\\agent_toolkits\\powerbi\\chat_base.py",
+        "line": 18,
+        "content": "from langchain_classic.agents import AgentExecutor"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_community\\agent_toolkits\\powerbi\\chat_base.py",
+        "line": 38,
+        "content": ") -> AgentExecutor:"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_community\\agent_toolkits\\powerbi\\chat_base.py",
+        "line": 62,
+        "content": "from langchain_classic.agents import AgentExecutor"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_community\\agent_toolkits\\powerbi\\chat_base.py",
+        "line": 85,
+        "content": "return AgentExecutor.from_agent_and_tools("
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_community\\agent_toolkits\\spark_sql\\base.py",
+        "line": 14,
+        "content": "from langchain_classic.agents.agent import AgentExecutor"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_community\\agent_toolkits\\spark_sql\\base.py",
+        "line": 33,
+        "content": ") -> AgentExecutor:"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_community\\agent_toolkits\\spark_sql\\base.py",
+        "line": 57,
+        "content": "from langchain_classic.agents.agent import AgentExecutor"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_community\\agent_toolkits\\spark_sql\\base.py",
+        "line": 83,
+        "content": "return AgentExecutor.from_agent_and_tools("
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_community\\agent_toolkits\\sql\\base.py",
+        "line": 37,
+        "content": "from langchain_classic.agents.agent import AgentExecutor"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_community\\agent_toolkits\\sql\\base.py",
+        "line": 68,
+        "content": ") -> AgentExecutor:"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_community\\agent_toolkits\\sql\\base.py",
+        "line": 82,
+        "content": "instead to pass constructor callbacks to AgentExecutor."
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_community\\agent_toolkits\\sql\\base.py",
+        "line": 90,
+        "content": "max_iterations: Passed to AgentExecutor init."
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_community\\agent_toolkits\\sql\\base.py",
+        "line": 91,
+        "content": "max_execution_time: Passed to AgentExecutor init."
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_community\\agent_toolkits\\sql\\base.py",
+        "line": 92,
+        "content": "early_stopping_method: Passed to AgentExecutor init."
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_community\\agent_toolkits\\sql\\base.py",
+        "line": 93,
+        "content": "verbose: AgentExecutor verbosity."
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_community\\agent_toolkits\\sql\\base.py",
+        "line": 94,
+        "content": "agent_executor_kwargs: Arbitrary additional AgentExecutor args."
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_community\\agent_toolkits\\sql\\base.py",
+        "line": 104,
+        "content": "An AgentExecutor with the specified agent_type agent."
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_community\\agent_toolkits\\sql\\base.py",
+        "line": 126,
+        "content": "AgentExecutor,"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_community\\agent_toolkits\\sql\\base.py",
+        "line": 231,
+        "content": "return AgentExecutor("
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_community\\callbacks\\llmonitor_callback.py",
+        "line": 512,
+        "content": "if name == \"AgentExecutor\" or name == \"PlanAndExecute\":"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_core\\tools\\base.py",
+        "line": 470,
+        "content": "Setting this to `True` means that after the tool is called, the `AgentExecutor` will"
+      }
+    ],
+    "create_tool_calling_agent": [
+      {
+        "file": ".\\audit.py",
+        "line": 9,
+        "content": "\"create_tool_calling_agent\","
+      },
+      {
+        "file": ".\\ai-service\\static_check_results.txt",
+        "line": 1,
+        "content": "\\n--- Matches for data_node ---\\nv1\\logic\\growth_prediction_workflow.py:91: async def load_growth_base_data_node(state: GrowthPredictionState) -> dict:\\nv1\\logic\\growth_prediction_workflow.py:92: logger.info(\"Node: load_growth_base_data_node\")\\nv1\\logic\\growth_prediction_workflow.py:117: errors.append({\"node\": \"load_growth_base_data_node\", \"error_type\": type(e).__name__, \"message\": str(e)})\\nv1\\logic\\growth_prediction_workflow.py:354: workflow.add_node(\"load_growth_base_data_node\", load_growth_base_data_node)\\nv1\\logic\\growth_prediction_workflow.py:365: workflow.add_edge(\"extract_growth_request_node\", \"load_growth_base_data_node\")\\nv1\\logic\\growth_prediction_workflow.py:367: workflow.add_conditional_edges(\"load_growth_base_data_node\", check_data_router, {\"insufficient_data_response\": \"insufficient_data_response\", \"fallback_node\": \"fallback_node\", \"baseline_growth_model_node\": \"baseline_growth_model_node\"})\\n\\n--- Matches for AgentExecutor ---\\ndocs\\AGENT_DEBUG_GUIDE.md:154: agent_executor = AgentExecutor(\\nv1\\common\\langchain_compat.py:27: from langchain_classic.agents import create_tool_calling_agent, AgentExecutor\\nv1\\common\\langchain_compat.py:47: create_tool_calling_agent = AgentExecutor = create_react_agent = None\\nv1\\logic\\central_agent_core.py:37: AgentExecutor,\\nv1\\logic\\central_agent_core.py:481: agent_executor = AgentExecutor(\\nv1\\logic\\multi_agent_core.py:30: AgentExecutor,\\nv1\\logic\\multi_agent_core.py:171: # 修改：AgentExecutor 场景下关闭底层流式，由 RichTraceHandler 处理思考过程推送，以规避 DashScope 流式工具调用兼容性报错\\nv1\\logic\\multi_agent_core.py:182: executor = AgentExecutor(agent=agent, tools=tools, verbose=True, max_iterations=max_iterations)\\n\\n--- Matches for create_tool_calling_agent ---\\nv1\\common\\langchain_compat.py:27: from langchain_classic.agents import create_tool_calling_agent, AgentExecutor\\nv1\\common\\langchain_compat.py:47: create_tool_calling_agent = AgentExecutor = create_react_agent = None\\nv1\\logic\\multi_agent_core.py:31: create_tool_calling_agent,\\nv1\\logic\\multi_agent_core.py:181: agent = create_tool_calling_agent(llm, tools, prompt)\\n\\n--- Matches for SupervisorAgent ---\\ndocs\\MULTI_AGENT_GUIDE.md:10: SupervisorAgent (意图路由)\\ndocs\\MULTI_AGENT_GUIDE.md:22: ### 1. SupervisorAgent（调度中心）\\ndocs\\MULTI_AGENT_GUIDE.md:38: supervisor = SupervisorAgent()\\ndocs\\MULTI_AGENT_GUIDE.md:227: 编辑 `SupervisorAgent._rule_based_route()`：\\nv1\\logic\\diagnose_report.md:341: - **`class SupervisorAgent`**：包含方法 -> `__init__()`, `route()`, `_llm_route()`\\nv1\\logic\\multi_agent_core.py:70: class SupervisorAgent:\\nv1\\logic\\multi_agent_core.py:726: self.supervisor = SupervisorAgent()\\n\\n--- Matches for WorkerAgent ---\\ndocs\\MULTI_AGENT_GUIDE.md:43: ### 2. WorkerAgent（专家基类）\\ndocs\\MULTI_AGENT_GUIDE.md:187: 1. 继承 `WorkerAgent` 基类\\ndocs\\MULTI_AGENT_GUIDE.md:194: class FeedAgent(WorkerAgent):\\nv1\\logic\\diagnose_report.md:342: - **`class WorkerAgent`**：包含方法 -> `__init__()`, `get_tools()`, `_get_llm_config()`, `execute()`\\nv1\\logic\\multi_agent_core.py:152: class WorkerAgent(ABC):\\nv1\\logic\\multi_agent_core.py:194: class VetAgent(WorkerAgent):\\nv1\\logic\\multi_agent_core.py:485: class DataAgent(WorkerAgent):\\nv1\\logic\\multi_agent_core.py:529: class PerceptionAgent(WorkerAgent):\\nv1\\logic\\multi_agent_core.py:537: class GrowthCurveAgent(WorkerAgent):\\nv1\\logic\\multi_agent_core.py:565: class HardwareAgent(WorkerAgent):\\nv1\\logic\\multi_agent_core.py:677: class BriefingAgent(WorkerAgent):\\n\\n--- Matches for central_agent_core ---\\ndocs\\AGENT_DEBUG_GUIDE.md:151: # v1/logic/central_agent_core.py\\ntests\\test_architecture_isolation.py:17: 断言新的 workflow 文件绝对不能 import multi_agent_core 或 central_agent_core。\\ntests\\test_architecture_isolation.py:28: assert \"central_agent_core\" not in content, f\"{os.path.basename(wf)} 中违规引用了 central_agent_core\"\\nv1\\logic\\central_agent_controller.py:8: from v1.logic.central_agent_core import generate_reply\\nv1\\logic\\diagnose_report.md:21: | `central_agent_core.py` | 22.97 | 658 | 1 | 14 | 0 | 1 | 🟡 中度耦合 (Medium) |\\nv1\\logic\\diagnose_report.md:36: - **`central_agent_core.py`** (658 行, 22.97 KB)\\nv1\\logic\\diagnose_report.md:256: ### 📄 3.10 `central_agent_core.py`\\nv1\\logic\\diagnose_report.md:257: - **物理路径**：`c:\\Users\\lost\\Desktop\\两头乌\\ai-service\\v1\\logic\\central_agent_core.py`\\nv1\\logic\\multi_agent_controller.py:227: from v1.logic.central_agent_core import _call_llm\\n\\n--- Matches for multi_agent_core ---\\ntests\\test_architecture_isolation.py:15: def test_workflows_do_not_import_multi_agent_core():\\ntests\\test_architecture_isolation.py:17: 断言新的 workflow 文件绝对不能 import multi_agent_core 或 central_agent_core。\\ntests\\test_architecture_isolation.py:27: assert \"multi_agent_core\" not in content, f\"{os.path.basename(wf)} 中违规引用了 multi_agent_core\"\\nv1\\logic\\agent_simulation_service.py:19: from v1.logic.multi_agent_core import AgentContext, MultiAgentOrchestrator\\nv1\\logic\\diagnose_report.md:8: 以下表格展示了递归扫描的所有 Python 文件的基本物理度量以及对核心组件（`multi_agent_core` 和 `bot_tools`）的耦合情况：\\nv1\\logic\\diagnose_report.md:10: | 文件名 | 大小 (KB) | 物理行数 | 定义的类数 | 定义的顶级函数数 | `multi_agent_core` 强引用数 | `bot_tools` 强引用数 | 耦合评级 |\\nv1\\logic\\diagnose_report.md:24: | `multi_agent_core.py` | 71.5 | 1215 | 12 | 3 | 0 | 15 | 🔴 高度耦合 (High 🚨) |\\nv1\\logic\\diagnose_report.md:37: - **`multi_agent_core.py`** (1215 行, 71.5 KB)\\nv1\\logic\\diagnose_report.md:42: 以下文件与 `multi_agent_core` 或 `bot_tools` 存在严重的强引用耦合。直接引用具体实体（如类、函数）会导致“修改连锁反应 (Ripple Effect)”，增加系统脆弱性：\\nv1\\logic\\diagnose_report.md:44: - **`multi_agent_core.py`**：引用 `multi_agent_core` 共 0 次，引用 `bot_tools` 共 15 次。\\nv1\\logic\\diagnose_report.md:50: - **⚠️ 核心引用**：`multi_agent_core.py` ➡️ `bot_tools.py` 单向直接引用。\\nv1\\logic\\diagnose_report.md:68: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:88: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:104: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:123: | 41 | `multi_agent_core` | Class | `MultiAgentOrchestrator` | `_ORCHESTRATOR: Optional[MultiAgentOrchestrator] = None` |\\nv1\\logic\\diagnose_report.md:124: | 45 | `multi_agent_core` | Class | `MultiAgentOrchestrator` | `def get_orchestrator() -&gt; MultiAgentOrchestrator:` |\\nv1\\logic\\diagnose_report.md:125: | 48 | `multi_agent_core` | Class | `MultiAgentOrchestrator` | `_ORCHESTRATOR = MultiAgentOrchestrator()` |\\nv1\\logic\\diagnose_report.md:126: | 113 | `multi_agent_core` | Class | `AgentContext` | `context = AgentContext(` |\\nv1\\logic\\diagnose_report.md:165: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:183: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:199: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:238: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:253: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:303: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:324: | 26 | `multi_agent_core` | Class | `MultiAgentOrchestrator` | `_orchestrator: MultiAgentOrchestrator \\| None = None` |\\nv1\\logic\\diagnose_report.md:325: | 29 | `multi_agent_core` | Class | `MultiAgentOrchestrator` | `def get_orchestrator() -&gt; MultiAgentOrchestrator:` |\\nv1\\logic\\diagnose_report.md:326: | 33 | `multi_agent_core` | Class | `MultiAgentOrchestrator` | `_orchestrator = MultiAgentOrchestrator()` |\\nv1\\logic\\diagnose_report.md:327: | 147 | `multi_agent_core` | Class | `AgentContext` | `context = AgentContext(` |\\nv1\\logic\\diagnose_report.md:328: | 165 | `multi_agent_core` | Class | `AgentResult` | `result = AgentResult(` |\\nv1\\logic\\diagnose_report.md:331: ### 📄 3.13 `multi_agent_core.py`\\nv1\\logic\\diagnose_report.md:332: - **物理路径**：`c:\\Users\\lost\\Desktop\\两头乌\\ai-service\\v1\\logic\\multi_agent_core.py`\\nv1\\logic\\diagnose_report.md:402: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:431: | 88 | `multi_agent_core` | Class | `AgentContext` | `context = AgentContext(` |\\nv1\\logic\\diagnose_report.md:432: | 113 | `multi_agent_core` | Class | `AgentContext` | `context = AgentContext(` |\\nv1\\logic\\diagnose_report.md:449: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:459: - **现状**：各模块在需要调用某些 Bot 智能体或工具时，通过直接 `from multi_agent_core import ...` 或 `from bot_tools import ...` 强引用具体实体，造成强耦合。\\nv1\\logic\\diagnose_report.md:462: 2. 在 `multi_agent_core` 中只提供抽象的 `BaseAgent` 定义，各个具体智能体（如 `BotAgent`）启动时**动态注册**到 `AgentRegistry` 中。\\nv1\\logic\\diagnose_report.md:469: 2. Controller 不直接引用 `multi_agent_core` 的具体对象，而是依赖 `IAgentService` 接口，通过构造函数注入（Dependency Injection）方式传入具体实现。\\nv1\\logic\\diagnose_report.md:473: 1. **层级切分**：将 `bot_tools` 和 `multi_agent_core` 中互相引用的部分进行分层。通常，底层的工具集不应该知道上层的智能体逻辑；如果工具需要智能体协作，应通过回调函数（Callback）或事件通知（Event Emitter）方式进行异步松耦合交互。\\nv1\\logic\\multi_agent_controller.py:21: from v1.logic.multi_agent_core import AgentContext, MultiAgentOrchestrator, AgentResult\\nv1\\logic\\pig_inspection_controller.py:23: from v1.logic.multi_agent_core import AgentContext\\n\\n--- Matches for bot_agent ---\\nv1\\logic\\bot_agent_archive_deprecated.py:11: logger = logging.getLogger(\"bot_agent\")\\nv1\\logic\\bot_controller.py:12: # from v1.logic.bot_agent import handle_message  # 弃用旧版 Agent\\nv1\\logic\\diagnose_report.md:16: | `bot_agent.py` | 15.82 | 470 | 0 | 24 | 0 | 0 | 🟢 极松耦合 (Low) |\\nv1\\logic\\diagnose_report.md:130: ### 📄 3.5 `bot_agent.py`\\nv1\\logic\\diagnose_report.md:131: - **物理路径**：`c:\\Users\\lost\\Desktop\\两头乌\\ai-service\\v1\\logic\\bot_agent.py`\\n\\n--- Matches for /api/v1/agent/chat/v2 ---\\ntest_endpoints.py:27: \"http://localhost:8000/api/v1/agent/chat/v2\",\\ndocs\\GROWTH_CURVE_USAGE.md:37: curl -X POST \"http://localhost:8000/api/v1/agent/chat/v2\" \\\\ndocs\\GROWTH_CURVE_USAGE.md:254: const response = await axios.post('/api/v1/agent/chat/v2', {\\ndocs\\MULTI_AGENT_GUIDE.md:147: **端点**：`POST /api/v1/agent/chat/v2`\\ndocs\\MULTI_AGENT_GUIDE.md:356: curl -X POST http://localhost:8000/api/v1/agent/chat/v2 \\\\ntests\\test_architecture_isolation.py:51: response = client.post(\"/api/v1/agent/chat/v2\", json=payload)\\ntests\\test_multi_agent.py:12: url = \"http://localhost:8000/api/v1/agent/chat/v2\"\\ntests\\test_unified_gateway.py:18: 测试 Web 前端入口 (/api/v1/agent/chat/v2) 是否已成功转发至 Social Gateway，\\ntests\\test_unified_gateway.py:40: response = await client.post(\"/api/v1/agent/chat/v2\", json=payload)\\n\\n--- Matches for DashScopeNativeChat ---\\ntests\\test_daily_briefing_workflow.py:58: monkeypatch.setattr(\"v1.logic.daily_briefing_workflow.DashScopeNativeChat\", MockLLM)\\ntests\\test_disease_workflow.py:19: patch(\"v1.common.llm_client.DashScopeNativeChat.ainvoke\", new_callable=AsyncMock) as m5:\\nv1\\common\\llm_client.py:80: class DashScopeNativeChat(BaseChatModel):\\nv1\\logic\\daily_briefing_workflow.py:22: from v1.common.llm_client import DashScopeNativeChat\\nv1\\logic\\daily_briefing_workflow.py:203: llm = DashScopeNativeChat(model=model, api_key=api_key, streaming=False)\\nv1\\logic\\diagnose_report.md:338: - **`class DashScopeNativeChat`**：包含方法 -> `__init__()`, `bind_tools()`, `_format_messages()`, `_astream()`, `_agenerate()`, `_generate()`, `_llm_type()`\\nv1\\logic\\disease_analysis_workflow.py:14: from v1.common.llm_client import DashScopeNativeChat\\nv1\\logic\\disease_analysis_workflow.py:76: return DashScopeNativeChat(model=model, api_key=api_key, streaming=False)\\nv1\\logic\\growth_prediction_workflow.py:14: from v1.common.llm_client import DashScopeNativeChat\\nv1\\logic\\growth_prediction_workflow.py:61: return DashScopeNativeChat(streaming=False)\\nv1\\logic\\multi_agent_core.py:47: # DashScopeNativeChat 已经抽离到 v1.common.llm_client\\nv1\\logic\\multi_agent_core.py:172: from v1.common.llm_client import DashScopeNativeChat\\nv1\\logic\\multi_agent_core.py:173: llm = DashScopeNativeChat(model=self.model, api_key=self.api_key, streaming=False)\\n"
+      },
+      {
+        "file": ".\\ai-service\\v1\\common\\langchain_compat.py",
+        "line": 27,
+        "content": "from langchain_classic.agents import create_tool_calling_agent, AgentExecutor"
+      },
+      {
+        "file": ".\\ai-service\\v1\\common\\langchain_compat.py",
+        "line": 47,
+        "content": "create_tool_calling_agent = AgentExecutor = create_react_agent = None"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\__init__.py",
+        "line": 56,
+        "content": "from langchain_classic.agents.tool_calling_agent.base import create_tool_calling_agent"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\__init__.py",
+        "line": 154,
+        "content": "\"create_tool_calling_agent\","
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\tool_calling_agent\\base.py",
+        "line": 18,
+        "content": "def create_tool_calling_agent("
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\tool_calling_agent\\base.py",
+        "line": 44,
+        "content": "create_tool_calling_agent,"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\tool_calling_agent\\base.py",
+        "line": 67,
+        "content": "agent = create_tool_calling_agent(model, tools, prompt)"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_community\\agent_toolkits\\sql\\base.py",
+        "line": 123,
+        "content": "create_tool_calling_agent,"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_community\\agent_toolkits\\sql\\base.py",
+        "line": 216,
+        "content": "runnable = create_tool_calling_agent(llm, tools, prompt)  # type: ignore[arg-type]"
+      }
+    ],
+    "initialize_agent": [
+      {
+        "file": ".\\audit.py",
+        "line": 10,
+        "content": "\"initialize_agent\","
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\initialize.py",
+        "line": 24,
+        "content": "def initialize_agent("
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\__init__.py",
+        "line": 34,
+        "content": "from langchain_classic.agents.initialize import initialize_agent"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\agents\\__init__.py",
+        "line": 159,
+        "content": "\"initialize_agent\","
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\evaluation\\agents\\trajectory_eval_chain.py",
+        "line": 106,
+        "content": "from langchain_classic.agents import AgentType, initialize_agent"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langchain_classic\\evaluation\\agents\\trajectory_eval_chain.py",
+        "line": 117,
+        "content": "agent = initialize_agent("
+      }
+    ],
+    "MultiAgentOrchestrator": [
+      {
+        "file": ".\\audit.py",
+        "line": 11,
+        "content": "\"MultiAgentOrchestrator\","
+      },
+      {
+        "file": ".\\ai-service\\static_check_results.txt",
+        "line": 1,
+        "content": "\\n--- Matches for data_node ---\\nv1\\logic\\growth_prediction_workflow.py:91: async def load_growth_base_data_node(state: GrowthPredictionState) -> dict:\\nv1\\logic\\growth_prediction_workflow.py:92: logger.info(\"Node: load_growth_base_data_node\")\\nv1\\logic\\growth_prediction_workflow.py:117: errors.append({\"node\": \"load_growth_base_data_node\", \"error_type\": type(e).__name__, \"message\": str(e)})\\nv1\\logic\\growth_prediction_workflow.py:354: workflow.add_node(\"load_growth_base_data_node\", load_growth_base_data_node)\\nv1\\logic\\growth_prediction_workflow.py:365: workflow.add_edge(\"extract_growth_request_node\", \"load_growth_base_data_node\")\\nv1\\logic\\growth_prediction_workflow.py:367: workflow.add_conditional_edges(\"load_growth_base_data_node\", check_data_router, {\"insufficient_data_response\": \"insufficient_data_response\", \"fallback_node\": \"fallback_node\", \"baseline_growth_model_node\": \"baseline_growth_model_node\"})\\n\\n--- Matches for AgentExecutor ---\\ndocs\\AGENT_DEBUG_GUIDE.md:154: agent_executor = AgentExecutor(\\nv1\\common\\langchain_compat.py:27: from langchain_classic.agents import create_tool_calling_agent, AgentExecutor\\nv1\\common\\langchain_compat.py:47: create_tool_calling_agent = AgentExecutor = create_react_agent = None\\nv1\\logic\\central_agent_core.py:37: AgentExecutor,\\nv1\\logic\\central_agent_core.py:481: agent_executor = AgentExecutor(\\nv1\\logic\\multi_agent_core.py:30: AgentExecutor,\\nv1\\logic\\multi_agent_core.py:171: # 修改：AgentExecutor 场景下关闭底层流式，由 RichTraceHandler 处理思考过程推送，以规避 DashScope 流式工具调用兼容性报错\\nv1\\logic\\multi_agent_core.py:182: executor = AgentExecutor(agent=agent, tools=tools, verbose=True, max_iterations=max_iterations)\\n\\n--- Matches for create_tool_calling_agent ---\\nv1\\common\\langchain_compat.py:27: from langchain_classic.agents import create_tool_calling_agent, AgentExecutor\\nv1\\common\\langchain_compat.py:47: create_tool_calling_agent = AgentExecutor = create_react_agent = None\\nv1\\logic\\multi_agent_core.py:31: create_tool_calling_agent,\\nv1\\logic\\multi_agent_core.py:181: agent = create_tool_calling_agent(llm, tools, prompt)\\n\\n--- Matches for SupervisorAgent ---\\ndocs\\MULTI_AGENT_GUIDE.md:10: SupervisorAgent (意图路由)\\ndocs\\MULTI_AGENT_GUIDE.md:22: ### 1. SupervisorAgent（调度中心）\\ndocs\\MULTI_AGENT_GUIDE.md:38: supervisor = SupervisorAgent()\\ndocs\\MULTI_AGENT_GUIDE.md:227: 编辑 `SupervisorAgent._rule_based_route()`：\\nv1\\logic\\diagnose_report.md:341: - **`class SupervisorAgent`**：包含方法 -> `__init__()`, `route()`, `_llm_route()`\\nv1\\logic\\multi_agent_core.py:70: class SupervisorAgent:\\nv1\\logic\\multi_agent_core.py:726: self.supervisor = SupervisorAgent()\\n\\n--- Matches for WorkerAgent ---\\ndocs\\MULTI_AGENT_GUIDE.md:43: ### 2. WorkerAgent（专家基类）\\ndocs\\MULTI_AGENT_GUIDE.md:187: 1. 继承 `WorkerAgent` 基类\\ndocs\\MULTI_AGENT_GUIDE.md:194: class FeedAgent(WorkerAgent):\\nv1\\logic\\diagnose_report.md:342: - **`class WorkerAgent`**：包含方法 -> `__init__()`, `get_tools()`, `_get_llm_config()`, `execute()`\\nv1\\logic\\multi_agent_core.py:152: class WorkerAgent(ABC):\\nv1\\logic\\multi_agent_core.py:194: class VetAgent(WorkerAgent):\\nv1\\logic\\multi_agent_core.py:485: class DataAgent(WorkerAgent):\\nv1\\logic\\multi_agent_core.py:529: class PerceptionAgent(WorkerAgent):\\nv1\\logic\\multi_agent_core.py:537: class GrowthCurveAgent(WorkerAgent):\\nv1\\logic\\multi_agent_core.py:565: class HardwareAgent(WorkerAgent):\\nv1\\logic\\multi_agent_core.py:677: class BriefingAgent(WorkerAgent):\\n\\n--- Matches for central_agent_core ---\\ndocs\\AGENT_DEBUG_GUIDE.md:151: # v1/logic/central_agent_core.py\\ntests\\test_architecture_isolation.py:17: 断言新的 workflow 文件绝对不能 import multi_agent_core 或 central_agent_core。\\ntests\\test_architecture_isolation.py:28: assert \"central_agent_core\" not in content, f\"{os.path.basename(wf)} 中违规引用了 central_agent_core\"\\nv1\\logic\\central_agent_controller.py:8: from v1.logic.central_agent_core import generate_reply\\nv1\\logic\\diagnose_report.md:21: | `central_agent_core.py` | 22.97 | 658 | 1 | 14 | 0 | 1 | 🟡 中度耦合 (Medium) |\\nv1\\logic\\diagnose_report.md:36: - **`central_agent_core.py`** (658 行, 22.97 KB)\\nv1\\logic\\diagnose_report.md:256: ### 📄 3.10 `central_agent_core.py`\\nv1\\logic\\diagnose_report.md:257: - **物理路径**：`c:\\Users\\lost\\Desktop\\两头乌\\ai-service\\v1\\logic\\central_agent_core.py`\\nv1\\logic\\multi_agent_controller.py:227: from v1.logic.central_agent_core import _call_llm\\n\\n--- Matches for multi_agent_core ---\\ntests\\test_architecture_isolation.py:15: def test_workflows_do_not_import_multi_agent_core():\\ntests\\test_architecture_isolation.py:17: 断言新的 workflow 文件绝对不能 import multi_agent_core 或 central_agent_core。\\ntests\\test_architecture_isolation.py:27: assert \"multi_agent_core\" not in content, f\"{os.path.basename(wf)} 中违规引用了 multi_agent_core\"\\nv1\\logic\\agent_simulation_service.py:19: from v1.logic.multi_agent_core import AgentContext, MultiAgentOrchestrator\\nv1\\logic\\diagnose_report.md:8: 以下表格展示了递归扫描的所有 Python 文件的基本物理度量以及对核心组件（`multi_agent_core` 和 `bot_tools`）的耦合情况：\\nv1\\logic\\diagnose_report.md:10: | 文件名 | 大小 (KB) | 物理行数 | 定义的类数 | 定义的顶级函数数 | `multi_agent_core` 强引用数 | `bot_tools` 强引用数 | 耦合评级 |\\nv1\\logic\\diagnose_report.md:24: | `multi_agent_core.py` | 71.5 | 1215 | 12 | 3 | 0 | 15 | 🔴 高度耦合 (High 🚨) |\\nv1\\logic\\diagnose_report.md:37: - **`multi_agent_core.py`** (1215 行, 71.5 KB)\\nv1\\logic\\diagnose_report.md:42: 以下文件与 `multi_agent_core` 或 `bot_tools` 存在严重的强引用耦合。直接引用具体实体（如类、函数）会导致“修改连锁反应 (Ripple Effect)”，增加系统脆弱性：\\nv1\\logic\\diagnose_report.md:44: - **`multi_agent_core.py`**：引用 `multi_agent_core` 共 0 次，引用 `bot_tools` 共 15 次。\\nv1\\logic\\diagnose_report.md:50: - **⚠️ 核心引用**：`multi_agent_core.py` ➡️ `bot_tools.py` 单向直接引用。\\nv1\\logic\\diagnose_report.md:68: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:88: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:104: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:123: | 41 | `multi_agent_core` | Class | `MultiAgentOrchestrator` | `_ORCHESTRATOR: Optional[MultiAgentOrchestrator] = None` |\\nv1\\logic\\diagnose_report.md:124: | 45 | `multi_agent_core` | Class | `MultiAgentOrchestrator` | `def get_orchestrator() -&gt; MultiAgentOrchestrator:` |\\nv1\\logic\\diagnose_report.md:125: | 48 | `multi_agent_core` | Class | `MultiAgentOrchestrator` | `_ORCHESTRATOR = MultiAgentOrchestrator()` |\\nv1\\logic\\diagnose_report.md:126: | 113 | `multi_agent_core` | Class | `AgentContext` | `context = AgentContext(` |\\nv1\\logic\\diagnose_report.md:165: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:183: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:199: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:238: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:253: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:303: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:324: | 26 | `multi_agent_core` | Class | `MultiAgentOrchestrator` | `_orchestrator: MultiAgentOrchestrator \\| None = None` |\\nv1\\logic\\diagnose_report.md:325: | 29 | `multi_agent_core` | Class | `MultiAgentOrchestrator` | `def get_orchestrator() -&gt; MultiAgentOrchestrator:` |\\nv1\\logic\\diagnose_report.md:326: | 33 | `multi_agent_core` | Class | `MultiAgentOrchestrator` | `_orchestrator = MultiAgentOrchestrator()` |\\nv1\\logic\\diagnose_report.md:327: | 147 | `multi_agent_core` | Class | `AgentContext` | `context = AgentContext(` |\\nv1\\logic\\diagnose_report.md:328: | 165 | `multi_agent_core` | Class | `AgentResult` | `result = AgentResult(` |\\nv1\\logic\\diagnose_report.md:331: ### 📄 3.13 `multi_agent_core.py`\\nv1\\logic\\diagnose_report.md:332: - **物理路径**：`c:\\Users\\lost\\Desktop\\两头乌\\ai-service\\v1\\logic\\multi_agent_core.py`\\nv1\\logic\\diagnose_report.md:402: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:431: | 88 | `multi_agent_core` | Class | `AgentContext` | `context = AgentContext(` |\\nv1\\logic\\diagnose_report.md:432: | 113 | `multi_agent_core` | Class | `AgentContext` | `context = AgentContext(` |\\nv1\\logic\\diagnose_report.md:449: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:459: - **现状**：各模块在需要调用某些 Bot 智能体或工具时，通过直接 `from multi_agent_core import ...` 或 `from bot_tools import ...` 强引用具体实体，造成强耦合。\\nv1\\logic\\diagnose_report.md:462: 2. 在 `multi_agent_core` 中只提供抽象的 `BaseAgent` 定义，各个具体智能体（如 `BotAgent`）启动时**动态注册**到 `AgentRegistry` 中。\\nv1\\logic\\diagnose_report.md:469: 2. Controller 不直接引用 `multi_agent_core` 的具体对象，而是依赖 `IAgentService` 接口，通过构造函数注入（Dependency Injection）方式传入具体实现。\\nv1\\logic\\diagnose_report.md:473: 1. **层级切分**：将 `bot_tools` 和 `multi_agent_core` 中互相引用的部分进行分层。通常，底层的工具集不应该知道上层的智能体逻辑；如果工具需要智能体协作，应通过回调函数（Callback）或事件通知（Event Emitter）方式进行异步松耦合交互。\\nv1\\logic\\multi_agent_controller.py:21: from v1.logic.multi_agent_core import AgentContext, MultiAgentOrchestrator, AgentResult\\nv1\\logic\\pig_inspection_controller.py:23: from v1.logic.multi_agent_core import AgentContext\\n\\n--- Matches for bot_agent ---\\nv1\\logic\\bot_agent_archive_deprecated.py:11: logger = logging.getLogger(\"bot_agent\")\\nv1\\logic\\bot_controller.py:12: # from v1.logic.bot_agent import handle_message  # 弃用旧版 Agent\\nv1\\logic\\diagnose_report.md:16: | `bot_agent.py` | 15.82 | 470 | 0 | 24 | 0 | 0 | 🟢 极松耦合 (Low) |\\nv1\\logic\\diagnose_report.md:130: ### 📄 3.5 `bot_agent.py`\\nv1\\logic\\diagnose_report.md:131: - **物理路径**：`c:\\Users\\lost\\Desktop\\两头乌\\ai-service\\v1\\logic\\bot_agent.py`\\n\\n--- Matches for /api/v1/agent/chat/v2 ---\\ntest_endpoints.py:27: \"http://localhost:8000/api/v1/agent/chat/v2\",\\ndocs\\GROWTH_CURVE_USAGE.md:37: curl -X POST \"http://localhost:8000/api/v1/agent/chat/v2\" \\\\ndocs\\GROWTH_CURVE_USAGE.md:254: const response = await axios.post('/api/v1/agent/chat/v2', {\\ndocs\\MULTI_AGENT_GUIDE.md:147: **端点**：`POST /api/v1/agent/chat/v2`\\ndocs\\MULTI_AGENT_GUIDE.md:356: curl -X POST http://localhost:8000/api/v1/agent/chat/v2 \\\\ntests\\test_architecture_isolation.py:51: response = client.post(\"/api/v1/agent/chat/v2\", json=payload)\\ntests\\test_multi_agent.py:12: url = \"http://localhost:8000/api/v1/agent/chat/v2\"\\ntests\\test_unified_gateway.py:18: 测试 Web 前端入口 (/api/v1/agent/chat/v2) 是否已成功转发至 Social Gateway，\\ntests\\test_unified_gateway.py:40: response = await client.post(\"/api/v1/agent/chat/v2\", json=payload)\\n\\n--- Matches for DashScopeNativeChat ---\\ntests\\test_daily_briefing_workflow.py:58: monkeypatch.setattr(\"v1.logic.daily_briefing_workflow.DashScopeNativeChat\", MockLLM)\\ntests\\test_disease_workflow.py:19: patch(\"v1.common.llm_client.DashScopeNativeChat.ainvoke\", new_callable=AsyncMock) as m5:\\nv1\\common\\llm_client.py:80: class DashScopeNativeChat(BaseChatModel):\\nv1\\logic\\daily_briefing_workflow.py:22: from v1.common.llm_client import DashScopeNativeChat\\nv1\\logic\\daily_briefing_workflow.py:203: llm = DashScopeNativeChat(model=model, api_key=api_key, streaming=False)\\nv1\\logic\\diagnose_report.md:338: - **`class DashScopeNativeChat`**：包含方法 -> `__init__()`, `bind_tools()`, `_format_messages()`, `_astream()`, `_agenerate()`, `_generate()`, `_llm_type()`\\nv1\\logic\\disease_analysis_workflow.py:14: from v1.common.llm_client import DashScopeNativeChat\\nv1\\logic\\disease_analysis_workflow.py:76: return DashScopeNativeChat(model=model, api_key=api_key, streaming=False)\\nv1\\logic\\growth_prediction_workflow.py:14: from v1.common.llm_client import DashScopeNativeChat\\nv1\\logic\\growth_prediction_workflow.py:61: return DashScopeNativeChat(streaming=False)\\nv1\\logic\\multi_agent_core.py:47: # DashScopeNativeChat 已经抽离到 v1.common.llm_client\\nv1\\logic\\multi_agent_core.py:172: from v1.common.llm_client import DashScopeNativeChat\\nv1\\logic\\multi_agent_core.py:173: llm = DashScopeNativeChat(model=self.model, api_key=self.api_key, streaming=False)\\n"
+      },
+      {
+        "file": ".\\ai-service\\docs\\MULTI_AGENT_GUIDE.md",
+        "line": 122,
+        "content": "### 4. MultiAgentOrchestrator（协调器）"
+      },
+      {
+        "file": ".\\ai-service\\docs\\MULTI_AGENT_GUIDE.md",
+        "line": 128,
+        "content": "orchestrator = MultiAgentOrchestrator()"
+      },
+      {
+        "file": ".\\ai-service\\docs\\MULTI_AGENT_GUIDE.md",
+        "line": 190,
+        "content": "4. 在 `MultiAgentOrchestrator` 中注册"
+      },
+      {
+        "file": ".\\ai-service\\v1\\logic\\diagnose_report.md",
+        "line": 123,
+        "content": "| 41 | `multi_agent_core` | Class | `MultiAgentOrchestrator` | `_ORCHESTRATOR: Optional[MultiAgentOrchestrator] = None` |"
+      },
+      {
+        "file": ".\\ai-service\\v1\\logic\\diagnose_report.md",
+        "line": 124,
+        "content": "| 45 | `multi_agent_core` | Class | `MultiAgentOrchestrator` | `def get_orchestrator() -&gt; MultiAgentOrchestrator:` |"
+      },
+      {
+        "file": ".\\ai-service\\v1\\logic\\diagnose_report.md",
+        "line": 125,
+        "content": "| 48 | `multi_agent_core` | Class | `MultiAgentOrchestrator` | `_ORCHESTRATOR = MultiAgentOrchestrator()` |"
+      },
+      {
+        "file": ".\\ai-service\\v1\\logic\\diagnose_report.md",
+        "line": 324,
+        "content": "| 26 | `multi_agent_core` | Class | `MultiAgentOrchestrator` | `_orchestrator: MultiAgentOrchestrator \\| None = None` |"
+      },
+      {
+        "file": ".\\ai-service\\v1\\logic\\diagnose_report.md",
+        "line": 325,
+        "content": "| 29 | `multi_agent_core` | Class | `MultiAgentOrchestrator` | `def get_orchestrator() -&gt; MultiAgentOrchestrator:` |"
+      },
+      {
+        "file": ".\\ai-service\\v1\\logic\\diagnose_report.md",
+        "line": 326,
+        "content": "| 33 | `multi_agent_core` | Class | `MultiAgentOrchestrator` | `_orchestrator = MultiAgentOrchestrator()` |"
+      },
+      {
+        "file": ".\\ai-service\\v1\\logic\\diagnose_report.md",
+        "line": 349,
+        "content": "- **`class MultiAgentOrchestrator`**：包含方法 -> `__init__()`, `execute()`"
+      }
+    ],
+    "AgentContext": [
+      {
+        "file": ".\\audit.py",
+        "line": 12,
+        "content": "\"AgentContext\","
+      },
+      {
+        "file": ".\\ai-service\\static_check_results.txt",
+        "line": 1,
+        "content": "\\n--- Matches for data_node ---\\nv1\\logic\\growth_prediction_workflow.py:91: async def load_growth_base_data_node(state: GrowthPredictionState) -> dict:\\nv1\\logic\\growth_prediction_workflow.py:92: logger.info(\"Node: load_growth_base_data_node\")\\nv1\\logic\\growth_prediction_workflow.py:117: errors.append({\"node\": \"load_growth_base_data_node\", \"error_type\": type(e).__name__, \"message\": str(e)})\\nv1\\logic\\growth_prediction_workflow.py:354: workflow.add_node(\"load_growth_base_data_node\", load_growth_base_data_node)\\nv1\\logic\\growth_prediction_workflow.py:365: workflow.add_edge(\"extract_growth_request_node\", \"load_growth_base_data_node\")\\nv1\\logic\\growth_prediction_workflow.py:367: workflow.add_conditional_edges(\"load_growth_base_data_node\", check_data_router, {\"insufficient_data_response\": \"insufficient_data_response\", \"fallback_node\": \"fallback_node\", \"baseline_growth_model_node\": \"baseline_growth_model_node\"})\\n\\n--- Matches for AgentExecutor ---\\ndocs\\AGENT_DEBUG_GUIDE.md:154: agent_executor = AgentExecutor(\\nv1\\common\\langchain_compat.py:27: from langchain_classic.agents import create_tool_calling_agent, AgentExecutor\\nv1\\common\\langchain_compat.py:47: create_tool_calling_agent = AgentExecutor = create_react_agent = None\\nv1\\logic\\central_agent_core.py:37: AgentExecutor,\\nv1\\logic\\central_agent_core.py:481: agent_executor = AgentExecutor(\\nv1\\logic\\multi_agent_core.py:30: AgentExecutor,\\nv1\\logic\\multi_agent_core.py:171: # 修改：AgentExecutor 场景下关闭底层流式，由 RichTraceHandler 处理思考过程推送，以规避 DashScope 流式工具调用兼容性报错\\nv1\\logic\\multi_agent_core.py:182: executor = AgentExecutor(agent=agent, tools=tools, verbose=True, max_iterations=max_iterations)\\n\\n--- Matches for create_tool_calling_agent ---\\nv1\\common\\langchain_compat.py:27: from langchain_classic.agents import create_tool_calling_agent, AgentExecutor\\nv1\\common\\langchain_compat.py:47: create_tool_calling_agent = AgentExecutor = create_react_agent = None\\nv1\\logic\\multi_agent_core.py:31: create_tool_calling_agent,\\nv1\\logic\\multi_agent_core.py:181: agent = create_tool_calling_agent(llm, tools, prompt)\\n\\n--- Matches for SupervisorAgent ---\\ndocs\\MULTI_AGENT_GUIDE.md:10: SupervisorAgent (意图路由)\\ndocs\\MULTI_AGENT_GUIDE.md:22: ### 1. SupervisorAgent（调度中心）\\ndocs\\MULTI_AGENT_GUIDE.md:38: supervisor = SupervisorAgent()\\ndocs\\MULTI_AGENT_GUIDE.md:227: 编辑 `SupervisorAgent._rule_based_route()`：\\nv1\\logic\\diagnose_report.md:341: - **`class SupervisorAgent`**：包含方法 -> `__init__()`, `route()`, `_llm_route()`\\nv1\\logic\\multi_agent_core.py:70: class SupervisorAgent:\\nv1\\logic\\multi_agent_core.py:726: self.supervisor = SupervisorAgent()\\n\\n--- Matches for WorkerAgent ---\\ndocs\\MULTI_AGENT_GUIDE.md:43: ### 2. WorkerAgent（专家基类）\\ndocs\\MULTI_AGENT_GUIDE.md:187: 1. 继承 `WorkerAgent` 基类\\ndocs\\MULTI_AGENT_GUIDE.md:194: class FeedAgent(WorkerAgent):\\nv1\\logic\\diagnose_report.md:342: - **`class WorkerAgent`**：包含方法 -> `__init__()`, `get_tools()`, `_get_llm_config()`, `execute()`\\nv1\\logic\\multi_agent_core.py:152: class WorkerAgent(ABC):\\nv1\\logic\\multi_agent_core.py:194: class VetAgent(WorkerAgent):\\nv1\\logic\\multi_agent_core.py:485: class DataAgent(WorkerAgent):\\nv1\\logic\\multi_agent_core.py:529: class PerceptionAgent(WorkerAgent):\\nv1\\logic\\multi_agent_core.py:537: class GrowthCurveAgent(WorkerAgent):\\nv1\\logic\\multi_agent_core.py:565: class HardwareAgent(WorkerAgent):\\nv1\\logic\\multi_agent_core.py:677: class BriefingAgent(WorkerAgent):\\n\\n--- Matches for central_agent_core ---\\ndocs\\AGENT_DEBUG_GUIDE.md:151: # v1/logic/central_agent_core.py\\ntests\\test_architecture_isolation.py:17: 断言新的 workflow 文件绝对不能 import multi_agent_core 或 central_agent_core。\\ntests\\test_architecture_isolation.py:28: assert \"central_agent_core\" not in content, f\"{os.path.basename(wf)} 中违规引用了 central_agent_core\"\\nv1\\logic\\central_agent_controller.py:8: from v1.logic.central_agent_core import generate_reply\\nv1\\logic\\diagnose_report.md:21: | `central_agent_core.py` | 22.97 | 658 | 1 | 14 | 0 | 1 | 🟡 中度耦合 (Medium) |\\nv1\\logic\\diagnose_report.md:36: - **`central_agent_core.py`** (658 行, 22.97 KB)\\nv1\\logic\\diagnose_report.md:256: ### 📄 3.10 `central_agent_core.py`\\nv1\\logic\\diagnose_report.md:257: - **物理路径**：`c:\\Users\\lost\\Desktop\\两头乌\\ai-service\\v1\\logic\\central_agent_core.py`\\nv1\\logic\\multi_agent_controller.py:227: from v1.logic.central_agent_core import _call_llm\\n\\n--- Matches for multi_agent_core ---\\ntests\\test_architecture_isolation.py:15: def test_workflows_do_not_import_multi_agent_core():\\ntests\\test_architecture_isolation.py:17: 断言新的 workflow 文件绝对不能 import multi_agent_core 或 central_agent_core。\\ntests\\test_architecture_isolation.py:27: assert \"multi_agent_core\" not in content, f\"{os.path.basename(wf)} 中违规引用了 multi_agent_core\"\\nv1\\logic\\agent_simulation_service.py:19: from v1.logic.multi_agent_core import AgentContext, MultiAgentOrchestrator\\nv1\\logic\\diagnose_report.md:8: 以下表格展示了递归扫描的所有 Python 文件的基本物理度量以及对核心组件（`multi_agent_core` 和 `bot_tools`）的耦合情况：\\nv1\\logic\\diagnose_report.md:10: | 文件名 | 大小 (KB) | 物理行数 | 定义的类数 | 定义的顶级函数数 | `multi_agent_core` 强引用数 | `bot_tools` 强引用数 | 耦合评级 |\\nv1\\logic\\diagnose_report.md:24: | `multi_agent_core.py` | 71.5 | 1215 | 12 | 3 | 0 | 15 | 🔴 高度耦合 (High 🚨) |\\nv1\\logic\\diagnose_report.md:37: - **`multi_agent_core.py`** (1215 行, 71.5 KB)\\nv1\\logic\\diagnose_report.md:42: 以下文件与 `multi_agent_core` 或 `bot_tools` 存在严重的强引用耦合。直接引用具体实体（如类、函数）会导致“修改连锁反应 (Ripple Effect)”，增加系统脆弱性：\\nv1\\logic\\diagnose_report.md:44: - **`multi_agent_core.py`**：引用 `multi_agent_core` 共 0 次，引用 `bot_tools` 共 15 次。\\nv1\\logic\\diagnose_report.md:50: - **⚠️ 核心引用**：`multi_agent_core.py` ➡️ `bot_tools.py` 单向直接引用。\\nv1\\logic\\diagnose_report.md:68: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:88: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:104: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:123: | 41 | `multi_agent_core` | Class | `MultiAgentOrchestrator` | `_ORCHESTRATOR: Optional[MultiAgentOrchestrator] = None` |\\nv1\\logic\\diagnose_report.md:124: | 45 | `multi_agent_core` | Class | `MultiAgentOrchestrator` | `def get_orchestrator() -&gt; MultiAgentOrchestrator:` |\\nv1\\logic\\diagnose_report.md:125: | 48 | `multi_agent_core` | Class | `MultiAgentOrchestrator` | `_ORCHESTRATOR = MultiAgentOrchestrator()` |\\nv1\\logic\\diagnose_report.md:126: | 113 | `multi_agent_core` | Class | `AgentContext` | `context = AgentContext(` |\\nv1\\logic\\diagnose_report.md:165: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:183: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:199: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:238: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:253: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:303: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:324: | 26 | `multi_agent_core` | Class | `MultiAgentOrchestrator` | `_orchestrator: MultiAgentOrchestrator \\| None = None` |\\nv1\\logic\\diagnose_report.md:325: | 29 | `multi_agent_core` | Class | `MultiAgentOrchestrator` | `def get_orchestrator() -&gt; MultiAgentOrchestrator:` |\\nv1\\logic\\diagnose_report.md:326: | 33 | `multi_agent_core` | Class | `MultiAgentOrchestrator` | `_orchestrator = MultiAgentOrchestrator()` |\\nv1\\logic\\diagnose_report.md:327: | 147 | `multi_agent_core` | Class | `AgentContext` | `context = AgentContext(` |\\nv1\\logic\\diagnose_report.md:328: | 165 | `multi_agent_core` | Class | `AgentResult` | `result = AgentResult(` |\\nv1\\logic\\diagnose_report.md:331: ### 📄 3.13 `multi_agent_core.py`\\nv1\\logic\\diagnose_report.md:332: - **物理路径**：`c:\\Users\\lost\\Desktop\\两头乌\\ai-service\\v1\\logic\\multi_agent_core.py`\\nv1\\logic\\diagnose_report.md:402: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:431: | 88 | `multi_agent_core` | Class | `AgentContext` | `context = AgentContext(` |\\nv1\\logic\\diagnose_report.md:432: | 113 | `multi_agent_core` | Class | `AgentContext` | `context = AgentContext(` |\\nv1\\logic\\diagnose_report.md:449: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:459: - **现状**：各模块在需要调用某些 Bot 智能体或工具时，通过直接 `from multi_agent_core import ...` 或 `from bot_tools import ...` 强引用具体实体，造成强耦合。\\nv1\\logic\\diagnose_report.md:462: 2. 在 `multi_agent_core` 中只提供抽象的 `BaseAgent` 定义，各个具体智能体（如 `BotAgent`）启动时**动态注册**到 `AgentRegistry` 中。\\nv1\\logic\\diagnose_report.md:469: 2. Controller 不直接引用 `multi_agent_core` 的具体对象，而是依赖 `IAgentService` 接口，通过构造函数注入（Dependency Injection）方式传入具体实现。\\nv1\\logic\\diagnose_report.md:473: 1. **层级切分**：将 `bot_tools` 和 `multi_agent_core` 中互相引用的部分进行分层。通常，底层的工具集不应该知道上层的智能体逻辑；如果工具需要智能体协作，应通过回调函数（Callback）或事件通知（Event Emitter）方式进行异步松耦合交互。\\nv1\\logic\\multi_agent_controller.py:21: from v1.logic.multi_agent_core import AgentContext, MultiAgentOrchestrator, AgentResult\\nv1\\logic\\pig_inspection_controller.py:23: from v1.logic.multi_agent_core import AgentContext\\n\\n--- Matches for bot_agent ---\\nv1\\logic\\bot_agent_archive_deprecated.py:11: logger = logging.getLogger(\"bot_agent\")\\nv1\\logic\\bot_controller.py:12: # from v1.logic.bot_agent import handle_message  # 弃用旧版 Agent\\nv1\\logic\\diagnose_report.md:16: | `bot_agent.py` | 15.82 | 470 | 0 | 24 | 0 | 0 | 🟢 极松耦合 (Low) |\\nv1\\logic\\diagnose_report.md:130: ### 📄 3.5 `bot_agent.py`\\nv1\\logic\\diagnose_report.md:131: - **物理路径**：`c:\\Users\\lost\\Desktop\\两头乌\\ai-service\\v1\\logic\\bot_agent.py`\\n\\n--- Matches for /api/v1/agent/chat/v2 ---\\ntest_endpoints.py:27: \"http://localhost:8000/api/v1/agent/chat/v2\",\\ndocs\\GROWTH_CURVE_USAGE.md:37: curl -X POST \"http://localhost:8000/api/v1/agent/chat/v2\" \\\\ndocs\\GROWTH_CURVE_USAGE.md:254: const response = await axios.post('/api/v1/agent/chat/v2', {\\ndocs\\MULTI_AGENT_GUIDE.md:147: **端点**：`POST /api/v1/agent/chat/v2`\\ndocs\\MULTI_AGENT_GUIDE.md:356: curl -X POST http://localhost:8000/api/v1/agent/chat/v2 \\\\ntests\\test_architecture_isolation.py:51: response = client.post(\"/api/v1/agent/chat/v2\", json=payload)\\ntests\\test_multi_agent.py:12: url = \"http://localhost:8000/api/v1/agent/chat/v2\"\\ntests\\test_unified_gateway.py:18: 测试 Web 前端入口 (/api/v1/agent/chat/v2) 是否已成功转发至 Social Gateway，\\ntests\\test_unified_gateway.py:40: response = await client.post(\"/api/v1/agent/chat/v2\", json=payload)\\n\\n--- Matches for DashScopeNativeChat ---\\ntests\\test_daily_briefing_workflow.py:58: monkeypatch.setattr(\"v1.logic.daily_briefing_workflow.DashScopeNativeChat\", MockLLM)\\ntests\\test_disease_workflow.py:19: patch(\"v1.common.llm_client.DashScopeNativeChat.ainvoke\", new_callable=AsyncMock) as m5:\\nv1\\common\\llm_client.py:80: class DashScopeNativeChat(BaseChatModel):\\nv1\\logic\\daily_briefing_workflow.py:22: from v1.common.llm_client import DashScopeNativeChat\\nv1\\logic\\daily_briefing_workflow.py:203: llm = DashScopeNativeChat(model=model, api_key=api_key, streaming=False)\\nv1\\logic\\diagnose_report.md:338: - **`class DashScopeNativeChat`**：包含方法 -> `__init__()`, `bind_tools()`, `_format_messages()`, `_astream()`, `_agenerate()`, `_generate()`, `_llm_type()`\\nv1\\logic\\disease_analysis_workflow.py:14: from v1.common.llm_client import DashScopeNativeChat\\nv1\\logic\\disease_analysis_workflow.py:76: return DashScopeNativeChat(model=model, api_key=api_key, streaming=False)\\nv1\\logic\\growth_prediction_workflow.py:14: from v1.common.llm_client import DashScopeNativeChat\\nv1\\logic\\growth_prediction_workflow.py:61: return DashScopeNativeChat(streaming=False)\\nv1\\logic\\multi_agent_core.py:47: # DashScopeNativeChat 已经抽离到 v1.common.llm_client\\nv1\\logic\\multi_agent_core.py:172: from v1.common.llm_client import DashScopeNativeChat\\nv1\\logic\\multi_agent_core.py:173: llm = DashScopeNativeChat(model=self.model, api_key=self.api_key, streaming=False)\\n"
+      },
+      {
+        "file": ".\\ai-service\\docs\\MULTI_AGENT_GUIDE.md",
+        "line": 130,
+        "content": "context = AgentContext("
+      },
+      {
+        "file": ".\\ai-service\\v1\\logic\\diagnose_report.md",
+        "line": 126,
+        "content": "| 113 | `multi_agent_core` | Class | `AgentContext` | `context = AgentContext(` |"
+      },
+      {
+        "file": ".\\ai-service\\v1\\logic\\diagnose_report.md",
+        "line": 327,
+        "content": "| 147 | `multi_agent_core` | Class | `AgentContext` | `context = AgentContext(` |"
+      },
+      {
+        "file": ".\\ai-service\\v1\\logic\\diagnose_report.md",
+        "line": 339,
+        "content": "- **`class AgentContext`**：包含方法 -> 无"
+      },
+      {
+        "file": ".\\ai-service\\v1\\logic\\diagnose_report.md",
+        "line": 431,
+        "content": "| 88 | `multi_agent_core` | Class | `AgentContext` | `context = AgentContext(` |"
+      },
+      {
+        "file": ".\\ai-service\\v1\\logic\\diagnose_report.md",
+        "line": 432,
+        "content": "| 113 | `multi_agent_core` | Class | `AgentContext` | `context = AgentContext(` |"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langsmith\\async_client.py",
+        "line": 2152,
+        "content": ") -> ls_schemas.AgentContext:"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langsmith\\async_client.py",
+        "line": 2160,
+        "content": "AgentContext: The agent snapshot."
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langsmith\\async_client.py",
+        "line": 2163,
+        "content": "return ls_schemas.AgentContext.model_validate(data)"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langsmith\\client.py",
+        "line": 9488,
+        "content": ") -> ls_schemas.AgentContext:"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langsmith\\client.py",
+        "line": 9496,
+        "content": "AgentContext: The agent snapshot."
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langsmith\\client.py",
+        "line": 9499,
+        "content": "return ls_schemas.AgentContext.model_validate(data)"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\langsmith\\schemas.py",
+        "line": 1169,
+        "content": "class AgentContext(BaseModel):"
+      }
+    ],
+    "base_graph": [
+      {
+        "file": ".\\audit.py",
+        "line": 13,
+        "content": "\"base_graph\","
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\torch\\_functorch\\_aot_autograd\\dispatch_and_compile_graph.py",
+        "line": 73,
+        "content": "def aot_dispatch_base_graph("
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\torch\\_functorch\\_aot_autograd\\jit_compile_runtime_wrappers.py",
+        "line": 46,
+        "content": "aot_dispatch_base_graph,"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\torch\\_functorch\\_aot_autograd\\jit_compile_runtime_wrappers.py",
+        "line": 119,
+        "content": "graph, _, _ = aot_dispatch_base_graph("
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\torch\\_functorch\\_aot_autograd\\jit_compile_runtime_wrappers.py",
+        "line": 153,
+        "content": "fw_module, updated_flat_args, maybe_subclass_meta = aot_dispatch_base_graph(  # type: ignore[misc]"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\torch\\_functorch\\_aot_autograd\\jit_compile_runtime_wrappers.py",
+        "line": 156,
+        "content": "# Save the forward_graph_str right after aot_dispatch_base_graph,"
+      }
+    ],
+    "vet_node": [
+      {
+        "file": ".\\audit.py",
+        "line": 14,
+        "content": "\"vet_node\","
+      }
+    ],
+    "data_node": [
+      {
+        "file": ".\\audit.py",
+        "line": 15,
+        "content": "\"data_node\","
+      },
+      {
+        "file": ".\\ai-service\\static_check_results.txt",
+        "line": 1,
+        "content": "\\n--- Matches for data_node ---\\nv1\\logic\\growth_prediction_workflow.py:91: async def load_growth_base_data_node(state: GrowthPredictionState) -> dict:\\nv1\\logic\\growth_prediction_workflow.py:92: logger.info(\"Node: load_growth_base_data_node\")\\nv1\\logic\\growth_prediction_workflow.py:117: errors.append({\"node\": \"load_growth_base_data_node\", \"error_type\": type(e).__name__, \"message\": str(e)})\\nv1\\logic\\growth_prediction_workflow.py:354: workflow.add_node(\"load_growth_base_data_node\", load_growth_base_data_node)\\nv1\\logic\\growth_prediction_workflow.py:365: workflow.add_edge(\"extract_growth_request_node\", \"load_growth_base_data_node\")\\nv1\\logic\\growth_prediction_workflow.py:367: workflow.add_conditional_edges(\"load_growth_base_data_node\", check_data_router, {\"insufficient_data_response\": \"insufficient_data_response\", \"fallback_node\": \"fallback_node\", \"baseline_growth_model_node\": \"baseline_growth_model_node\"})\\n\\n--- Matches for AgentExecutor ---\\ndocs\\AGENT_DEBUG_GUIDE.md:154: agent_executor = AgentExecutor(\\nv1\\common\\langchain_compat.py:27: from langchain_classic.agents import create_tool_calling_agent, AgentExecutor\\nv1\\common\\langchain_compat.py:47: create_tool_calling_agent = AgentExecutor = create_react_agent = None\\nv1\\logic\\central_agent_core.py:37: AgentExecutor,\\nv1\\logic\\central_agent_core.py:481: agent_executor = AgentExecutor(\\nv1\\logic\\multi_agent_core.py:30: AgentExecutor,\\nv1\\logic\\multi_agent_core.py:171: # 修改：AgentExecutor 场景下关闭底层流式，由 RichTraceHandler 处理思考过程推送，以规避 DashScope 流式工具调用兼容性报错\\nv1\\logic\\multi_agent_core.py:182: executor = AgentExecutor(agent=agent, tools=tools, verbose=True, max_iterations=max_iterations)\\n\\n--- Matches for create_tool_calling_agent ---\\nv1\\common\\langchain_compat.py:27: from langchain_classic.agents import create_tool_calling_agent, AgentExecutor\\nv1\\common\\langchain_compat.py:47: create_tool_calling_agent = AgentExecutor = create_react_agent = None\\nv1\\logic\\multi_agent_core.py:31: create_tool_calling_agent,\\nv1\\logic\\multi_agent_core.py:181: agent = create_tool_calling_agent(llm, tools, prompt)\\n\\n--- Matches for SupervisorAgent ---\\ndocs\\MULTI_AGENT_GUIDE.md:10: SupervisorAgent (意图路由)\\ndocs\\MULTI_AGENT_GUIDE.md:22: ### 1. SupervisorAgent（调度中心）\\ndocs\\MULTI_AGENT_GUIDE.md:38: supervisor = SupervisorAgent()\\ndocs\\MULTI_AGENT_GUIDE.md:227: 编辑 `SupervisorAgent._rule_based_route()`：\\nv1\\logic\\diagnose_report.md:341: - **`class SupervisorAgent`**：包含方法 -> `__init__()`, `route()`, `_llm_route()`\\nv1\\logic\\multi_agent_core.py:70: class SupervisorAgent:\\nv1\\logic\\multi_agent_core.py:726: self.supervisor = SupervisorAgent()\\n\\n--- Matches for WorkerAgent ---\\ndocs\\MULTI_AGENT_GUIDE.md:43: ### 2. WorkerAgent（专家基类）\\ndocs\\MULTI_AGENT_GUIDE.md:187: 1. 继承 `WorkerAgent` 基类\\ndocs\\MULTI_AGENT_GUIDE.md:194: class FeedAgent(WorkerAgent):\\nv1\\logic\\diagnose_report.md:342: - **`class WorkerAgent`**：包含方法 -> `__init__()`, `get_tools()`, `_get_llm_config()`, `execute()`\\nv1\\logic\\multi_agent_core.py:152: class WorkerAgent(ABC):\\nv1\\logic\\multi_agent_core.py:194: class VetAgent(WorkerAgent):\\nv1\\logic\\multi_agent_core.py:485: class DataAgent(WorkerAgent):\\nv1\\logic\\multi_agent_core.py:529: class PerceptionAgent(WorkerAgent):\\nv1\\logic\\multi_agent_core.py:537: class GrowthCurveAgent(WorkerAgent):\\nv1\\logic\\multi_agent_core.py:565: class HardwareAgent(WorkerAgent):\\nv1\\logic\\multi_agent_core.py:677: class BriefingAgent(WorkerAgent):\\n\\n--- Matches for central_agent_core ---\\ndocs\\AGENT_DEBUG_GUIDE.md:151: # v1/logic/central_agent_core.py\\ntests\\test_architecture_isolation.py:17: 断言新的 workflow 文件绝对不能 import multi_agent_core 或 central_agent_core。\\ntests\\test_architecture_isolation.py:28: assert \"central_agent_core\" not in content, f\"{os.path.basename(wf)} 中违规引用了 central_agent_core\"\\nv1\\logic\\central_agent_controller.py:8: from v1.logic.central_agent_core import generate_reply\\nv1\\logic\\diagnose_report.md:21: | `central_agent_core.py` | 22.97 | 658 | 1 | 14 | 0 | 1 | 🟡 中度耦合 (Medium) |\\nv1\\logic\\diagnose_report.md:36: - **`central_agent_core.py`** (658 行, 22.97 KB)\\nv1\\logic\\diagnose_report.md:256: ### 📄 3.10 `central_agent_core.py`\\nv1\\logic\\diagnose_report.md:257: - **物理路径**：`c:\\Users\\lost\\Desktop\\两头乌\\ai-service\\v1\\logic\\central_agent_core.py`\\nv1\\logic\\multi_agent_controller.py:227: from v1.logic.central_agent_core import _call_llm\\n\\n--- Matches for multi_agent_core ---\\ntests\\test_architecture_isolation.py:15: def test_workflows_do_not_import_multi_agent_core():\\ntests\\test_architecture_isolation.py:17: 断言新的 workflow 文件绝对不能 import multi_agent_core 或 central_agent_core。\\ntests\\test_architecture_isolation.py:27: assert \"multi_agent_core\" not in content, f\"{os.path.basename(wf)} 中违规引用了 multi_agent_core\"\\nv1\\logic\\agent_simulation_service.py:19: from v1.logic.multi_agent_core import AgentContext, MultiAgentOrchestrator\\nv1\\logic\\diagnose_report.md:8: 以下表格展示了递归扫描的所有 Python 文件的基本物理度量以及对核心组件（`multi_agent_core` 和 `bot_tools`）的耦合情况：\\nv1\\logic\\diagnose_report.md:10: | 文件名 | 大小 (KB) | 物理行数 | 定义的类数 | 定义的顶级函数数 | `multi_agent_core` 强引用数 | `bot_tools` 强引用数 | 耦合评级 |\\nv1\\logic\\diagnose_report.md:24: | `multi_agent_core.py` | 71.5 | 1215 | 12 | 3 | 0 | 15 | 🔴 高度耦合 (High 🚨) |\\nv1\\logic\\diagnose_report.md:37: - **`multi_agent_core.py`** (1215 行, 71.5 KB)\\nv1\\logic\\diagnose_report.md:42: 以下文件与 `multi_agent_core` 或 `bot_tools` 存在严重的强引用耦合。直接引用具体实体（如类、函数）会导致“修改连锁反应 (Ripple Effect)”，增加系统脆弱性：\\nv1\\logic\\diagnose_report.md:44: - **`multi_agent_core.py`**：引用 `multi_agent_core` 共 0 次，引用 `bot_tools` 共 15 次。\\nv1\\logic\\diagnose_report.md:50: - **⚠️ 核心引用**：`multi_agent_core.py` ➡️ `bot_tools.py` 单向直接引用。\\nv1\\logic\\diagnose_report.md:68: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:88: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:104: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:123: | 41 | `multi_agent_core` | Class | `MultiAgentOrchestrator` | `_ORCHESTRATOR: Optional[MultiAgentOrchestrator] = None` |\\nv1\\logic\\diagnose_report.md:124: | 45 | `multi_agent_core` | Class | `MultiAgentOrchestrator` | `def get_orchestrator() -&gt; MultiAgentOrchestrator:` |\\nv1\\logic\\diagnose_report.md:125: | 48 | `multi_agent_core` | Class | `MultiAgentOrchestrator` | `_ORCHESTRATOR = MultiAgentOrchestrator()` |\\nv1\\logic\\diagnose_report.md:126: | 113 | `multi_agent_core` | Class | `AgentContext` | `context = AgentContext(` |\\nv1\\logic\\diagnose_report.md:165: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:183: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:199: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:238: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:253: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:303: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:324: | 26 | `multi_agent_core` | Class | `MultiAgentOrchestrator` | `_orchestrator: MultiAgentOrchestrator \\| None = None` |\\nv1\\logic\\diagnose_report.md:325: | 29 | `multi_agent_core` | Class | `MultiAgentOrchestrator` | `def get_orchestrator() -&gt; MultiAgentOrchestrator:` |\\nv1\\logic\\diagnose_report.md:326: | 33 | `multi_agent_core` | Class | `MultiAgentOrchestrator` | `_orchestrator = MultiAgentOrchestrator()` |\\nv1\\logic\\diagnose_report.md:327: | 147 | `multi_agent_core` | Class | `AgentContext` | `context = AgentContext(` |\\nv1\\logic\\diagnose_report.md:328: | 165 | `multi_agent_core` | Class | `AgentResult` | `result = AgentResult(` |\\nv1\\logic\\diagnose_report.md:331: ### 📄 3.13 `multi_agent_core.py`\\nv1\\logic\\diagnose_report.md:332: - **物理路径**：`c:\\Users\\lost\\Desktop\\两头乌\\ai-service\\v1\\logic\\multi_agent_core.py`\\nv1\\logic\\diagnose_report.md:402: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:431: | 88 | `multi_agent_core` | Class | `AgentContext` | `context = AgentContext(` |\\nv1\\logic\\diagnose_report.md:432: | 113 | `multi_agent_core` | Class | `AgentContext` | `context = AgentContext(` |\\nv1\\logic\\diagnose_report.md:449: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:459: - **现状**：各模块在需要调用某些 Bot 智能体或工具时，通过直接 `from multi_agent_core import ...` 或 `from bot_tools import ...` 强引用具体实体，造成强耦合。\\nv1\\logic\\diagnose_report.md:462: 2. 在 `multi_agent_core` 中只提供抽象的 `BaseAgent` 定义，各个具体智能体（如 `BotAgent`）启动时**动态注册**到 `AgentRegistry` 中。\\nv1\\logic\\diagnose_report.md:469: 2. Controller 不直接引用 `multi_agent_core` 的具体对象，而是依赖 `IAgentService` 接口，通过构造函数注入（Dependency Injection）方式传入具体实现。\\nv1\\logic\\diagnose_report.md:473: 1. **层级切分**：将 `bot_tools` 和 `multi_agent_core` 中互相引用的部分进行分层。通常，底层的工具集不应该知道上层的智能体逻辑；如果工具需要智能体协作，应通过回调函数（Callback）或事件通知（Event Emitter）方式进行异步松耦合交互。\\nv1\\logic\\multi_agent_controller.py:21: from v1.logic.multi_agent_core import AgentContext, MultiAgentOrchestrator, AgentResult\\nv1\\logic\\pig_inspection_controller.py:23: from v1.logic.multi_agent_core import AgentContext\\n\\n--- Matches for bot_agent ---\\nv1\\logic\\bot_agent_archive_deprecated.py:11: logger = logging.getLogger(\"bot_agent\")\\nv1\\logic\\bot_controller.py:12: # from v1.logic.bot_agent import handle_message  # 弃用旧版 Agent\\nv1\\logic\\diagnose_report.md:16: | `bot_agent.py` | 15.82 | 470 | 0 | 24 | 0 | 0 | 🟢 极松耦合 (Low) |\\nv1\\logic\\diagnose_report.md:130: ### 📄 3.5 `bot_agent.py`\\nv1\\logic\\diagnose_report.md:131: - **物理路径**：`c:\\Users\\lost\\Desktop\\两头乌\\ai-service\\v1\\logic\\bot_agent.py`\\n\\n--- Matches for /api/v1/agent/chat/v2 ---\\ntest_endpoints.py:27: \"http://localhost:8000/api/v1/agent/chat/v2\",\\ndocs\\GROWTH_CURVE_USAGE.md:37: curl -X POST \"http://localhost:8000/api/v1/agent/chat/v2\" \\\\ndocs\\GROWTH_CURVE_USAGE.md:254: const response = await axios.post('/api/v1/agent/chat/v2', {\\ndocs\\MULTI_AGENT_GUIDE.md:147: **端点**：`POST /api/v1/agent/chat/v2`\\ndocs\\MULTI_AGENT_GUIDE.md:356: curl -X POST http://localhost:8000/api/v1/agent/chat/v2 \\\\ntests\\test_architecture_isolation.py:51: response = client.post(\"/api/v1/agent/chat/v2\", json=payload)\\ntests\\test_multi_agent.py:12: url = \"http://localhost:8000/api/v1/agent/chat/v2\"\\ntests\\test_unified_gateway.py:18: 测试 Web 前端入口 (/api/v1/agent/chat/v2) 是否已成功转发至 Social Gateway，\\ntests\\test_unified_gateway.py:40: response = await client.post(\"/api/v1/agent/chat/v2\", json=payload)\\n\\n--- Matches for DashScopeNativeChat ---\\ntests\\test_daily_briefing_workflow.py:58: monkeypatch.setattr(\"v1.logic.daily_briefing_workflow.DashScopeNativeChat\", MockLLM)\\ntests\\test_disease_workflow.py:19: patch(\"v1.common.llm_client.DashScopeNativeChat.ainvoke\", new_callable=AsyncMock) as m5:\\nv1\\common\\llm_client.py:80: class DashScopeNativeChat(BaseChatModel):\\nv1\\logic\\daily_briefing_workflow.py:22: from v1.common.llm_client import DashScopeNativeChat\\nv1\\logic\\daily_briefing_workflow.py:203: llm = DashScopeNativeChat(model=model, api_key=api_key, streaming=False)\\nv1\\logic\\diagnose_report.md:338: - **`class DashScopeNativeChat`**：包含方法 -> `__init__()`, `bind_tools()`, `_format_messages()`, `_astream()`, `_agenerate()`, `_generate()`, `_llm_type()`\\nv1\\logic\\disease_analysis_workflow.py:14: from v1.common.llm_client import DashScopeNativeChat\\nv1\\logic\\disease_analysis_workflow.py:76: return DashScopeNativeChat(model=model, api_key=api_key, streaming=False)\\nv1\\logic\\growth_prediction_workflow.py:14: from v1.common.llm_client import DashScopeNativeChat\\nv1\\logic\\growth_prediction_workflow.py:61: return DashScopeNativeChat(streaming=False)\\nv1\\logic\\multi_agent_core.py:47: # DashScopeNativeChat 已经抽离到 v1.common.llm_client\\nv1\\logic\\multi_agent_core.py:172: from v1.common.llm_client import DashScopeNativeChat\\nv1\\logic\\multi_agent_core.py:173: llm = DashScopeNativeChat(model=self.model, api_key=self.api_key, streaming=False)\\n"
+      },
+      {
+        "file": ".\\ai-service\\v1\\logic\\growth_prediction_workflow.py",
+        "line": 91,
+        "content": "async def load_growth_base_data_node(state: GrowthPredictionState) -> dict:"
+      },
+      {
+        "file": ".\\ai-service\\v1\\logic\\growth_prediction_workflow.py",
+        "line": 92,
+        "content": "logger.info(\"Node: load_growth_base_data_node\")"
+      },
+      {
+        "file": ".\\ai-service\\v1\\logic\\growth_prediction_workflow.py",
+        "line": 117,
+        "content": "errors.append({\"node\": \"load_growth_base_data_node\", \"error_type\": type(e).__name__, \"message\": str(e)})"
+      },
+      {
+        "file": ".\\ai-service\\v1\\logic\\growth_prediction_workflow.py",
+        "line": 354,
+        "content": "workflow.add_node(\"load_growth_base_data_node\", load_growth_base_data_node)"
+      },
+      {
+        "file": ".\\ai-service\\v1\\logic\\growth_prediction_workflow.py",
+        "line": 365,
+        "content": "workflow.add_edge(\"extract_growth_request_node\", \"load_growth_base_data_node\")"
+      },
+      {
+        "file": ".\\ai-service\\v1\\logic\\growth_prediction_workflow.py",
+        "line": 367,
+        "content": "workflow.add_conditional_edges(\"load_growth_base_data_node\", check_data_router, {\"insufficient_data_response\": \"insufficient_data_response\", \"fallback_node\": \"fallback_node\", \"baseline_growth_model_node\": \"baseline_growth_model_node\"})"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\torch\\ao\\quantization\\fx\\_lower_to_native_backend.py",
+        "line": 226,
+        "content": "def is_getattr_tensor_metadata_node(node):"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\torch\\ao\\quantization\\fx\\_lower_to_native_backend.py",
+        "line": 1273,
+        "content": "if is_getattr_tensor_metadata_node(n):"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\torch\\_dynamo\\variables\\torch.py",
+        "line": 1151,
+        "content": "data_node = data.as_proxy().node"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\torch\\_dynamo\\variables\\torch.py",
+        "line": 1152,
+        "content": "if data_node.op not in (\"placeholder\", \"get_attr\"):"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\torch\\_inductor\\utils.py",
+        "line": 576,
+        "content": "if not hasattr(single_graph, \"_inductor_kernel_metadata_node_to_idx_map\"):"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\torch\\_inductor\\utils.py",
+        "line": 580,
+        "content": "single_graph._inductor_kernel_metadata_node_to_idx_map = node_to_idx_map"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\torch\\_inductor\\utils.py",
+        "line": 582,
+        "content": "key=lambda n: single_graph._inductor_kernel_metadata_node_to_idx_map[n]"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\torch\\_lazy\\computation.py",
+        "line": 6,
+        "content": "def get_tensors_ts_device_data_node(tensors):"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\torch\\_lazy\\computation.py",
+        "line": 13,
+        "content": "return torch._C._lazy_ts_backend._get_tensors_ts_device_data_node(tensors)"
+      },
+      {
+        "file": ".\\ai-service\\venv\\Lib\\site-packages\\torch\\_lazy\\extract_compiled_graph.py",
+        "line": 190,
+        "content": ") = computation.get_tensors_ts_device_data_node(args_and_out)"
+      }
+    ],
+    "growth_curve_node": [
+      {
+        "file": ".\\audit.py",
+        "line": 16,
+        "content": "\"growth_curve_node\","
+      }
+    ],
+    "hardware_node": [
+      {
+        "file": ".\\audit.py",
+        "line": 17,
+        "content": "\"hardware_node\","
+      }
+    ],
+    "perception_node": [
+      {
+        "file": ".\\audit.py",
+        "line": 18,
+        "content": "\"perception_node\","
+      }
+    ],
+    "bot_agent": [
+      {
+        "file": ".\\audit.py",
+        "line": 19,
+        "content": "\"bot_agent\","
+      },
+      {
+        "file": ".\\ai-service\\static_check_results.txt",
+        "line": 1,
+        "content": "\\n--- Matches for data_node ---\\nv1\\logic\\growth_prediction_workflow.py:91: async def load_growth_base_data_node(state: GrowthPredictionState) -> dict:\\nv1\\logic\\growth_prediction_workflow.py:92: logger.info(\"Node: load_growth_base_data_node\")\\nv1\\logic\\growth_prediction_workflow.py:117: errors.append({\"node\": \"load_growth_base_data_node\", \"error_type\": type(e).__name__, \"message\": str(e)})\\nv1\\logic\\growth_prediction_workflow.py:354: workflow.add_node(\"load_growth_base_data_node\", load_growth_base_data_node)\\nv1\\logic\\growth_prediction_workflow.py:365: workflow.add_edge(\"extract_growth_request_node\", \"load_growth_base_data_node\")\\nv1\\logic\\growth_prediction_workflow.py:367: workflow.add_conditional_edges(\"load_growth_base_data_node\", check_data_router, {\"insufficient_data_response\": \"insufficient_data_response\", \"fallback_node\": \"fallback_node\", \"baseline_growth_model_node\": \"baseline_growth_model_node\"})\\n\\n--- Matches for AgentExecutor ---\\ndocs\\AGENT_DEBUG_GUIDE.md:154: agent_executor = AgentExecutor(\\nv1\\common\\langchain_compat.py:27: from langchain_classic.agents import create_tool_calling_agent, AgentExecutor\\nv1\\common\\langchain_compat.py:47: create_tool_calling_agent = AgentExecutor = create_react_agent = None\\nv1\\logic\\central_agent_core.py:37: AgentExecutor,\\nv1\\logic\\central_agent_core.py:481: agent_executor = AgentExecutor(\\nv1\\logic\\multi_agent_core.py:30: AgentExecutor,\\nv1\\logic\\multi_agent_core.py:171: # 修改：AgentExecutor 场景下关闭底层流式，由 RichTraceHandler 处理思考过程推送，以规避 DashScope 流式工具调用兼容性报错\\nv1\\logic\\multi_agent_core.py:182: executor = AgentExecutor(agent=agent, tools=tools, verbose=True, max_iterations=max_iterations)\\n\\n--- Matches for create_tool_calling_agent ---\\nv1\\common\\langchain_compat.py:27: from langchain_classic.agents import create_tool_calling_agent, AgentExecutor\\nv1\\common\\langchain_compat.py:47: create_tool_calling_agent = AgentExecutor = create_react_agent = None\\nv1\\logic\\multi_agent_core.py:31: create_tool_calling_agent,\\nv1\\logic\\multi_agent_core.py:181: agent = create_tool_calling_agent(llm, tools, prompt)\\n\\n--- Matches for SupervisorAgent ---\\ndocs\\MULTI_AGENT_GUIDE.md:10: SupervisorAgent (意图路由)\\ndocs\\MULTI_AGENT_GUIDE.md:22: ### 1. SupervisorAgent（调度中心）\\ndocs\\MULTI_AGENT_GUIDE.md:38: supervisor = SupervisorAgent()\\ndocs\\MULTI_AGENT_GUIDE.md:227: 编辑 `SupervisorAgent._rule_based_route()`：\\nv1\\logic\\diagnose_report.md:341: - **`class SupervisorAgent`**：包含方法 -> `__init__()`, `route()`, `_llm_route()`\\nv1\\logic\\multi_agent_core.py:70: class SupervisorAgent:\\nv1\\logic\\multi_agent_core.py:726: self.supervisor = SupervisorAgent()\\n\\n--- Matches for WorkerAgent ---\\ndocs\\MULTI_AGENT_GUIDE.md:43: ### 2. WorkerAgent（专家基类）\\ndocs\\MULTI_AGENT_GUIDE.md:187: 1. 继承 `WorkerAgent` 基类\\ndocs\\MULTI_AGENT_GUIDE.md:194: class FeedAgent(WorkerAgent):\\nv1\\logic\\diagnose_report.md:342: - **`class WorkerAgent`**：包含方法 -> `__init__()`, `get_tools()`, `_get_llm_config()`, `execute()`\\nv1\\logic\\multi_agent_core.py:152: class WorkerAgent(ABC):\\nv1\\logic\\multi_agent_core.py:194: class VetAgent(WorkerAgent):\\nv1\\logic\\multi_agent_core.py:485: class DataAgent(WorkerAgent):\\nv1\\logic\\multi_agent_core.py:529: class PerceptionAgent(WorkerAgent):\\nv1\\logic\\multi_agent_core.py:537: class GrowthCurveAgent(WorkerAgent):\\nv1\\logic\\multi_agent_core.py:565: class HardwareAgent(WorkerAgent):\\nv1\\logic\\multi_agent_core.py:677: class BriefingAgent(WorkerAgent):\\n\\n--- Matches for central_agent_core ---\\ndocs\\AGENT_DEBUG_GUIDE.md:151: # v1/logic/central_agent_core.py\\ntests\\test_architecture_isolation.py:17: 断言新的 workflow 文件绝对不能 import multi_agent_core 或 central_agent_core。\\ntests\\test_architecture_isolation.py:28: assert \"central_agent_core\" not in content, f\"{os.path.basename(wf)} 中违规引用了 central_agent_core\"\\nv1\\logic\\central_agent_controller.py:8: from v1.logic.central_agent_core import generate_reply\\nv1\\logic\\diagnose_report.md:21: | `central_agent_core.py` | 22.97 | 658 | 1 | 14 | 0 | 1 | 🟡 中度耦合 (Medium) |\\nv1\\logic\\diagnose_report.md:36: - **`central_agent_core.py`** (658 行, 22.97 KB)\\nv1\\logic\\diagnose_report.md:256: ### 📄 3.10 `central_agent_core.py`\\nv1\\logic\\diagnose_report.md:257: - **物理路径**：`c:\\Users\\lost\\Desktop\\两头乌\\ai-service\\v1\\logic\\central_agent_core.py`\\nv1\\logic\\multi_agent_controller.py:227: from v1.logic.central_agent_core import _call_llm\\n\\n--- Matches for multi_agent_core ---\\ntests\\test_architecture_isolation.py:15: def test_workflows_do_not_import_multi_agent_core():\\ntests\\test_architecture_isolation.py:17: 断言新的 workflow 文件绝对不能 import multi_agent_core 或 central_agent_core。\\ntests\\test_architecture_isolation.py:27: assert \"multi_agent_core\" not in content, f\"{os.path.basename(wf)} 中违规引用了 multi_agent_core\"\\nv1\\logic\\agent_simulation_service.py:19: from v1.logic.multi_agent_core import AgentContext, MultiAgentOrchestrator\\nv1\\logic\\diagnose_report.md:8: 以下表格展示了递归扫描的所有 Python 文件的基本物理度量以及对核心组件（`multi_agent_core` 和 `bot_tools`）的耦合情况：\\nv1\\logic\\diagnose_report.md:10: | 文件名 | 大小 (KB) | 物理行数 | 定义的类数 | 定义的顶级函数数 | `multi_agent_core` 强引用数 | `bot_tools` 强引用数 | 耦合评级 |\\nv1\\logic\\diagnose_report.md:24: | `multi_agent_core.py` | 71.5 | 1215 | 12 | 3 | 0 | 15 | 🔴 高度耦合 (High 🚨) |\\nv1\\logic\\diagnose_report.md:37: - **`multi_agent_core.py`** (1215 行, 71.5 KB)\\nv1\\logic\\diagnose_report.md:42: 以下文件与 `multi_agent_core` 或 `bot_tools` 存在严重的强引用耦合。直接引用具体实体（如类、函数）会导致“修改连锁反应 (Ripple Effect)”，增加系统脆弱性：\\nv1\\logic\\diagnose_report.md:44: - **`multi_agent_core.py`**：引用 `multi_agent_core` 共 0 次，引用 `bot_tools` 共 15 次。\\nv1\\logic\\diagnose_report.md:50: - **⚠️ 核心引用**：`multi_agent_core.py` ➡️ `bot_tools.py` 单向直接引用。\\nv1\\logic\\diagnose_report.md:68: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:88: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:104: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:123: | 41 | `multi_agent_core` | Class | `MultiAgentOrchestrator` | `_ORCHESTRATOR: Optional[MultiAgentOrchestrator] = None` |\\nv1\\logic\\diagnose_report.md:124: | 45 | `multi_agent_core` | Class | `MultiAgentOrchestrator` | `def get_orchestrator() -&gt; MultiAgentOrchestrator:` |\\nv1\\logic\\diagnose_report.md:125: | 48 | `multi_agent_core` | Class | `MultiAgentOrchestrator` | `_ORCHESTRATOR = MultiAgentOrchestrator()` |\\nv1\\logic\\diagnose_report.md:126: | 113 | `multi_agent_core` | Class | `AgentContext` | `context = AgentContext(` |\\nv1\\logic\\diagnose_report.md:165: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:183: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:199: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:238: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:253: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:303: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:324: | 26 | `multi_agent_core` | Class | `MultiAgentOrchestrator` | `_orchestrator: MultiAgentOrchestrator \\| None = None` |\\nv1\\logic\\diagnose_report.md:325: | 29 | `multi_agent_core` | Class | `MultiAgentOrchestrator` | `def get_orchestrator() -&gt; MultiAgentOrchestrator:` |\\nv1\\logic\\diagnose_report.md:326: | 33 | `multi_agent_core` | Class | `MultiAgentOrchestrator` | `_orchestrator = MultiAgentOrchestrator()` |\\nv1\\logic\\diagnose_report.md:327: | 147 | `multi_agent_core` | Class | `AgentContext` | `context = AgentContext(` |\\nv1\\logic\\diagnose_report.md:328: | 165 | `multi_agent_core` | Class | `AgentResult` | `result = AgentResult(` |\\nv1\\logic\\diagnose_report.md:331: ### 📄 3.13 `multi_agent_core.py`\\nv1\\logic\\diagnose_report.md:332: - **物理路径**：`c:\\Users\\lost\\Desktop\\两头乌\\ai-service\\v1\\logic\\multi_agent_core.py`\\nv1\\logic\\diagnose_report.md:402: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:431: | 88 | `multi_agent_core` | Class | `AgentContext` | `context = AgentContext(` |\\nv1\\logic\\diagnose_report.md:432: | 113 | `multi_agent_core` | Class | `AgentContext` | `context = AgentContext(` |\\nv1\\logic\\diagnose_report.md:449: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:459: - **现状**：各模块在需要调用某些 Bot 智能体或工具时，通过直接 `from multi_agent_core import ...` 或 `from bot_tools import ...` 强引用具体实体，造成强耦合。\\nv1\\logic\\diagnose_report.md:462: 2. 在 `multi_agent_core` 中只提供抽象的 `BaseAgent` 定义，各个具体智能体（如 `BotAgent`）启动时**动态注册**到 `AgentRegistry` 中。\\nv1\\logic\\diagnose_report.md:469: 2. Controller 不直接引用 `multi_agent_core` 的具体对象，而是依赖 `IAgentService` 接口，通过构造函数注入（Dependency Injection）方式传入具体实现。\\nv1\\logic\\diagnose_report.md:473: 1. **层级切分**：将 `bot_tools` 和 `multi_agent_core` 中互相引用的部分进行分层。通常，底层的工具集不应该知道上层的智能体逻辑；如果工具需要智能体协作，应通过回调函数（Callback）或事件通知（Event Emitter）方式进行异步松耦合交互。\\nv1\\logic\\multi_agent_controller.py:21: from v1.logic.multi_agent_core import AgentContext, MultiAgentOrchestrator, AgentResult\\nv1\\logic\\pig_inspection_controller.py:23: from v1.logic.multi_agent_core import AgentContext\\n\\n--- Matches for bot_agent ---\\nv1\\logic\\bot_agent_archive_deprecated.py:11: logger = logging.getLogger(\"bot_agent\")\\nv1\\logic\\bot_controller.py:12: # from v1.logic.bot_agent import handle_message  # 弃用旧版 Agent\\nv1\\logic\\diagnose_report.md:16: | `bot_agent.py` | 15.82 | 470 | 0 | 24 | 0 | 0 | 🟢 极松耦合 (Low) |\\nv1\\logic\\diagnose_report.md:130: ### 📄 3.5 `bot_agent.py`\\nv1\\logic\\diagnose_report.md:131: - **物理路径**：`c:\\Users\\lost\\Desktop\\两头乌\\ai-service\\v1\\logic\\bot_agent.py`\\n\\n--- Matches for /api/v1/agent/chat/v2 ---\\ntest_endpoints.py:27: \"http://localhost:8000/api/v1/agent/chat/v2\",\\ndocs\\GROWTH_CURVE_USAGE.md:37: curl -X POST \"http://localhost:8000/api/v1/agent/chat/v2\" \\\\ndocs\\GROWTH_CURVE_USAGE.md:254: const response = await axios.post('/api/v1/agent/chat/v2', {\\ndocs\\MULTI_AGENT_GUIDE.md:147: **端点**：`POST /api/v1/agent/chat/v2`\\ndocs\\MULTI_AGENT_GUIDE.md:356: curl -X POST http://localhost:8000/api/v1/agent/chat/v2 \\\\ntests\\test_architecture_isolation.py:51: response = client.post(\"/api/v1/agent/chat/v2\", json=payload)\\ntests\\test_multi_agent.py:12: url = \"http://localhost:8000/api/v1/agent/chat/v2\"\\ntests\\test_unified_gateway.py:18: 测试 Web 前端入口 (/api/v1/agent/chat/v2) 是否已成功转发至 Social Gateway，\\ntests\\test_unified_gateway.py:40: response = await client.post(\"/api/v1/agent/chat/v2\", json=payload)\\n\\n--- Matches for DashScopeNativeChat ---\\ntests\\test_daily_briefing_workflow.py:58: monkeypatch.setattr(\"v1.logic.daily_briefing_workflow.DashScopeNativeChat\", MockLLM)\\ntests\\test_disease_workflow.py:19: patch(\"v1.common.llm_client.DashScopeNativeChat.ainvoke\", new_callable=AsyncMock) as m5:\\nv1\\common\\llm_client.py:80: class DashScopeNativeChat(BaseChatModel):\\nv1\\logic\\daily_briefing_workflow.py:22: from v1.common.llm_client import DashScopeNativeChat\\nv1\\logic\\daily_briefing_workflow.py:203: llm = DashScopeNativeChat(model=model, api_key=api_key, streaming=False)\\nv1\\logic\\diagnose_report.md:338: - **`class DashScopeNativeChat`**：包含方法 -> `__init__()`, `bind_tools()`, `_format_messages()`, `_astream()`, `_agenerate()`, `_generate()`, `_llm_type()`\\nv1\\logic\\disease_analysis_workflow.py:14: from v1.common.llm_client import DashScopeNativeChat\\nv1\\logic\\disease_analysis_workflow.py:76: return DashScopeNativeChat(model=model, api_key=api_key, streaming=False)\\nv1\\logic\\growth_prediction_workflow.py:14: from v1.common.llm_client import DashScopeNativeChat\\nv1\\logic\\growth_prediction_workflow.py:61: return DashScopeNativeChat(streaming=False)\\nv1\\logic\\multi_agent_core.py:47: # DashScopeNativeChat 已经抽离到 v1.common.llm_client\\nv1\\logic\\multi_agent_core.py:172: from v1.common.llm_client import DashScopeNativeChat\\nv1\\logic\\multi_agent_core.py:173: llm = DashScopeNativeChat(model=self.model, api_key=self.api_key, streaming=False)\\n"
+      },
+      {
+        "file": ".\\ai-service\\v1\\logic\\bot_controller.py",
+        "line": 12,
+        "content": "# from v1.logic.bot_agent import handle_message  # 弃用旧版 Agent"
+      },
+      {
+        "file": ".\\ai-service\\v1\\logic\\diagnose_report.md",
+        "line": 16,
+        "content": "| `bot_agent.py` | 15.82 | 470 | 0 | 24 | 0 | 0 | 🟢 极松耦合 (Low) |"
+      },
+      {
+        "file": ".\\ai-service\\v1\\logic\\diagnose_report.md",
+        "line": 130,
+        "content": "### 📄 3.5 `bot_agent.py`"
+      },
+      {
+        "file": ".\\ai-service\\v1\\logic\\diagnose_report.md",
+        "line": 131,
+        "content": "- **物理路径**：`c:\\Users\\lost\\Desktop\\两头乌\\ai-service\\v1\\logic\\bot_agent.py`"
+      }
+    ],
+    "/api/v1/agent/chat/v2": [
+      {
+        "file": ".\\audit.py",
+        "line": 20,
+        "content": "\"/api/v1/agent/chat/v2\""
+      },
+      {
+        "file": ".\\README.md",
+        "line": 102,
+        "content": "curl -X POST \"http://localhost:8000/api/v1/agent/chat/v2\" \\"
+      },
+      {
+        "file": ".\\ai-service\\static_check_results.txt",
+        "line": 1,
+        "content": "\\n--- Matches for data_node ---\\nv1\\logic\\growth_prediction_workflow.py:91: async def load_growth_base_data_node(state: GrowthPredictionState) -> dict:\\nv1\\logic\\growth_prediction_workflow.py:92: logger.info(\"Node: load_growth_base_data_node\")\\nv1\\logic\\growth_prediction_workflow.py:117: errors.append({\"node\": \"load_growth_base_data_node\", \"error_type\": type(e).__name__, \"message\": str(e)})\\nv1\\logic\\growth_prediction_workflow.py:354: workflow.add_node(\"load_growth_base_data_node\", load_growth_base_data_node)\\nv1\\logic\\growth_prediction_workflow.py:365: workflow.add_edge(\"extract_growth_request_node\", \"load_growth_base_data_node\")\\nv1\\logic\\growth_prediction_workflow.py:367: workflow.add_conditional_edges(\"load_growth_base_data_node\", check_data_router, {\"insufficient_data_response\": \"insufficient_data_response\", \"fallback_node\": \"fallback_node\", \"baseline_growth_model_node\": \"baseline_growth_model_node\"})\\n\\n--- Matches for AgentExecutor ---\\ndocs\\AGENT_DEBUG_GUIDE.md:154: agent_executor = AgentExecutor(\\nv1\\common\\langchain_compat.py:27: from langchain_classic.agents import create_tool_calling_agent, AgentExecutor\\nv1\\common\\langchain_compat.py:47: create_tool_calling_agent = AgentExecutor = create_react_agent = None\\nv1\\logic\\central_agent_core.py:37: AgentExecutor,\\nv1\\logic\\central_agent_core.py:481: agent_executor = AgentExecutor(\\nv1\\logic\\multi_agent_core.py:30: AgentExecutor,\\nv1\\logic\\multi_agent_core.py:171: # 修改：AgentExecutor 场景下关闭底层流式，由 RichTraceHandler 处理思考过程推送，以规避 DashScope 流式工具调用兼容性报错\\nv1\\logic\\multi_agent_core.py:182: executor = AgentExecutor(agent=agent, tools=tools, verbose=True, max_iterations=max_iterations)\\n\\n--- Matches for create_tool_calling_agent ---\\nv1\\common\\langchain_compat.py:27: from langchain_classic.agents import create_tool_calling_agent, AgentExecutor\\nv1\\common\\langchain_compat.py:47: create_tool_calling_agent = AgentExecutor = create_react_agent = None\\nv1\\logic\\multi_agent_core.py:31: create_tool_calling_agent,\\nv1\\logic\\multi_agent_core.py:181: agent = create_tool_calling_agent(llm, tools, prompt)\\n\\n--- Matches for SupervisorAgent ---\\ndocs\\MULTI_AGENT_GUIDE.md:10: SupervisorAgent (意图路由)\\ndocs\\MULTI_AGENT_GUIDE.md:22: ### 1. SupervisorAgent（调度中心）\\ndocs\\MULTI_AGENT_GUIDE.md:38: supervisor = SupervisorAgent()\\ndocs\\MULTI_AGENT_GUIDE.md:227: 编辑 `SupervisorAgent._rule_based_route()`：\\nv1\\logic\\diagnose_report.md:341: - **`class SupervisorAgent`**：包含方法 -> `__init__()`, `route()`, `_llm_route()`\\nv1\\logic\\multi_agent_core.py:70: class SupervisorAgent:\\nv1\\logic\\multi_agent_core.py:726: self.supervisor = SupervisorAgent()\\n\\n--- Matches for WorkerAgent ---\\ndocs\\MULTI_AGENT_GUIDE.md:43: ### 2. WorkerAgent（专家基类）\\ndocs\\MULTI_AGENT_GUIDE.md:187: 1. 继承 `WorkerAgent` 基类\\ndocs\\MULTI_AGENT_GUIDE.md:194: class FeedAgent(WorkerAgent):\\nv1\\logic\\diagnose_report.md:342: - **`class WorkerAgent`**：包含方法 -> `__init__()`, `get_tools()`, `_get_llm_config()`, `execute()`\\nv1\\logic\\multi_agent_core.py:152: class WorkerAgent(ABC):\\nv1\\logic\\multi_agent_core.py:194: class VetAgent(WorkerAgent):\\nv1\\logic\\multi_agent_core.py:485: class DataAgent(WorkerAgent):\\nv1\\logic\\multi_agent_core.py:529: class PerceptionAgent(WorkerAgent):\\nv1\\logic\\multi_agent_core.py:537: class GrowthCurveAgent(WorkerAgent):\\nv1\\logic\\multi_agent_core.py:565: class HardwareAgent(WorkerAgent):\\nv1\\logic\\multi_agent_core.py:677: class BriefingAgent(WorkerAgent):\\n\\n--- Matches for central_agent_core ---\\ndocs\\AGENT_DEBUG_GUIDE.md:151: # v1/logic/central_agent_core.py\\ntests\\test_architecture_isolation.py:17: 断言新的 workflow 文件绝对不能 import multi_agent_core 或 central_agent_core。\\ntests\\test_architecture_isolation.py:28: assert \"central_agent_core\" not in content, f\"{os.path.basename(wf)} 中违规引用了 central_agent_core\"\\nv1\\logic\\central_agent_controller.py:8: from v1.logic.central_agent_core import generate_reply\\nv1\\logic\\diagnose_report.md:21: | `central_agent_core.py` | 22.97 | 658 | 1 | 14 | 0 | 1 | 🟡 中度耦合 (Medium) |\\nv1\\logic\\diagnose_report.md:36: - **`central_agent_core.py`** (658 行, 22.97 KB)\\nv1\\logic\\diagnose_report.md:256: ### 📄 3.10 `central_agent_core.py`\\nv1\\logic\\diagnose_report.md:257: - **物理路径**：`c:\\Users\\lost\\Desktop\\两头乌\\ai-service\\v1\\logic\\central_agent_core.py`\\nv1\\logic\\multi_agent_controller.py:227: from v1.logic.central_agent_core import _call_llm\\n\\n--- Matches for multi_agent_core ---\\ntests\\test_architecture_isolation.py:15: def test_workflows_do_not_import_multi_agent_core():\\ntests\\test_architecture_isolation.py:17: 断言新的 workflow 文件绝对不能 import multi_agent_core 或 central_agent_core。\\ntests\\test_architecture_isolation.py:27: assert \"multi_agent_core\" not in content, f\"{os.path.basename(wf)} 中违规引用了 multi_agent_core\"\\nv1\\logic\\agent_simulation_service.py:19: from v1.logic.multi_agent_core import AgentContext, MultiAgentOrchestrator\\nv1\\logic\\diagnose_report.md:8: 以下表格展示了递归扫描的所有 Python 文件的基本物理度量以及对核心组件（`multi_agent_core` 和 `bot_tools`）的耦合情况：\\nv1\\logic\\diagnose_report.md:10: | 文件名 | 大小 (KB) | 物理行数 | 定义的类数 | 定义的顶级函数数 | `multi_agent_core` 强引用数 | `bot_tools` 强引用数 | 耦合评级 |\\nv1\\logic\\diagnose_report.md:24: | `multi_agent_core.py` | 71.5 | 1215 | 12 | 3 | 0 | 15 | 🔴 高度耦合 (High 🚨) |\\nv1\\logic\\diagnose_report.md:37: - **`multi_agent_core.py`** (1215 行, 71.5 KB)\\nv1\\logic\\diagnose_report.md:42: 以下文件与 `multi_agent_core` 或 `bot_tools` 存在严重的强引用耦合。直接引用具体实体（如类、函数）会导致“修改连锁反应 (Ripple Effect)”，增加系统脆弱性：\\nv1\\logic\\diagnose_report.md:44: - **`multi_agent_core.py`**：引用 `multi_agent_core` 共 0 次，引用 `bot_tools` 共 15 次。\\nv1\\logic\\diagnose_report.md:50: - **⚠️ 核心引用**：`multi_agent_core.py` ➡️ `bot_tools.py` 单向直接引用。\\nv1\\logic\\diagnose_report.md:68: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:88: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:104: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:123: | 41 | `multi_agent_core` | Class | `MultiAgentOrchestrator` | `_ORCHESTRATOR: Optional[MultiAgentOrchestrator] = None` |\\nv1\\logic\\diagnose_report.md:124: | 45 | `multi_agent_core` | Class | `MultiAgentOrchestrator` | `def get_orchestrator() -&gt; MultiAgentOrchestrator:` |\\nv1\\logic\\diagnose_report.md:125: | 48 | `multi_agent_core` | Class | `MultiAgentOrchestrator` | `_ORCHESTRATOR = MultiAgentOrchestrator()` |\\nv1\\logic\\diagnose_report.md:126: | 113 | `multi_agent_core` | Class | `AgentContext` | `context = AgentContext(` |\\nv1\\logic\\diagnose_report.md:165: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:183: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:199: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:238: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:253: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:303: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:324: | 26 | `multi_agent_core` | Class | `MultiAgentOrchestrator` | `_orchestrator: MultiAgentOrchestrator \\| None = None` |\\nv1\\logic\\diagnose_report.md:325: | 29 | `multi_agent_core` | Class | `MultiAgentOrchestrator` | `def get_orchestrator() -&gt; MultiAgentOrchestrator:` |\\nv1\\logic\\diagnose_report.md:326: | 33 | `multi_agent_core` | Class | `MultiAgentOrchestrator` | `_orchestrator = MultiAgentOrchestrator()` |\\nv1\\logic\\diagnose_report.md:327: | 147 | `multi_agent_core` | Class | `AgentContext` | `context = AgentContext(` |\\nv1\\logic\\diagnose_report.md:328: | 165 | `multi_agent_core` | Class | `AgentResult` | `result = AgentResult(` |\\nv1\\logic\\diagnose_report.md:331: ### 📄 3.13 `multi_agent_core.py`\\nv1\\logic\\diagnose_report.md:332: - **物理路径**：`c:\\Users\\lost\\Desktop\\两头乌\\ai-service\\v1\\logic\\multi_agent_core.py`\\nv1\\logic\\diagnose_report.md:402: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:431: | 88 | `multi_agent_core` | Class | `AgentContext` | `context = AgentContext(` |\\nv1\\logic\\diagnose_report.md:432: | 113 | `multi_agent_core` | Class | `AgentContext` | `context = AgentContext(` |\\nv1\\logic\\diagnose_report.md:449: 🟢 该文件不依赖 `multi_agent_core` 和 `bot_tools`。\\nv1\\logic\\diagnose_report.md:459: - **现状**：各模块在需要调用某些 Bot 智能体或工具时，通过直接 `from multi_agent_core import ...` 或 `from bot_tools import ...` 强引用具体实体，造成强耦合。\\nv1\\logic\\diagnose_report.md:462: 2. 在 `multi_agent_core` 中只提供抽象的 `BaseAgent` 定义，各个具体智能体（如 `BotAgent`）启动时**动态注册**到 `AgentRegistry` 中。\\nv1\\logic\\diagnose_report.md:469: 2. Controller 不直接引用 `multi_agent_core` 的具体对象，而是依赖 `IAgentService` 接口，通过构造函数注入（Dependency Injection）方式传入具体实现。\\nv1\\logic\\diagnose_report.md:473: 1. **层级切分**：将 `bot_tools` 和 `multi_agent_core` 中互相引用的部分进行分层。通常，底层的工具集不应该知道上层的智能体逻辑；如果工具需要智能体协作，应通过回调函数（Callback）或事件通知（Event Emitter）方式进行异步松耦合交互。\\nv1\\logic\\multi_agent_controller.py:21: from v1.logic.multi_agent_core import AgentContext, MultiAgentOrchestrator, AgentResult\\nv1\\logic\\pig_inspection_controller.py:23: from v1.logic.multi_agent_core import AgentContext\\n\\n--- Matches for bot_agent ---\\nv1\\logic\\bot_agent_archive_deprecated.py:11: logger = logging.getLogger(\"bot_agent\")\\nv1\\logic\\bot_controller.py:12: # from v1.logic.bot_agent import handle_message  # 弃用旧版 Agent\\nv1\\logic\\diagnose_report.md:16: | `bot_agent.py` | 15.82 | 470 | 0 | 24 | 0 | 0 | 🟢 极松耦合 (Low) |\\nv1\\logic\\diagnose_report.md:130: ### 📄 3.5 `bot_agent.py`\\nv1\\logic\\diagnose_report.md:131: - **物理路径**：`c:\\Users\\lost\\Desktop\\两头乌\\ai-service\\v1\\logic\\bot_agent.py`\\n\\n--- Matches for /api/v1/agent/chat/v2 ---\\ntest_endpoints.py:27: \"http://localhost:8000/api/v1/agent/chat/v2\",\\ndocs\\GROWTH_CURVE_USAGE.md:37: curl -X POST \"http://localhost:8000/api/v1/agent/chat/v2\" \\\\ndocs\\GROWTH_CURVE_USAGE.md:254: const response = await axios.post('/api/v1/agent/chat/v2', {\\ndocs\\MULTI_AGENT_GUIDE.md:147: **端点**：`POST /api/v1/agent/chat/v2`\\ndocs\\MULTI_AGENT_GUIDE.md:356: curl -X POST http://localhost:8000/api/v1/agent/chat/v2 \\\\ntests\\test_architecture_isolation.py:51: response = client.post(\"/api/v1/agent/chat/v2\", json=payload)\\ntests\\test_multi_agent.py:12: url = \"http://localhost:8000/api/v1/agent/chat/v2\"\\ntests\\test_unified_gateway.py:18: 测试 Web 前端入口 (/api/v1/agent/chat/v2) 是否已成功转发至 Social Gateway，\\ntests\\test_unified_gateway.py:40: response = await client.post(\"/api/v1/agent/chat/v2\", json=payload)\\n\\n--- Matches for DashScopeNativeChat ---\\ntests\\test_daily_briefing_workflow.py:58: monkeypatch.setattr(\"v1.logic.daily_briefing_workflow.DashScopeNativeChat\", MockLLM)\\ntests\\test_disease_workflow.py:19: patch(\"v1.common.llm_client.DashScopeNativeChat.ainvoke\", new_callable=AsyncMock) as m5:\\nv1\\common\\llm_client.py:80: class DashScopeNativeChat(BaseChatModel):\\nv1\\logic\\daily_briefing_workflow.py:22: from v1.common.llm_client import DashScopeNativeChat\\nv1\\logic\\daily_briefing_workflow.py:203: llm = DashScopeNativeChat(model=model, api_key=api_key, streaming=False)\\nv1\\logic\\diagnose_report.md:338: - **`class DashScopeNativeChat`**：包含方法 -> `__init__()`, `bind_tools()`, `_format_messages()`, `_astream()`, `_agenerate()`, `_generate()`, `_llm_type()`\\nv1\\logic\\disease_analysis_workflow.py:14: from v1.common.llm_client import DashScopeNativeChat\\nv1\\logic\\disease_analysis_workflow.py:76: return DashScopeNativeChat(model=model, api_key=api_key, streaming=False)\\nv1\\logic\\growth_prediction_workflow.py:14: from v1.common.llm_client import DashScopeNativeChat\\nv1\\logic\\growth_prediction_workflow.py:61: return DashScopeNativeChat(streaming=False)\\nv1\\logic\\multi_agent_core.py:47: # DashScopeNativeChat 已经抽离到 v1.common.llm_client\\nv1\\logic\\multi_agent_core.py:172: from v1.common.llm_client import DashScopeNativeChat\\nv1\\logic\\multi_agent_core.py:173: llm = DashScopeNativeChat(model=self.model, api_key=self.api_key, streaming=False)\\n"
+      },
+      {
+        "file": ".\\ai-service\\test_endpoints.py",
+        "line": 27,
+        "content": "\"http://localhost:8000/api/v1/agent/chat/v2\","
+      },
+      {
+        "file": ".\\ai-service\\docs\\GROWTH_CURVE_USAGE.md",
+        "line": 37,
+        "content": "curl -X POST \"http://localhost:8000/api/v1/agent/chat/v2\" \\"
+      },
+      {
+        "file": ".\\ai-service\\docs\\GROWTH_CURVE_USAGE.md",
+        "line": 254,
+        "content": "const response = await axios.post('/api/v1/agent/chat/v2', {"
+      },
+      {
+        "file": ".\\ai-service\\docs\\MULTI_AGENT_GUIDE.md",
+        "line": 147,
+        "content": "**端点**：`POST /api/v1/agent/chat/v2`"
+      },
+      {
+        "file": ".\\ai-service\\docs\\MULTI_AGENT_GUIDE.md",
+        "line": 356,
+        "content": "curl -X POST http://localhost:8000/api/v1/agent/chat/v2 \\"
+      }
+    ]
+  },
+  "tests": {
+    "pytest v1/tests/test_social_gateway.py": {
+      "stdout": "============================= test session starts =============================\nplatform win32 -- Python 3.13.11, pytest-9.0.2, pluggy-1.5.0\nrootdir: C:\\Users\\lost\\Desktop\\两头乌\nplugins: anyio-4.13.0, langsmith-0.7.29, asyncio-1.3.0, hypothesis-6.151.10\nasyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function\ncollected 0 items\n\n============================ no tests ran in 0.53s ============================\n",
+      "stderr": "ERROR: file or directory not found: v1/tests/test_social_gateway.py\n\n",
+      "returncode": 4
+    },
+    "pytest tests/test_unified_gateway.py": {
+      "stdout": "============================= test session starts =============================\nplatform win32 -- Python 3.13.11, pytest-9.0.2, pluggy-1.5.0\nrootdir: C:\\Users\\lost\\Desktop\\两头乌\nplugins: anyio-4.13.0, langsmith-0.7.29, asyncio-1.3.0, hypothesis-6.151.10\nasyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function\ncollected 0 items\n\n============================ no tests ran in 0.57s ============================\n",
+      "stderr": "ERROR: file or directory not found: tests/test_unified_gateway.py\n\n",
+      "returncode": 4
+    },
+    "pytest tests/test_growth_curve_crash_fix.py": {
+      "stdout": "============================= test session starts =============================\nplatform win32 -- Python 3.13.11, pytest-9.0.2, pluggy-1.5.0\nrootdir: C:\\Users\\lost\\Desktop\\两头乌\nplugins: anyio-4.13.0, langsmith-0.7.29, asyncio-1.3.0, hypothesis-6.151.10\nasyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function\ncollected 0 items\n\n============================ no tests ran in 0.52s ============================\n",
+      "stderr": "ERROR: file or directory not found: tests/test_growth_curve_crash_fix.py\n\n",
+      "returncode": 4
+    },
+    "pytest tests/ -v": {
+      "stdout": "============================= test session starts =============================\nplatform win32 -- Python 3.13.11, pytest-9.0.2, pluggy-1.5.0 -- D:\\miniconda3\\python.exe\ncachedir: .pytest_cache\nhypothesis profile 'default'\nrootdir: C:\\Users\\lost\\Desktop\\两头乌\nplugins: anyio-4.13.0, langsmith-0.7.29, asyncio-1.3.0, hypothesis-6.151.10\nasyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function\ncollecting ... collected 0 items\n\n============================ no tests ran in 0.56s ============================\n",
+      "stderr": "ERROR: file or directory not found: tests/\n\n",
+      "returncode": 4
+    },
+    "pytest v1/tests/ -v": {
+      "stdout": "============================= test session starts =============================\nplatform win32 -- Python 3.13.11, pytest-9.0.2, pluggy-1.5.0 -- D:\\miniconda3\\python.exe\ncachedir: .pytest_cache\nhypothesis profile 'default'\nrootdir: C:\\Users\\lost\\Desktop\\两头乌\nplugins: anyio-4.13.0, langsmith-0.7.29, asyncio-1.3.0, hypothesis-6.151.10\nasyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function\ncollecting ... collected 0 items\n\n============================ no tests ran in 0.55s ============================\n",
+      "stderr": "ERROR: file or directory not found: v1/tests/\n\n",
+      "returncode": 4
+    }
+  }
+}

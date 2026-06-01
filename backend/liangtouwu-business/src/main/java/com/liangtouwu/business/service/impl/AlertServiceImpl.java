@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
+import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -30,6 +31,7 @@ public class AlertServiceImpl implements AlertService {
         return alertMapper.findByCondition(search, risk, area);
     }
 
+    @Transactional(rollbackFor = Exception.class)
     @Override
     public Alert createAndBroadcastAlert(AlertBroadcastRequest request) {
         Alert alert = Alert.builder()
@@ -47,11 +49,13 @@ public class AlertServiceImpl implements AlertService {
         return alert;
     }
 
+    @Transactional(rollbackFor = Exception.class)
     @Override
     public void deleteAlert(Long id) {
         alertMapper.deleteAlertById(id);
     }
 
+    @Transactional(rollbackFor = Exception.class)
     @Override
     public void deleteAlerts(List<Long> ids) {
         if (ids != null && !ids.isEmpty()) {
@@ -59,6 +63,7 @@ public class AlertServiceImpl implements AlertService {
         }
     }
 
+    @Transactional(rollbackFor = Exception.class)
     @Override
     public void clearAllAlerts() {
         alertMapper.deleteAll();

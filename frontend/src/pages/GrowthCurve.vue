@@ -560,7 +560,9 @@ const markdownToHtml = (markdown: string) => {
   return html.join('');
 };
 
-const reportHtml = computed(() => markdownToHtml(bufferedReportContent.value));
+import DOMPurify from 'dompurify';
+
+const reportHtml = computed(() => DOMPurify.sanitize(markdownToHtml(bufferedReportContent.value)));
 
 // 图表配置与渲染
 
@@ -841,7 +843,7 @@ onUnmounted(() => {
             v-for="pig in pigsList"
             :key="pig.pigId"
             @click="viewGrowthCurve(pig)"
-            class="group bg-white/90 backdrop-blur-md border border-emerald-200 rounded-3xl p-6 hover:border-secondary hover:shadow-xl hover:-translate-y-1 transition-all cursor-pointer relative overflow-hidden flex flex-col min-h-[220px]"
+            class="group bg-white/95 border border-emerald-200 rounded-3xl p-6 hover:border-secondary hover:shadow-xl hover:-translate-y-1 transition-all cursor-pointer relative overflow-hidden flex flex-col min-h-[220px]"
           >
             <div class="absolute top-0 left-0 w-full h-1.5 bg-gradient-to-r from-emerald-400 to-secondary transform origin-left scale-x-0 group-hover:scale-x-100 transition-transform duration-500"></div>
             <div class="flex justify-between items-start mb-6 pt-2">

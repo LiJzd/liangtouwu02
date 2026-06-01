@@ -12,10 +12,27 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from v1.common.config import get_settings
 from v1.common.db import AsyncSessionLocal
-from v1.logic.bot_agent import build_daily_brief, enqueue_brief, is_due
-from v1.objects.bot_models import BotSubscription
+from v1.objects.bot_models import BotSubscription, BotOutbox
+from v1.logic.social_gateway.graph import gateway_app
+from v1.logic.social_gateway.schemas import UnifiedIncomingMessage
+
+async def enqueue_brief(session: AsyncSession, qq_user_id: str, content: str) -> None:
+    outbox = BotOutbox(qq_user_id=qq_user_id, content=content, status="pending")
+    session.add(outbox)
+    await session.commit()
+
+def is_due(sub: BotSubscription, now_date: datetime.date, now_time: str) -> bool:
+    if not sub.enabled:
+        return False
+    if sub.daily_brief_time != now_time:
+        return False
+    if sub.last_sent_date == now_date:
+        return False
+    return True
 
 
 async def process_due_subscriptions() -> int:
@@ -40,7 +57,20 @@ async def process_due_subscriptions() -> int:
 
         sent_count = 0
         for sub in due:
-            content = await build_daily_brief(session, sub.qq_user_id)
+            try:
+                unified_msg = UnifiedIncomingMessage(
+                    channel="cron",
+                    external_user_id=sub.qq_user_id,
+                    raw_text="生成今天日报",
+                    metadata={"source": "internal_scheduler", "trigger": "cron"}
+                )
+                state = await gateway_app.ainvoke({"message": unified_msg})
+                content = state.get("final_response", "简报生成失败。")
+            except Exception as e:
+                import logging
+                logging.getLogger("bot_scheduler").error(f"Cron trigger failed for {sub.qq_user_id}: {e}")
+                content = f"简报生成异常: {str(e)}"
+            
             await enqueue_brief(session, sub.qq_user_id, content)
             sub.last_sent_date = now_date
             sent_count += 1

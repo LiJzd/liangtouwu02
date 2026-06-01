@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { apiService, type Alert } from '../api';
 import { ALERT_RECEIVED_EVENT } from '../services/alertVoice';
 import { cn } from '../utils';
@@ -11,6 +11,15 @@ const filters = reactive({
   search: '',
   risk: ALL_OPTION,
   area: ALL_OPTION,
+});
+
+const searchInputText = ref('');
+let searchTimeout: any = null;
+watch(searchInputText, (val) => {
+  if (searchTimeout) clearTimeout(searchTimeout);
+  searchTimeout = setTimeout(() => {
+    filters.search = val;
+  }, 300);
 });
 
 const allAlerts = ref<Alert[]>([]);
@@ -230,7 +239,7 @@ onBeforeUnmount(() => {
     </div>
 
     <!-- 列表主体 -->
-    <div class="bg-white/90 backdrop-blur-md rounded-2xl border border-emerald-200 shadow-sm flex flex-col flex-1 min-h-[500px]">
+    <div class="bg-white/90 rounded-2xl border border-emerald-200 shadow-sm flex flex-col flex-1 min-h-[500px]">
       
       <!-- 控制栏 -->
       <div class="p-4 border-b border-emerald-100 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
@@ -238,7 +247,7 @@ onBeforeUnmount(() => {
           <div class="relative w-full lg:w-64 group">
             <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-lg text-emerald-900/40 group-focus-within:text-secondary transition-colors">search</span>
             <input
-              v-model="filters.search"
+              v-model="searchInputText"
               type="text"
               placeholder="搜索猪只 ID 或类型"
               class="w-full pl-10 pr-4 py-2 border border-emerald-200 rounded-xl focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary font-inter text-sm placeholder-emerald-900/30 bg-white/50 transition-all"

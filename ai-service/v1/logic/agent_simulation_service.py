@@ -16,7 +16,8 @@ from datetime import datetime, timedelta
 from threading import Lock
 from typing import Any, Optional
 
-from v1.logic.multi_agent_core import AgentContext, MultiAgentOrchestrator
+from v1.logic.social_gateway.graph import gateway_app
+from v1.logic.social_gateway.schemas import UnifiedIncomingMessage
 from v1.logic.iot_controller import iot_manager
 from v1.objects.agent_simulation_schemas import (
     SimulatedAlertEvent,
@@ -38,15 +39,7 @@ class CacheEntry:
 
 _CACHE: dict[str, CacheEntry] = {}
 _CACHE_LOCK = Lock()
-_ORCHESTRATOR: Optional[MultiAgentOrchestrator] = None
 SIMULATION_AGENT_TIMEOUT_SECONDS = 35
-
-
-def get_orchestrator() -> MultiAgentOrchestrator:
-    global _ORCHESTRATOR
-    if _ORCHESTRATOR is None:
-        _ORCHESTRATOR = MultiAgentOrchestrator()
-    return _ORCHESTRATOR
 
 
 class AgentSimulationService:
@@ -110,10 +103,10 @@ class AgentSimulationService:
             # 如果 event 中将来有 client_id 则使用，否则使用 hash
             client_id = f"simulation_{hashlib.md5(cache_key.encode('utf-8')).hexdigest()[:8]}"
             
-            context = AgentContext(
-                user_id="simulation_ingest",
-                user_input=prompt,
-                chat_history=[],
+            msg = UnifiedIncomingMessage(
+                channel="api",
+                external_user_id="simulation_ingest",
+                raw_text=prompt,
                 metadata={
                     "source": "simulation_ingest",
                     "cache_key": cache_key,
@@ -125,29 +118,32 @@ class AgentSimulationService:
                         "氨气" in str(normalized.get("description", "")) or
                         "ammonia" in str(normalized.get("type", "")).lower()
                     ),
-                },
-                client_id=client_id,
+                    "client_id": client_id
+                }
             )
+            state = {"message": msg}
 
             try:
-                result = await asyncio.wait_for(
-                    get_orchestrator().execute(context),
+                res_state = await asyncio.wait_for(
+                    gateway_app.ainvoke(state),
                     timeout=SIMULATION_AGENT_TIMEOUT_SECONDS,
                 )
-                worker_name = result.worker_name or worker_name
-                analysis = result.answer or analysis
-                metadata = result.metadata or metadata
-                published_alert, published_alert_id, alert_payload = self._extract_alert_payload(result.tool_outputs or [])
-                if not result.success:
+                
+                analysis = res_state.get("final_response") or analysis
+                
+                # Check execution_results for tool outputs
+                tool_outputs = [str(r.output) for r in res_state.get("execution_results", [])]
+                published_alert, published_alert_id, alert_payload = self._extract_alert_payload(tool_outputs)
+                
+                if res_state.get("interruption_reason"):
                     logger.warning(
-                        "Simulation agent execution failed, fallback will publish alert. worker=%s error=%s",
-                        worker_name,
-                        result.error,
+                        "Simulation agent execution interrupted: %s, fallback will publish alert.",
+                        res_state.get("interruption_reason")
                     )
                     metadata = {
                         **(metadata or {}),
                         "simulation_agent_failed": True,
-                        "simulation_agent_error": result.error,
+                        "simulation_agent_error": res_state.get("interruption_message"),
                     }
             except asyncio.TimeoutError:
                 logger.warning(

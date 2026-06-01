@@ -5,7 +5,7 @@
 定义 AI 服务与后端系统交互的数据协议，利用 Pydantic 进行类型校验。
 """
 
-from pydantic import BaseModel, Field, HttpUrl
+from pydantic import BaseModel, Field, HttpUrl, ConfigDict
 from typing import Optional, List
 from datetime import datetime
 
@@ -45,9 +45,8 @@ class PerceptionRequest(BaseModel):
         description="置信度过滤阈值，缺省则使用全局配置"
     )
     
-    class Config:
-        """Pydantic 配置及 JSON Schema 示例"""
-        json_schema_extra = {
+    model_config = ConfigDict(
+        json_schema_extra={
             "example": {
                 "image_url": "https://oss.example.com/pig_farm/camera01/20240315_120000.jpg",
                 "task_id": "TASK_20240315_001",
@@ -55,6 +54,7 @@ class PerceptionRequest(BaseModel):
                 "confidence_threshold": 0.6
             }
         }
+    )
 
 
 # --- 检测目标对象 ---
@@ -100,9 +100,8 @@ class PerceptionResponse(BaseModel):
     model_version: str = Field(..., description="所用的模型版本")
     timestamp: datetime = Field(default_factory=datetime.now, description="响应生成的时间戳")
     
-    class Config:
-        """Pydantic 配置"""
-        json_schema_extra = {
+    model_config = ConfigDict(
+        json_schema_extra={
             "example": {
                 "code": 200,
                 "message": "Success",
@@ -124,6 +123,7 @@ class PerceptionResponse(BaseModel):
                 "timestamp": "2024-03-15T12:00:00"
             }
         }
+    )
 
 
 # --- 统一错误响应 DTO ---

@@ -10,6 +10,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
 
+import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -36,6 +37,7 @@ public class DailyBriefingServiceImpl implements DailyBriefingService {
     }
 
     @Scheduled(cron = "0 0 12 * * ?")
+    @Transactional(rollbackFor = Exception.class)
     @Override
     public DailyBriefing generateAndSaveBriefing() {
         log.info("Starting Daily Briefing generation...");

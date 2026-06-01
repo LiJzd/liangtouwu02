@@ -57,6 +57,7 @@
             current_weight_kg as currentWeightKg,
             current_month as currentMonth
         FROM pig
+        WHERE user_id = #{userId}
         ORDER BY score DESC
         LIMIT #{limit}
     </select>
@@ -73,7 +74,7 @@
             current_weight_kg as currentWeightKg,
             current_month as currentMonth
         FROM pig
-        WHERE id = #{pigId}
+        WHERE id = #{pigId} AND user_id = #{userId}
     </select>
 
     <select id="findAbnormalByUserId" resultType="com.liangtouwu.domain.entity.Pig">
@@ -88,29 +89,29 @@
             current_weight_kg as currentWeightKg,
             current_month as currentMonth
         FROM pig
-        WHERE (score >= #{threshold} OR issue IS NOT NULL)
+        WHERE user_id = #{userId} AND (score >= #{threshold} OR issue IS NOT NULL)
         ORDER BY score DESC
         LIMIT #{limit}
     </select>
 
     <select id="countByUserId" resultType="java.lang.Integer">
-        SELECT COUNT(*) FROM pig
+        SELECT COUNT(*) FROM pig WHERE user_id = #{userId}
     </select>
 
     <select id="countAbnormalByUserId" resultType="java.lang.Integer">
         SELECT COUNT(*) FROM pig
-        WHERE (score >= #{threshold} OR issue IS NOT NULL)
+        WHERE user_id = #{userId} AND (score >= #{threshold} OR issue IS NOT NULL)
     </select>
 
     <select id="getAvgBodyTempByUserId" resultType="java.lang.Double">
-        SELECT AVG(body_temp) FROM pig
+        SELECT AVG(body_temp) FROM pig WHERE user_id = #{userId}
     </select>
 
     <select id="getAvgActivityLevelByUserId" resultType="java.lang.Integer">
-        SELECT AVG(activity_level) FROM pig
+        SELECT AVG(activity_level) FROM pig WHERE user_id = #{userId}
     </select>
 
     <select id="getAvgHealthScoreByUserId" resultType="java.lang.Integer">
-        SELECT AVG(score) FROM pig
+        SELECT AVG(score) FROM pig WHERE user_id = #{userId}
     </select>
 </mapper>

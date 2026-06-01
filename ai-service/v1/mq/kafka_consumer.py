@@ -15,10 +15,9 @@ import sys
 from typing import Dict, Any
 
 from aiokafka import AIOKafkaConsumer, AIOKafkaProducer
-from langchain_core.messages import HumanMessage, AIMessage, SystemMessage
-
 from v1.common.config import get_settings
-from v1.agents.base_graph import execute_agent_graph
+from v1.logic.social_gateway.graph import gateway_app
+from v1.logic.social_gateway.schemas import UnifiedIncomingMessage
 
 # 配置日志
 logging.basicConfig(
@@ -73,74 +72,33 @@ async def process_message(msg_value: bytes, producer: AIOKafkaProducer, results_
 
     logger.info(f"收到来自客户端 {client_id} (用户: {user_id}) 的推理任务: '{user_input[:50]}'")
 
-    # 将历史消息转换为 LangChain 消息实例
-    langchain_messages = []
-    for m in messages_list:
-        role = m.get("role")
-        content = m.get("content", "")
-        # 支持复杂的 content 结构
-        if isinstance(content, list):
-            text_parts = [
-                item.get("text", "") 
-                for item in content 
-                if isinstance(item, dict) and item.get("type") == "text"
-            ]
-            content_str = " ".join(text_parts) if text_parts else ""
-        else:
-            content_str = content or ""
-            
-        if role in ("user", "human"):
-            langchain_messages.append(HumanMessage(content=content_str))
-        elif role in ("assistant", "ai"):
-            langchain_messages.append(AIMessage(content=content_str))
-        elif role == "system":
-            langchain_messages.append(SystemMessage(content=content_str))
+    if audio_path:
+        metadata["audio_path"] = audio_path
+        
+    raw_event = {
+        "channel": "api", # kafka 后台请求统一视为内部 api 来源
+        "external_user_id": user_id,
+        "raw_text": user_input,
+        "images": image_urls,
+        "metadata": metadata
+    }
+    unified_msg = UnifiedIncomingMessage(**raw_event)
     
-    # 追加最新的意图
-    langchain_messages.append(HumanMessage(content=user_input))
-
-    is_ammonia = bool(
-        metadata.get("is_ammonia_demo") or 
-        metadata.get("scene") == "ammonia" or 
-        metadata.get("ammonia")
-    )
-    is_simulation = bool(
-        metadata.get("is_simulation_demo") or 
-        metadata.get("scene") == "simulation" or 
-        metadata.get("simulation")
-    )
-
-    # 组装初始状态
     init_state = {
-        "messages": langchain_messages,
-        "current_agent": None,
-        "schema_metadata": {},
-        "query_context": {
-            "image_urls": image_urls,
-            "audio_path": audio_path
-        },
-        "errors": [],
-        "client_id": client_id,
-        "user_id": user_id,
-        "is_ammonia_demo": is_ammonia,
-        "is_simulation_demo": is_simulation,
-        "metadata": metadata,
-        "final_answer": "",
-        "image_base64": "",
-        "image_key": ""
+        "message": unified_msg
     }
 
     try:
-        logger.info(f"[{client_id}] 启动 LangGraph 状态图计算...")
-        res_state = await execute_agent_graph(init_state)
+        logger.info(f"[{client_id}] 启动 Social Gateway 状态图计算...")
+        res_state = await gateway_app.ainvoke(init_state)
         
-        reply = res_state.get("final_answer") or "系统推理异常，未生成有效回复。"
-        image_base64 = res_state.get("image_base64") or ""
+        reply = res_state.get("final_response") or "系统推理异常，未生成有效回复。"
+        image_base64 = "" # Gateway 目前以文本为主，如有图片链接可包含在回复内
         
         res_metadata = {
-            "current_agent": res_state.get("current_agent"),
-            "image_key": res_state.get("image_key"),
-            **res_state.get("metadata", {})
+            "trace_id": res_state.get("trace_id", client_id),
+            "interruption_reason": res_state.get("interruption_reason", ""),
+            **metadata
         }
 
         result_payload = {
@@ -151,7 +109,7 @@ async def process_message(msg_value: bytes, producer: AIOKafkaProducer, results_
             "metadata": res_metadata,
             "status": "success"
         }
-        logger.info(f"[{client_id}] LangGraph 推理完成，路由至智能体: {res_state.get('current_agent')}")
+        logger.info(f"[{client_id}] Gateway 推理完成。")
 
     except Exception as e:
         logger.exception(f"[{client_id}] LangGraph 执行抛出异常: {e}")

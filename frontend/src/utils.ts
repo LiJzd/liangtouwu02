@@ -35,6 +35,8 @@ const http: AxiosInstance = axios.create({
 // 请求拦截器
 http.interceptors.request.use(
   (config: InternalAxiosRequestConfig) => {
+    // 强制携带租户 ID 保证数据隔离 (根据工程记忆要求)
+    config.headers['X-User-ID'] = localStorage.getItem('user_id') || 'demo_user';
     return config;
   },
   (error) => {

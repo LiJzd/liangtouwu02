@@ -621,10 +621,13 @@ export const apiService = {
 
         // 真实模式：直连 AI-service 流式端点，失败时 fallback mock
         try {
-            const baseUrl = import.meta.env.DEV ? 'http://localhost:8000/api/v1' : '/api/v1';
+            const baseUrl = '/api/v1';
             const resp = await fetch(`${baseUrl}/inspection/briefing/stream`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 
+                    'Content-Type': 'application/json',
+                    'X-User-ID': localStorage.getItem('user_id') || 'demo_user'
+                },
                 body: JSON.stringify({ trace_id: traceId })
             });
             if (!resp.ok || !resp.body) throw new Error(`简报流连接失败: ${resp.status}`);
@@ -684,10 +687,13 @@ export const apiService = {
             return buildMockPigInspectionReport(pigId);
         }
 
-        const baseUrl = import.meta.env.DEV ? 'http://localhost:8000/api/v1' : '/api/v1';
+        const baseUrl = '/api/v1';
         const resp = await fetch(`${baseUrl}/inspection/generate`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 
+                'Content-Type': 'application/json',
+                'X-User-ID': localStorage.getItem('user_id') || 'demo_user'
+            },
             body: JSON.stringify({ pig_id: pigId, trace_id: traceId })
         });
         if (!resp.ok) throw new Error(`同步生成失败: ${resp.status}`);
@@ -724,10 +730,13 @@ export const apiService = {
 
         // --- 真实 API 高级流处理逻辑（失败时 fallback mock）---
         try {
-            const baseUrl = import.meta.env.DEV ? 'http://localhost:8000/api/v1' : '/api/v1';
+            const baseUrl = '/api/v1';
             const resp = await fetch(`${baseUrl}/inspection/generate/stream`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 
+                    'Content-Type': 'application/json',
+                    'X-User-ID': localStorage.getItem('user_id') || 'demo_user'
+                },
                 body: JSON.stringify({ pig_id: pigId, trace_id: traceId })
             });
 
@@ -788,19 +797,25 @@ export const apiService = {
         audioBlob: Blob | null = null,
         metadata: any = {}
     ) => {
-        const baseUrl = import.meta.env.DEV ? 'http://localhost:8000' : '';
+        const baseUrl = '';
         
+        const tenantId = localStorage.getItem('user_id') || 'demo_user';
+
         // 如果有音频，使用 FormData 以支持多文件上传
         if (audioBlob) {
             const formData = new FormData();
-            formData.append('user_id', 'demo_user');
+            formData.append('channel', 'web');
+            formData.append('user_id', tenantId);
             formData.append('messages', JSON.stringify(messages));
             formData.append('image_urls', JSON.stringify(imageUrls));
             formData.append('audio', audioBlob, 'voice.webm');
             formData.append('metadata', JSON.stringify(metadata));
             
-            const res = await fetch(`${baseUrl}/api/v1/agent/chat/v2`, {
+            const res = await fetch(`${baseUrl}/api/v1/gateway/handle`, {
                 method: 'POST',
+                headers: {
+                    'X-User-ID': tenantId
+                },
                 body: formData,
             });
             
@@ -812,11 +827,15 @@ export const apiService = {
         }
 
         // 兼容原有的 JSON 请求方式（纯文本或带 URL 图片）
-        const res = await fetch(`${baseUrl}/api/v1/agent/chat/v2`, {
+        const res = await fetch(`${baseUrl}/api/v1/gateway/handle`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 
+                'Content-Type': 'application/json',
+                'X-User-ID': tenantId
+            },
             body: JSON.stringify({
-                user_id: "demo_user",
+                channel: "web",
+                user_id: tenantId,
                 messages,
                 image_urls: imageUrls,
                 metadata: metadata
@@ -836,9 +855,13 @@ export const apiService = {
         formData.append('file', audioBlob, 'voice.webm');
 
         // AI 后端默认端口是 8000
-        const baseUrl = import.meta.env.DEV ? 'http://localhost:8000' : '';
+        const baseUrl = '';
+        const tenantId = localStorage.getItem('user_id') || 'demo_user';
         const res = await fetch(`${baseUrl}/api/v1/bot/asr`, {
             method: 'POST',
+            headers: {
+                'X-User-ID': tenantId
+            },
             body: formData,
         });
 
@@ -857,7 +880,7 @@ export const apiService = {
         clientId: string,
         onEvent: (event: { type: string; data: any; timestamp: string }) => void
     ) => {
-        const baseUrl = import.meta.env.DEV ? 'http://localhost:8000/api/v1' : '/api/v1';
+        const baseUrl = '/api/v1';
         const url = `${baseUrl}/agent/debug/agent-trace?client_id=${clientId}`;
         
         const eventSource = new EventSource(url);

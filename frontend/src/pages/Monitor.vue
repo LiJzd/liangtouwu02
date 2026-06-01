@@ -76,7 +76,7 @@ onMounted(() => {
   <div class="flex flex-col lg:flex-row h-[calc(100vh-8rem)] gap-6">
     
     <!-- 信号源列表 -->
-    <div class="w-full lg:w-80 bg-white/90 backdrop-blur-md rounded-2xl border border-emerald-200 flex flex-col overflow-hidden shadow-sm">
+    <div class="w-full lg:w-80 bg-white/90 rounded-2xl border border-emerald-200 flex flex-col overflow-hidden shadow-sm">
       <div class="p-5 border-b border-emerald-100 bg-surface-container-low">
         <h2 class="font-headline font-bold text-emerald-950 flex items-center uppercase tracking-widest text-sm">
           <span class="material-symbols-outlined mr-2 text-secondary text-lg">videocam</span>

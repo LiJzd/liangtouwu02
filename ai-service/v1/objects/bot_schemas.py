@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 from __future__ import annotations
 
-from typing import List, Optional
+from typing import List, Optional, Any
 
 from pydantic import BaseModel, Field
 
@@ -21,6 +21,11 @@ class BotHandleResponse(BaseModel):
     """
     机器人交互响应协议。
     """
+    success: bool = Field(default=True)
+    reply: str = Field(..., description="系统最终答复")
+    data: Optional[Any] = Field(default=None)
+    error_code: Optional[str] = Field(default=None)
+    metadata: dict = Field(default_factory=dict)
 
 
 class OutboxItem(BaseModel):

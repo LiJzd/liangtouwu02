@@ -118,7 +118,8 @@ def test_rag_api_endpoints():
     # 1. 测试初始化/强制重建端点
     init_response = client.post(
         "/api/v1/rag/liangtouwu/init",
-        json={"force_rebuild": False}
+        json={"force_rebuild": False},
+        headers={"x-user-id": "test_user"}
     )
     
     assert init_response.status_code == 200, f"初始化 API 异常响应: {init_response.text}"
@@ -134,7 +135,8 @@ def test_rag_api_endpoints():
     }
     query_response = client.post(
         "/api/v1/rag/liangtouwu/query",
-        json=query_payload
+        json=query_payload,
+        headers={"x-user-id": "test_user"}
     )
     
     assert query_response.status_code == 200, f"检索 API 异常响应: {query_response.text}"

@@ -2,6 +2,7 @@
 import { ref, onMounted, nextTick } from 'vue';
 import { apiService, type BriefingStreamEvent } from '../api';
 import { marked } from 'marked';
+import DOMPurify from 'dompurify';
 import { cn } from '../utils';
 
 interface TraceLog {
@@ -321,7 +322,7 @@ onMounted(() => {
                </div>
 
                <div v-if="isStreaming || selectedBriefing?.content" class="relative z-0">
-                  <div class="markdown-body" v-html="marked(isStreaming ? bufferedContent : (selectedBriefing?.content || ''))"></div>
+                  <div class="markdown-body" v-html="DOMPurify.sanitize(marked(isStreaming ? bufferedContent : (selectedBriefing?.content || '')) as string)"></div>
                   <span v-if="isStreaming && !isSkipping" class="inline-block w-1 h-5 bg-secondary animate-pulse ml-1 align-bottom shadow-[0_0_8px_secondary]"></span>
                </div>
                <div v-else class="h-full flex flex-col items-center justify-center opacity-40">

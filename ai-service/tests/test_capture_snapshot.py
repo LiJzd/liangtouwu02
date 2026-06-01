@@ -1,3 +1,4 @@
+import pytest
 # -*- coding: utf-8 -*-
 """
 测试视频截图识别工具
@@ -14,6 +15,7 @@ sys.path.insert(0, os.path.join(BASE_DIR, "v1"))
 from v1.logic.bot_tools import tool_capture_pig_farm_snapshot
 
 
+@pytest.mark.asyncio
 async def test_capture_snapshot():
     """测试视频截图识别功能"""
     print("=" * 60)

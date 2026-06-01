@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, onBeforeUnmount, nextTick } from 'vue';
 import { marked } from 'marked';
+import DOMPurify from 'dompurify';
 import { apiService, type Alert } from '../api';
 import {
   ALERT_RECEIVED_EVENT,
@@ -153,7 +154,7 @@ onBeforeUnmount(() => {
 const renderMarkdown = (content: string) => {
   if (!content) return '';
   // 同步解析 Markdown
-  return marked.parse(content, { breaks: true, gfm: true }) as string;
+  return DOMPurify.sanitize(marked.parse(content, { breaks: true, gfm: true }) as string);
 };
 
 const scrollToBottom = async () => {

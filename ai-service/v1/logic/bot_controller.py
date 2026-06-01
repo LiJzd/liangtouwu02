@@ -9,7 +9,9 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from v1.common.db import AsyncSessionLocal, get_session
-from v1.logic.bot_agent import handle_message
+# from v1.logic.bot_agent import handle_message  # 弃用旧版 Agent
+from v1.logic.social_gateway.adapters.qq_adapter import QQAdapter
+from v1.logic.social_gateway.graph import gateway_app
 from v1.logic.voice_to_text import file_to_text
 from v1.objects.bot_models import BotOutbox, BotUser
 from v1.objects.bot_schemas import (
@@ -28,14 +30,44 @@ router = APIRouter()
 async def handle_message_api(payload: BotHandleRequest, session: AsyncSession = Depends(get_session)):
     """
     智能体交互外部调用接口。
-    作为底层交互调用的接入层，接收原始请求并将其分发至核心逻辑层进行处理。
+    已重构为接入 Social Agent Gateway 流程。
     """
-    reply, image = await handle_message(
-        session, payload.qq_user_id, payload.message,
-        guild_id=payload.guild_id,
-        image_urls=payload.image_urls,
+    adapter = QQAdapter()
+    
+    # 模拟构建原始事件字典 (QQ 平台回调)
+    raw_event = {
+        "qq_user_id": payload.qq_user_id,
+        "guild_id": payload.guild_id,
+        "message": payload.message,
+        "image_urls": payload.image_urls
+    }
+    
+    # 1. 转换统一消息
+    unified_msg = await adapter.parse_incoming(raw_event)
+    
+    # 2. 构造初始状态
+    initial_state = {
+        "message": unified_msg
+    }
+    
+    # 3. 运行 Graph
+    res = await gateway_app.ainvoke(initial_state)
+    
+    # 4. 获取返回并回复
+    reply_text = res.get("final_response") or "系统暂时无法处理您的请求。"
+    success = True
+    error_code = None
+    if res.get("interruption_reason"):
+        success = False
+        error_code = res.get("interruption_reason")
+        reply_text = res.get("interruption_message") or reply_text
+    
+    return BotHandleResponse(
+        success=success,
+        reply=reply_text,
+        error_code=error_code,
+        metadata={"trace_id": res.get("trace_id", "")}
     )
-    return BotHandleResponse(reply=reply, image=image)
 
 
 @router.get("/outbox/pending", response_model=OutboxPendingResponse)
@@ -72,13 +104,13 @@ async def mark_outbox(payload: OutboxMarkRequest):
     记录发送结果，包括成功发送的时间戳或执行失败时的错误摘要。
     """
     async with AsyncSessionLocal() as session:
-        values = {
-            "status": payload.status,
-            "error": payload.error,
-            "sent_at": datetime.utcnow() if payload.status == "sent" else None,
-        }
-        await session.execute(update(BotOutbox).where(BotOutbox.id.in_(payload.ids)).values(**values))
-        await session.commit()
+        async with session.begin():
+            values = {
+                "status": payload.status,
+                "error": payload.error,
+                "sent_at": datetime.utcnow() if payload.status == "sent" else None,
+            }
+            await session.execute(update(BotOutbox).where(BotOutbox.id.in_(payload.ids)).values(**values))
         return {"updated": len(payload.ids)}
 
 

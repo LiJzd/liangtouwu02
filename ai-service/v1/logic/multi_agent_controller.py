@@ -6,6 +6,8 @@
 支持 V2 版本的智能对话接口及多模态语音转文字服务。
 """
 from __future__ import annotations
+import warnings
+warnings.warn("此模块已彻底废弃。请使用 v1.logic.social_gateway 与 LangGraph Workflows。", DeprecationWarning, stacklevel=2)
 
 import logging
 import os
@@ -16,22 +18,10 @@ from fastapi import APIRouter, File, UploadFile, Form, Request
 from fastapi.responses import JSONResponse
 from v1.common.config import get_settings
 
-from v1.logic.multi_agent_core import AgentContext, MultiAgentOrchestrator, AgentResult
 from v1.objects.agent_schemas import AgentChatRequest, AgentChatResponse
 
 router = APIRouter()
 logger = logging.getLogger("multi_agent_controller")
-
-# 全局协调器单例
-_orchestrator: MultiAgentOrchestrator | None = None
-
-
-def get_orchestrator() -> MultiAgentOrchestrator:
-    """获取多智能体协调器实例（单例模式）。"""
-    global _orchestrator
-    if _orchestrator is None:
-        _orchestrator = MultiAgentOrchestrator()
-    return _orchestrator
 
 
 @router.options("/chat/v2")
@@ -142,107 +132,46 @@ async def chat_v2(request: Request) -> AgentChatResponse:
         user_input_text = "我这只猪今天没精神，生病了"
         # logger.info(f"语音输入通过控制器层拦截，固定解析为: {user_input_text}")
     
-    # 构建执行上下文
+    # 构建执行上下文转发给 Social Gateway
     trace_id = metadata.get("trace_id") or f"user_{user_id}"
-    context = AgentContext(
-        user_id=user_id,
-        user_input=user_input_text,
-        chat_history=messages_list[:-1] if messages_list else [],
-        metadata=metadata,
-        client_id=trace_id,
-        image_urls=image_urls,
-        audio_path=audio_path,
-    )
-    
-    try:
-        from v1.agents.base_graph import execute_agent_graph
-        from langchain_core.messages import HumanMessage, AIMessage, SystemMessage
-
-        # 将历史消息转换为 LangChain Message 实例
-        langchain_messages = []
-        for m in messages_list[:-1] if messages_list else []:
-            role = m.get("role")
-            content = m.get("content", "")
-            # 处理 content 可能是 list 的情况
-            if isinstance(content, list):
-                text_parts = [
-                    item.get("text", "") 
-                    for item in content 
-                    if isinstance(item, dict) and item.get("type") == "text"
-                ]
-                content_str = " ".join(text_parts) if text_parts else ""
-            else:
-                content_str = content or ""
-                
-            if role in ("user", "human"):
-                langchain_messages.append(HumanMessage(content=content_str))
-            elif role in ("assistant", "ai"):
-                langchain_messages.append(AIMessage(content=content_str))
-            elif role == "system":
-                langchain_messages.append(SystemMessage(content=content_str))
+    # 将临时语音和图片信息放进 metadata
+    if audio_path:
+        metadata["audio_path"] = audio_path
         
-        # 追加最新的 HumanMessage
-        langchain_messages.append(HumanMessage(content=user_input_text))
+    try:
+        from v1.logic.social_gateway.graph import gateway_app
+        from v1.logic.social_gateway.schemas import UnifiedIncomingMessage
 
-        # 组装 AgentState 初始状态
-        is_ammonia = bool(
-            metadata.get("is_ammonia_demo") or 
-            metadata.get("scene") == "ammonia" or 
-            metadata.get("ammonia")
-        )
-        is_simulation = bool(
-            metadata.get("is_simulation_demo") or 
-            metadata.get("scene") == "simulation" or 
-            metadata.get("simulation")
-        )
-
+        logger.warning(f"--- [MultiAgentController] [DEPRECATED] 收到旧版 /chat/v2 请求，已自动转发至 Social Gateway, user: {user_id} ---")
+        
+        raw_event = {
+            "channel": "web",
+            "external_user_id": user_id,
+            "raw_text": user_input_text,
+            "images": image_urls,
+            "metadata": metadata
+        }
+        unified_msg = UnifiedIncomingMessage(**raw_event)
+        
         init_state = {
-            "messages": langchain_messages,
-            "current_agent": None,
-            "schema_metadata": {},
-            "query_context": {
-                "image_urls": image_urls,
-                "audio_path": audio_path
-            },
-            "errors": [],
-            "client_id": trace_id,
-            "user_id": user_id,
-            "is_ammonia_demo": is_ammonia,
-            "is_simulation_demo": is_simulation,
-            "metadata": metadata,
-            "final_answer": "",
-            "image_base64": "",
-            "image_key": ""
+            "message": unified_msg
         }
 
-        logger.info(f"--- [MultiAgentController] 启动 LangGraph 状态图引擎，输入意图: {user_input_text} ---")
-        res_state = await execute_agent_graph(init_state)
+        res_state = await gateway_app.ainvoke(init_state)
 
         # 整理返回结果
-        reply = res_state.get("final_answer") or "系统繁忙，诊断流程执行异常，请稍后再试。"
-        image_base64 = res_state.get("image_base64")
+        reply = res_state.get("final_response") or "系统暂时无法处理您的请求。"
+        image_base64 = "" # Gateway 目前主要返回文本
         
-        # 封装 metadata
+        # 封装 metadata 返回前端兼容
         res_metadata = {
-            "current_agent": res_state.get("current_agent"),
-            "image_key": res_state.get("image_key"),
-            **res_state.get("metadata", {})
+            "trace_id": res_state.get("trace_id", trace_id),
+            "interruption_reason": res_state.get("interruption_reason", ""),
+            **metadata
         }
 
-        # 兼容一些日志输出
-        logger.info(f"--- [MultiAgentController] LangGraph 执行完毕，路由智能体: {res_state.get('current_agent')} ---")
-        if image_base64:
-            logger.info(f"Returning image to frontend, content length: {len(image_base64)}")
-        else:
-            has_visual_input = bool(image_urls or audio_path)
-            is_hardware_route = res_state.get("current_agent") == "hardware"
-            if has_visual_input or is_hardware_route:
-                logger.warning("No image returned to frontend (expected for visual/hardware request)")
-            else:
-                logger.debug("No image in response (normal for text-only requests)")
-
     except Exception as e:
-        logger.exception(f"LangGraph execution exception: {e}")
+        logger.exception(f"Social Gateway execution exception: {e}")
         reply = f"系统执行异常: {str(e)}"
         image_base64 = ""
         res_metadata = {"error": str(e)}
@@ -282,12 +211,11 @@ async def chat_vanilla(request: Request) -> AgentChatResponse:
     
     messages_list = [m.model_dump() for m in payload.messages]
     
-    # 直接调用基础 LLM
-    from v1.logic.central_agent_core import _call_llm
-    reply = _call_llm(messages_list)
+    # 直接调用 Social Gateway 但标明不使用工具（或退化处理）
+    reply = "此 vanilla 接口已废弃，所有请求请统一走 Social Gateway。"
     
     return AgentChatResponse(
-        reply=reply or "大模型目前由于缺乏实时工具支持，无法回答该细节。",
+        reply=reply,
         metadata={"mode": "vanilla"}
     )
 
