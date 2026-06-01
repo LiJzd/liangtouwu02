@@ -1,31 +1,50 @@
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 
-// https://vitejs.dev/config/
+const aiApiTarget = process.env.VITE_AI_API_TARGET || 'http://127.0.0.1:8000'
+const javaApiTarget = process.env.VITE_JAVA_API_TARGET || 'http://127.0.0.1:8080'
+
+const preserveSseHeaders = (proxyRes, req) => {
+  if (req.url && req.url.includes('/stream')) {
+    proxyRes.headers['cache-control'] = 'no-cache'
+    proxyRes.headers.connection = 'keep-alive'
+    delete proxyRes.headers['content-encoding']
+  }
+}
+
 export default defineConfig({
   plugins: [vue()],
   server: {
     proxy: {
-      '/api': {
-        target: 'http://10.46.42.161:8082',
+      '/api/v1': {
+        target: aiApiTarget,
         changeOrigin: true,
         configure: (proxy, options) => {
-          proxy.on('error', (err, req, res) => {
-            console.log('代理错误:', err);
-          });
-          proxy.on('proxyReq', (proxyReq, req, res) => {
-            console.log('代理请求:', req.method, req.url, '→', options.target + req.url);
-          });
-          proxy.on('proxyRes', (proxyRes, req, res) => {
-            // 🚀 核心：针对 SSE 流，确保不进行缓冲或压缩
-            if (req.url && req.url.includes('/stream')) {
-              proxyRes.headers['cache-control'] = 'no-cache';
-              proxyRes.headers['connection'] = 'keep-alive';
-              delete proxyRes.headers['content-encoding']; 
-            }
-          });
+          proxy.on('error', (err) => {
+            console.log('AI proxy error:', err)
+          })
+          proxy.on('proxyReq', (proxyReq, req) => {
+            console.log('AI proxy request:', req.method, req.url, '->', options.target + req.url)
+          })
+          proxy.on('proxyRes', preserveSseHeaders)
+        }
+      },
+      '/api': {
+        target: javaApiTarget,
+        changeOrigin: true,
+        configure: (proxy, options) => {
+          proxy.on('error', (err) => {
+            console.log('Java proxy error:', err)
+          })
+          proxy.on('proxyReq', (proxyReq, req) => {
+            console.log('Java proxy request:', req.method, req.url, '->', options.target + req.url)
+          })
+          proxy.on('proxyRes', preserveSseHeaders)
         }
       }
     }
+  },
+  test: {
+    environment: 'jsdom',
   }
 })
