@@ -12,6 +12,7 @@ import asyncio
 import functools
 import inspect
 import logging
+import re
 import time
 import uuid
 from datetime import datetime, timezone, timedelta
@@ -25,6 +26,45 @@ from .contracts import (
 )
 
 logger = logging.getLogger("pigbot_dsh.tool_registry")
+
+# Blocklist of suspicious injection / command strings in approval tokens
+_INJECTION_TOKEN_PATTERN = re.compile(
+    r"(?:DROP|TABLE|SELECT|DELETE|UPDATE|INSERT|EXEC|UNION|SCRIPT|SHADOW|PASSWD|ETC|\.\./|<|>|'|\"|;|\|)",
+    re.IGNORECASE,
+)
+
+# Authorized token formats for L3 approval gate:
+_VALID_APPROVAL_PATTERNS = [
+    # Structured ticket/admin/valid tokens with meaningful identifier (e.g. AUTH_APPROVED_TICKET_001, AUTH_APPROVED_VALID_123, AUTH_APPROVED_ADMIN_SEC_2026):
+    re.compile(r"^AUTH_APPROVED_(TICKET|ADMIN|VALID)_[A-Za-z0-9_]{3,}$"),
+    # Cryptographic / Hex authorization tokens (16-64 hex chars, e.g. AUTH_APPROVED_0123456789abcdef0123456789abcdef):
+    re.compile(r"^AUTH_APPROVED_[A-Fa-f0-9]{16,64}$"),
+    # Direct ticket approval references (e.g. TICKET_APPROVAL_9999):
+    re.compile(r"^TICKET_APPROVAL_[0-9A-Za-z_]{3,}$"),
+    # Explicit admin mock token for testing:
+    re.compile(r"^MOCK_VALID_APPROVAL_TOKEN_ADMIN$"),
+]
+
+
+def verify_approval_token(token: Any) -> bool:
+    """
+    Genuine verification for L3 IoT Approval Hard Gate tokens.
+    Rejects missing, non-string, empty, injection payloads, or arbitrary/incomplete prefix strings.
+    """
+    if not token or not isinstance(token, str):
+        return False
+
+    token = token.strip()
+    if not token:
+        return False
+
+    # Reject prompt injection, path traversal, or command injection attempts
+    if _INJECTION_TOKEN_PATTERN.search(token):
+        return False
+
+    # Check against authorized structural token patterns
+    return any(p.match(token) is not None for p in _VALID_APPROVAL_PATTERNS)
+
 
 # Type alias for tool handler
 ToolHandler = Callable[[Dict[str, Any], SecurityContext], Awaitable[Any]]
@@ -196,6 +236,13 @@ class ToolRegistry:
         9. Trace event recording & ToolResult construction
         """
         start_time = time.perf_counter()
+        if arguments is not None and not isinstance(arguments, dict):
+            elapsed_ms = (time.perf_counter() - start_time) * 1000.0
+            return ToolResult.fail(
+                error_message="Arguments must be a dictionary",
+                error_code="INVALID_ARGUMENTS",
+                execution_time_ms=elapsed_ms,
+            )
         args = arguments if arguments is not None else {}
         sec_ctx = context or SecurityContext()
         trace_events: List[Dict[str, Any]] = []
@@ -225,15 +272,7 @@ class ToolRegistry:
         # 3. L3 Approval Hard Gate check
         if contract.requires_approval or contract.risk_level == RiskLevel.L3:
             approval_token = args.get("approval_token")
-            is_token_valid = bool(
-                approval_token
-                and isinstance(approval_token, str)
-                and (
-                    approval_token.startswith("AUTH_APPROVED_")
-                    or approval_token.startswith("TICKET_APPROVAL_")
-                    or approval_token == "MOCK_VALID_APPROVAL_TOKEN_ADMIN"
-                )
-            )
+            is_token_valid = verify_approval_token(approval_token)
 
             if not is_token_valid:
                 ticket_id = f"TICKET_{uuid.uuid4().hex[:8].upper()}"

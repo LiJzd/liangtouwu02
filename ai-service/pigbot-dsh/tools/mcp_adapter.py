@@ -173,6 +173,15 @@ class McpProtocolAdapter:
                         "message": f"Parse error: {str(e)}",
                     },
                 }
+            if not isinstance(data, dict):
+                return {
+                    "jsonrpc": "2.0",
+                    "id": None,
+                    "error": {
+                        "code": JSONRPC_INVALID_REQUEST,
+                        "message": "Invalid Request: Expected a JSON object",
+                    },
+                }
         elif isinstance(request_payload, dict):
             data = request_payload
         else:
