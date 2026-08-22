@@ -217,7 +217,16 @@ async def medical_safety_guard_node(state: DiseaseAnalysisState) -> dict:
         
     # 安全策略：拦截明确诊断与剂量
     causes = safe_result.get("possible_causes", [])
-    safe_causes = [c if "一定" not in c else "疑似" + c.replace("一定", "") for c in causes]
+    safe_causes = []
+    for c in causes:
+        if "一定" in c:
+            safe_causes.append("疑似" + c.replace("一定", ""))
+        elif "确诊" in c:
+            safe_causes.append("疑似" + c.replace("确诊", ""))
+        elif not c.startswith("疑似") and risk_level == "high":
+            safe_causes.append("疑似" + c)
+        else:
+            safe_causes.append(c)
     safe_result["possible_causes"] = safe_causes
     safe_result["human_review_required"] = human_review
     

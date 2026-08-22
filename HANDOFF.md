@@ -2,51 +2,46 @@
 
 ## 📌 当前状态
 - **当前分支**: `master`
-- **最近提交**: `7345126 refactor: consolidate ai workflows`
-- **本轮任务**: 深入分析“掌上明猪 - 金华两头乌智慧养殖监测系统”的代码结构、目录规范、全景/场区/智能体地图拓扑以及系统完整功能，并生成权威分析文档。
+- **最近提交**: `6f8d45a docs: 添加系统全景分析、目录架构与功能业务文档及工作交接记录`
+- **本轮任务**: 完成 Milestone 1 (M1: Baseline & Regression Test Suite S01~S20) 系统基线与回归测试套件固化，实现 S01~S20 全场景自动化验证与基线报告输出。
 
 ---
 
 ## 🚀 本轮完成内容
-1. **全景代码与目录结构剖析**：
-   - 全面梳理了 Vue 3 前端 (`frontend`)、Spring Boot 四层微服务后端 (`backend`)、FastAPI + LangGraph AI 服务 (`ai-service`)、数据库 (`database`) 及共享资源库 (`resources`) 的目录划分与职责边界。
-2. **多维度系统拓扑地图绘制**：
-   - 绘制了系统物理与逻辑架构地图、养殖场 4 大物理空间与视频/传感器监测点位分布地图、多智能体协同网络与 Social Gateway 工作流拓扑地图、以及端到端数据流与 Kafka/SSE 消息通信地图。
-3. **七大业务功能模块深度解析**：
-   - 包含指挥中心大屏、实时实况监控与视觉识别、掌上明猪 AI 多模态问答、生长曲线 Gompertz 拟合与 DTW 预测、每日智能简报生成、实时预警与科大讯飞 TTS 播报、远程设备集群与 ESP32 物联控制等。
-4. **生成落地文档**：
-   - 在 [`docs/项目全景分析与系统功能文档.md`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/docs/项目全景分析与系统功能文档.md) 输出包含图表、时序和代码引用的完整架构与业务指南。
+1. **构建 S01~S20 全场景自动化回归测试集**：
+   - 在 [`ai-service/tests/test_scenario_baseline_s01_s20.py`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/ai-service/tests/test_scenario_baseline_s01_s20.py) 中全面实现 20 个核心场景基线测试：涵盖知识问答 (S01)、单猪画像 (S02)、环控监测 (S03)、气喘病诊断 (S04)、烈性疫病安全守卫 (S05)、Gompertz 生长方程拟合 (S06)、Fast-DTW 序列对齐 (S07)、YOLO 目标检测巡检 (S08)、四维运营日报 (S09)、简报降级兜底 (S10)、多轮实体指代消解 (S11)、跨实体上下文切换 (S12)、跨租户隔离拦截 Case S13 (S13)、未绑定用户限制 (S14)、IoT 风机控制 (S15)、IoT 审批门禁 (S16)、大模型抽取失败降级 (S17)、外部微服务超时弹性 (S18)、高并发 Trace 通道隔离 (S19)、多模态综合会诊 (S20)。
+2. **测试套件全量执行与 100% 达标**：
+   - 20 个 S01~S20 场景测试 100% 通过（耗时 4.27s）。
+   - 全量 56 项基线与既有测试 100% 通过（耗时 35.31s）。
+3. **沉淀全栈基线与回归测试报告**：
+   - 输出权威交付物 [`docs/BASELINE_REPORT.md`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/docs/BASELINE_REPORT.md)。
+4. **底层依赖与安全加固**：
+   - 在 `curve_fitter.py` 中加固 Scipy 安全导入与加权移动平均优雅回退机制。
+   - 在 `disease_analysis_workflow.py` 中增强 `medical_safety_guard_node` 对“确诊/高危”病症强制添加“疑似”前缀。
 
 ---
 
 ## 📂 重要文件清单
-- 核心产出文档: [`docs/项目全景分析与系统功能文档.md`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/docs/项目全景分析与系统功能文档.md)
-- 前端核心接口与页面:
-  - [`frontend/src/api.ts`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/frontend/src/api.ts)
-  - [`frontend/src/pages/Dashboard.vue`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/frontend/src/pages/Dashboard.vue)
-  - [`frontend/src/pages/GrowthCurve.vue`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/frontend/src/pages/GrowthCurve.vue)
-  - [`frontend/src/pages/PigBot.vue`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/frontend/src/pages/PigBot.vue)
-- 后端关键控制器与服务:
-  - [`AiToolController.java`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/backend/liangtouwu-business/src/main/java/com/liangtouwu/business/controller/AiToolController.java)
-  - [`InspectionServiceImpl.java`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/backend/liangtouwu-business/src/main/java/com/liangtouwu/business/service/impl/InspectionServiceImpl.java)
-- AI 端网关与核心工作流:
-  - [`ai-service/v1/logic/social_gateway/graph.py`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/ai-service/v1/logic/social_gateway/graph.py)
-  - [`ai-service/v1/logic/growth_prediction_workflow.py`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/ai-service/v1/logic/growth_prediction_workflow.py)
-  - [`ai-service/pig_rag/liangtouwu_knowledge_rag.py`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/ai-service/pig_rag/liangtouwu_knowledge_rag.py)
+- S01~S20 基线测试集: [`ai-service/tests/test_scenario_baseline_s01_s20.py`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/ai-service/tests/test_scenario_baseline_s01_s20.py)
+- 基线测试分析报告: [`docs/BASELINE_REPORT.md`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/docs/BASELINE_REPORT.md)
+- 数值拟合引擎: [`ai-service/pig_rag/math_engine/curve_fitter.py`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/ai-service/pig_rag/math_engine/curve_fitter.py)
+- 疾病分析安全守卫: [`ai-service/v1/logic/disease_analysis_workflow.py`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/ai-service/v1/logic/disease_analysis_workflow.py)
 
 ---
 
 ## 🔍 验证结果
-- 文档结构与代码实现完全一致，所有文件链接及端口（5173 / 8080 / 8000）均已校准，Mermaid 图与时序图语法校验通过。
+- 执行命令: `cd "ai-service"; $env:PYTHONUTF8="1"; .\venv\Scripts\python.exe -m pytest tests/ v1/tests/ --ignore=tests/e2e -v`
+- 结果: **56 passed in 35.31s (通过率 100%)**
+- 跨租户拦截 (S13) 拦截率 100%，数据泄漏率 0.0%。
 
 ---
 
-## 💡 下一步建议
-1. 持续维护 `docs/` 目录下的业务文档，随功能迭代更新相关时序和接口模型。
-2. 启动服务前参考规范中的 `$env:PYTHONUTF8=1` 前置锁定。
+## 💡 下一步建议 (给 M2 / 后续 Agent)
+1. 启动 M2 (Atomic Tool Contracts & MCP Adapter) 开发，以 Pydantic V2 与 JSON Schema Draft-07 标准化 7 大核心 Tool。
+2. 持续复用 `test_scenario_baseline_s01_s20.py` 作为重构回归保护网。
 
 ---
 
 ## ⚠️ 已知问题 / 注意事项
-- Windows 开发环境下运行 Python 测试或服务时，需使用统一的虚拟环境 `venv`。
-- 多租户接口调用必须保持携带 `X-User-ID` 请求头。
+- 运行测试需确保虚拟环境激活且 `$env:PYTHONUTF8=1`。
+- 未物理连接 ESP32 硬件时，IoT 控制在模拟模式下运行。

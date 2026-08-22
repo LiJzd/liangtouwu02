@@ -22,7 +22,12 @@ from dataclasses import dataclass, field
 from datetime import datetime
 
 import numpy as np
-from scipy.optimize import curve_fit
+try:
+    from scipy.optimize import curve_fit
+    HAS_SCIPY = True
+except ImportError:
+    HAS_SCIPY = False
+    curve_fit = None
 
 # 内部依赖：DTW 匹配结果
 from .dtw_matcher import HistoricalMatch
@@ -163,7 +168,7 @@ def predict_growth_curve(
     # --- 阶段 2: 生物学模型重合逻辑 (Gompertz Fitting) ---
     # 原始的加权平均曲线可能存在锯齿。利用 Gompertz 方程对其进行平滑回归，保证预测曲线符合动物生长规律。
     predicted_weights = weighted_future # 默认使用原始加权值
-    if use_gompertz_fit:
+    if use_gompertz_fit and HAS_SCIPY and curve_fit is not None:
         try:
             # 构造全周期数据集：[历史实测点 + 聚合预测点]
             all_days = np.concatenate([
