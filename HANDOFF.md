@@ -2,65 +2,68 @@
 
 ## 📌 当前状态
 - **当前分支**: `master`
-- **本轮完成里程碑**: Milestone 2 (M2: Atomic Tool Contracts & MCP Protocol Adapter)
+- **本轮完成里程碑**: Milestone 3 (M3: PigBot DSH Core Runtime & Agent Loop)
 - **完成时间**: 2026-08-22
+- **测试状态**: 259/259 通过 (100% 通过率，0 失败，0 告警)
 
 ---
 
 ## 🚀 本轮完成内容
-1. **建立原子工具契约与类型系统 (`ai-service/pigbot-dsh/tools/contracts.py`)**:
-   - 定义严格的四级安全风险分级模型 `RiskLevel` (L0: 只读幂等, L1: 确定性算法/工作流, L2: 写/告警, L3: 高危硬件/IoT 门禁)。
-   - 建立网关安全上下文 `SecurityContext`、统一执行结果 `ToolResult` 与工具元数据契约 `ToolContract`。
-   - 实现 Pydantic 模型向标准 **JSON Schema Draft-07** 的无损转换器 `convert_pydantic_to_draft07`，100% 通过 `jsonschema.Draft7Validator.check_schema()` 检验。
-2. **构建动态工具注册与执行引擎 (`ai-service/pigbot-dsh/tools/registry.py`)**:
-   - 实现 `ToolRegistry` 与 `@tool` 声明式装饰器，支持参数自动校验、前置/后置 Telemetry 生命周期 Hook。
-   - 内置指数退避重试 (Exponential Backoff)、精确超时熔断 (Asyncio Timeout) 与服务熔断保护 (CircuitBreaker 状态机)。
-   - 针对 L3 高危操作实现 `approval_ticket` 自动挂起与二次确认凭证校验硬门禁。
-3. **实现 MCP (Model Context Protocol) 标准适配器 (`ai-service/pigbot-dsh/tools/mcp_adapter.py`)**:
-   - 严格兼容 Anthropic MCP 协议规范 (2024-11-05) 与标准 JSON-RPC 2.0 规范。
-   - 完整支持 `initialize` 握手、`tools/list` 工具发现与 `tools/call` 执行分发及标准化错误码处理 (-32700, -32600, -32601, -32602, -32603)。
-4. **标准化实现 8 大领域原子工具 (`ai-service/pigbot-dsh/tools/definitions/`)**:
-   - `get_single_pig_snapshot` (L0): 单猪实时画像与全生命周期时序查询。
-   - `query_today_environment` (L0): 猪舍微环境多传感器实时状态与舒适度研判。
-   - `query_liangtouwu_knowledge` (L0): 两头乌品种与地方标准知识库向量/规则检索。
-   - `analyze_pig_disease` (L1): 疾病分析确定性工作流与医疗安全守卫（阻断处方并强制疑似）。
-   - `predict_pig_growth` (L1): Gompertz 生物方程基准拟合 + DTW 历史相似加权 + 认知轨 [-10%, +10%] 硬限幅防篡改。
-   - `run_farm_inspection` (L1): 猪舍现场 YOLO 目标检测体态分类与微环境图文巡检。
-   - `generate_daily_briefing` (L1): 四维全场态势运营日报聚合与持久化。
-   - `control_iot_device` (L3): 猪舍主风机/水阀硬件控制，强制挂起审批单 (ApprovalTicket) 并校验凭证。
-5. **编写 35 项契约与单元测试套件 (`ai-service/pigbot-dsh/tests/test_tool_contracts.py`)**:
-   - 覆盖 JSON Schema 校验、正常调用、非法入参拦截、L3 门禁挂起/放行、超时熔断、重试恢复、熔断器熔断、MCP JSON-RPC 标准调用与双轨数学防篡改。
+1. **构建 10 状态确定性状态机与核心运行时 (`ai-service/pigbot-dsh/runtime/`)**:
+   - `fsm.py`: 实现 10 状态确定性状态机 `DSHFSM` (`INIT`, `RECEIVE_PROMPT`, `RESOLVE_CONTEXT`, `PLAN_NEXT_STEP`, `DISPATCH_TOOL`, `AWAIT_TOOL_RESULT`, `EVALUATE_OBSERVATION`, `APPROVAL_SUSPENDED`, `AGGREGATE_ANSWER`, `COMPLETED` 及 `FAILED`)，具备状态转移防篡改校验、生命周期 Hook（on_enter / on_exit / on_transition）与历史转移日志。
+   - `context.py`: 实现运行时执行上下文 `ExecutionContext`，集成 `SecurityContext`、指代实体槽位、Token 预算监控 (`token_budget`) 与最大迭代次数硬防死循环保护 (`max_steps`)。
+   - `agent_loop.py`: 实现主智能体决策循环 `DSHAgentLoop`，支持 ReAct 循环迭代调度、意图识别与规划器 `RuleAndIntentPlanner`、Tool 调度分发、L3 IoT 审批硬门禁挂起与凭证恢复、最终农户友好 Markdown 解答/数据卡片/曲线数据聚合合成，并提供实时 SSE 事件流生成器 `run_stream`。
+
+2. **构建不可变事件存储与多轮状态恢复引擎 (`ai-service/pigbot-dsh/session/`)**:
+   - `event_log.py`: 实现 `SessionEventLog`，提供 append-only 规范的 JSONL 会话事件日志持久化、并发协程写安全锁与序列化/反序列化。
+   - `state_recovery.py`: 实现 `SessionStateRecoveryEngine`，实现基于事件回放的状态毫秒级重构；支持中文数字（如“五号猪”、“3号舍”）与耳标规范化；实现多轮会话代词与指代消解（“它”、“这头猪”、“那个舍”精准消解映射到 `active_pig_id` / `active_pen_id`）与实体动态切换（Entity Switching）。
+
+3. **构建分层 Trace 遥测与 SSE 事件广播体系 (`ai-service/pigbot-dsh/telemetry/`)**:
+   - `trace.py`: 实现 `TraceManager` 与 `TraceSpan`，构建分层树状调用链（`SpanType.ROOT` -> `SpanType.AGENT_STEP` -> `SpanType.TOOL_CALL` -> `SpanType.FINAL_ANSWER`），精确捕获毫秒级执行耗时与错误堆栈；支持多会话强隔离；提供 SSE 队列订阅与多端非阻塞广播机制 (`emit_sse_event`)。
+
+4. **实现严密的单元与集成测试套件 (`ai-service/pigbot-dsh/tests/`)**:
+   - `test_session_recovery.py` (13 tests): 覆盖 JSONL 追加读取、高并发无损写入、状态恢复、代词消解、实体切换与破损日志容错。
+   - `test_telemetry_trace.py` (9 tests): 覆盖 TraceSpan 树形构建、耗时统计、SSE 队列订阅广播、满队列平滑丢弃与多会话隔离。
+   - `test_agent_loop.py` (17 tests): 覆盖 10-State FSM 状态转移校验、非法转移拦截、ReAct 循环全领域工具执行、L3 IoT 审批挂起与凭证恢复、最大步数熔断防死循环、工具故障自愈兜底与 SSE 实时流式输出。
 
 ---
 
 ## 📂 重要文件清单
-- 工具契约定义: [`ai-service/pigbot-dsh/tools/contracts.py`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/ai-service/pigbot-dsh/tools/contracts.py)
-- 工具注册与执行引擎: [`ai-service/pigbot-dsh/tools/registry.py`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/ai-service/pigbot-dsh/tools/registry.py)
-- MCP 协议适配器: [`ai-service/pigbot-dsh/tools/mcp_adapter.py`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/ai-service/pigbot-dsh/tools/mcp_adapter.py)
-- 8 大原子工具实现: [`ai-service/pigbot-dsh/tools/definitions/`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/ai-service/pigbot-dsh/tools/definitions/)
-- 工具包统一导出: [`ai-service/pigbot-dsh/tools/__init__.py`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/ai-service/pigbot-dsh/tools/__init__.py)
-- M2 契约与单元测试集: [`ai-service/pigbot-dsh/tests/test_tool_contracts.py`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/ai-service/pigbot-dsh/tests/test_tool_contracts.py)
+- **运行时核心**:
+  - 状态机: [`ai-service/pigbot-dsh/runtime/fsm.py`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/ai-service/pigbot-dsh/runtime/fsm.py)
+  - 执行上下文: [`ai-service/pigbot-dsh/runtime/context.py`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/ai-service/pigbot-dsh/runtime/context.py)
+  - Agent 决策循环: [`ai-service/pigbot-dsh/runtime/agent_loop.py`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/ai-service/pigbot-dsh/runtime/agent_loop.py)
+  - 运行时包导出: [`ai-service/pigbot-dsh/runtime/__init__.py`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/ai-service/pigbot-dsh/runtime/__init__.py)
+- **会话与状态恢复**:
+  - JSONL 事件存储: [`ai-service/pigbot-dsh/session/event_log.py`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/ai-service/pigbot-dsh/session/event_log.py)
+  - 状态恢复与指代消解: [`ai-service/pigbot-dsh/session/state_recovery.py`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/ai-service/pigbot-dsh/session/state_recovery.py)
+  - 会话包导出: [`ai-service/pigbot-dsh/session/__init__.py`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/ai-service/pigbot-dsh/session/__init__.py)
+- **遥测与 Trace**:
+  - 分层 Trace 与 SSE 广播: [`ai-service/pigbot-dsh/telemetry/trace.py`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/ai-service/pigbot-dsh/telemetry/trace.py)
+  - 遥测包导出: [`ai-service/pigbot-dsh/telemetry/__init__.py`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/ai-service/pigbot-dsh/telemetry/__init__.py)
+- **顶级包导出**: [`ai-service/pigbot-dsh/__init__.py`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/ai-service/pigbot-dsh/__init__.py)
+- **M3 单元测试集**:
+  - `test_session_recovery.py`: [`ai-service/pigbot-dsh/tests/test_session_recovery.py`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/ai-service/pigbot-dsh/tests/test_session_recovery.py)
+  - `test_telemetry_trace.py`: [`ai-service/pigbot-dsh/tests/test_telemetry_trace.py`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/ai-service/pigbot-dsh/tests/test_telemetry_trace.py)
+  - `test_agent_loop.py`: [`ai-service/pigbot-dsh/tests/test_agent_loop.py`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/ai-service/pigbot-dsh/tests/test_agent_loop.py)
 
 ---
 
 ## 🔍 验证结果
-- **M2 契约测试**: `.\venv\Scripts\python.exe -m pytest pigbot-dsh/tests/ -v`
-  - **35 passed in 6.69s (100% 通过率)**
-- **M1+M2 回归测试**: `.\venv\Scripts\python.exe -m pytest pigbot-dsh/tests/ tests/test_scenario_baseline_s01_s20.py -v`
-  - **55 passed in 11.12s (100% 通过率)**
-- **Draft-07 Schema 合规率**: 100%（所有 8 工具输入输出 Schema 均通过 Draft7Validator 静态校验）。
+- **全部 DSH 单元与对抗测试**: `.\venv\Scripts\python.exe -m pytest pigbot-dsh/tests/ -v`
+  - **259 passed in 67.69s (100% 通过率)**
+- **M3 核心模块测试**: `.\venv\Scripts\python.exe -m pytest pigbot-dsh/tests/test_session_recovery.py pigbot-dsh/tests/test_telemetry_trace.py pigbot-dsh/tests/test_agent_loop.py -v`
+  - **39 passed in 7.14s (100% 通过率)**
 
 ---
 
-## 💡 下一步建议 (给 M3 / 后续 Agent)
-1. 启动 **Milestone 3 (M3: PigBot DSH Core Runtime)** 开发：
-   - 实现 10-State 确定性 FSM Agent Loop (`pigbot-dsh/runtime/agent_loop.py` & `fsm.py`)。
-   - 实现不可变 JSONL Session Event Log 状态存储与多轮实体消解引擎 (`pigbot-dsh/session/`)。
-   - 对接 M2 的 `ToolRegistry` 与 `McpProtocolAdapter`，在 Agent Loop 中按 `ToolContract` 进行自动化决策与执行分发。
-2. 保持 `test_tool_contracts.py` 与 `test_scenario_baseline_s01_s20.py` 作为持续回归守护网。
+## 💡 下一步建议 (给 M4 / 后续 Agent)
+1. 启动 **Milestone 4 (M4: LangGraph Workflow & Math Guard)** 开发：
+   - 将现有确定性工作流 (`disease_analysis_workflow.py`, `growth_prediction_workflow.py`, `daily_briefing_workflow.py`) 深度打通至 DSH 工具调用；
+   - 固化 Gompertz 曲线拟合与 Fast-DTW 序列匹配的生物算法数值隔离，杜绝大模型篡改计算数值；
+   - 完善针对长文本与复杂多轮工作流状态传递的深度测试用例。
 
 ---
 
 ## ⚠️ 已知问题 / 注意事项
-- 执行 pytest 测试时必须指定环境变量 `$env:PYTHONUTF8="1"` 以保障中文控制台输出无损。
-- ESP32 硬件在无物理串口接入时自动平滑运行在模拟演示模式。
+- 执行 pytest 测试时推荐在 PowerShell 环境中指定 `$env:PYTHONUTF8="1"` 以确保控制台输出编码一致。
