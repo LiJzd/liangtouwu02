@@ -29,3 +29,11 @@
 - **原因**: 确立重构全周期的可复现验收标准，保障在重构 DSH Agent Loop、Tool Contract、Session Store、多租户拦截与 IoT 门禁期间，既有业务功能零退化、跨租户拦截零泄漏、数值计算零篡改。
 - **影响**: 为 M2~M7 各阶段提供可执行的基线检验凭据。
 - **是否可逆**: 否（作为核心回归保护网）。
+
+### ADR-005: DSH 原子工具契约化 (JSON Schema Draft-07) 与 MCP 协议适配
+- **日期**: 2026-08-22
+- **决策**: 将系统核心能力解耦为 8 大标准原子 Tool，统一采用 Pydantic v2 + JSON Schema Draft-07 强类型契约，实施 L0~L3 四级风险分级管理与 Model Context Protocol (MCP 2024-11-05) 协议适配。
+- **原因**: 确立智能体调度边界，杜绝自由循环中的不可控参数与数值篡改，将高危 IoT 操作物理门禁化 (L3 Approval Required)，实现标准化 MCP 跨运行时工具发现与调用。
+- **影响**: 规范了 DSH Agent Loop 与 LangGraph 确定性工作流、硬件串口控制之间的解耦契约。
+- **是否可逆**: 否。
+
