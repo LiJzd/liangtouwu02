@@ -130,15 +130,18 @@ def setup_test_environment():
         os.environ.pop("DASHSCOPE_API_KEY", None)
 
 
-@pytest.fixture
+@pytest.fixture(autouse=True)
 def mock_dashscope_embedding():
     """拦截向量嵌入远程调用，提供稳定离线 1536 维测试向量"""
+    import pig_rag.liangtouwu_knowledge_rag as rag_mod
+    rag_mod._vectorstore = None
     with patch("pig_rag.liangtouwu_knowledge_rag.DashScopeEmbeddings") as mock_emb_cls:
         mock_instance = MagicMock()
         mock_instance.embed_documents.side_effect = lambda texts: [[0.05] * 1536 for _ in texts]
         mock_instance.embed_query.return_value = [0.05] * 1536
         mock_emb_cls.return_value = mock_instance
         yield mock_instance
+    rag_mod._vectorstore = None
 
 
 def make_unified_msg(
