@@ -118,6 +118,28 @@ async def gateway_handle_api(request: Request):
         
     logger.info(f"Gateway /handle invoked by {user_id} via {channel}")
     
+    engine_header = request.headers.get("X-PigBot-Engine", "").lower().strip()
+    if engine_header == "dsh":
+        try:
+            from runtime.agent_loop import global_agent_loop
+            dsh_res = await global_agent_loop.run_turn(
+                session_id=metadata.get("session_id", f"sess_{user_id}"),
+                prompt=user_input_text,
+                user_id=user_id,
+                tenant_id=metadata.get("tenant_id", "tenant_jinhua"),
+                channel=channel,
+            )
+            return GatewayHandleResponse(
+                success=dsh_res.get("success", True),
+                reply=dsh_res.get("reply", "处理完成"),
+                image="",
+                data=dsh_res.get("data"),
+                error_code=dsh_res.get("error_code"),
+                metadata={"trace_id": dsh_res.get("trace_id", trace_id), "engine": "dsh"}
+            )
+        except Exception as dsh_err:
+            logger.warning(f"DSH execution failed, falling back to legacy: {dsh_err}")
+
     # 构造统一个体输入
     unified_msg = UnifiedIncomingMessage(
         channel=channel,

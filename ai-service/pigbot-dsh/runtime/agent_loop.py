@@ -942,3 +942,78 @@ class DSHAgentLoop:
             self.trace_manager.unsubscribe(session_id, queue)
             if not loop_task.done():
                 await loop_task
+
+    async def run_turn(
+        self,
+        session_id: str,
+        prompt: str,
+        user_id: str = "farmer_001",
+        tenant_id: str = "tenant_jinhua",
+        role: str = "FARMER",
+        channel: str = "web",
+        trace_id: Optional[str] = None,
+        approval_receipt: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        """
+        Convenience wrapper returning a dictionary format for API endpoints.
+        """
+        sec_ctx = SecurityContext(
+            user_id=user_id,
+            tenant_id=tenant_id,
+            role=role,
+            channel=channel,
+        )
+        res = await self.run(
+            session_id=session_id,
+            prompt=prompt,
+            security_context=sec_ctx,
+            trace_id=trace_id,
+            approval_receipt=approval_receipt,
+        )
+        return {
+            "success": res.status in ["COMPLETED", "APPROVAL_SUSPENDED"],
+            "reply": res.reply,
+            "data": res.final_answer,
+            "cards": res.cards,
+            "curve_data": res.curve_data,
+            "error_code": None if res.status in ["COMPLETED", "APPROVAL_SUSPENDED"] else res.status,
+            "trace_id": res.trace_id,
+            "session_id": res.session_id,
+            "status": res.status,
+            "steps": res.steps,
+            "execution_time_ms": res.execution_time_ms,
+        }
+
+    async def stream_turn(
+        self,
+        session_id: str,
+        prompt: str,
+        user_id: str = "farmer_001",
+        tenant_id: str = "tenant_jinhua",
+        role: str = "FARMER",
+        channel: str = "web",
+        trace_id: Optional[str] = None,
+        approval_receipt: Optional[Dict[str, Any]] = None,
+    ) -> AsyncGenerator[Dict[str, Any], None]:
+        """
+        Convenience wrapper streaming execution events for SSE endpoints.
+        """
+        sec_ctx = SecurityContext(
+            user_id=user_id,
+            tenant_id=tenant_id,
+            role=role,
+            channel=channel,
+        )
+        async for chunk in self.run_stream(
+            session_id=session_id,
+            prompt=prompt,
+            security_context=sec_ctx,
+            trace_id=trace_id,
+            approval_receipt=approval_receipt,
+        ):
+            yield {"type": "sse_raw", "data": chunk}
+
+
+# Global singleton agent loop instance
+global_agent_loop = DSHAgentLoop()
+

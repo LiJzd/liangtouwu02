@@ -266,6 +266,23 @@ try:
 except ImportError as e:
     logger.warning(f"Failed to load Social Gateway Controller: {e}")
 
+# PigBot DeepSeek Harness (DSH) 核心运行时模块
+try:
+    import sys
+    dsh_dir = os.path.join(os.path.dirname(__file__), "pigbot-dsh")
+    if dsh_dir not in sys.path:
+        sys.path.insert(0, dsh_dir)
+    from controller import router as dsh_router
+    app.include_router(
+        dsh_router,
+        prefix="/api/v1/dsh",
+        tags=["PigBot DSH"]
+    )
+    logger.info("PigBot DSH 核心运行时路由挂载成功: /api/v1/dsh")
+except Exception as e:
+    logger.warning(f"Failed to load PigBot DSH Controller: {e}")
+
+
 # Central Agent 模块 (V1)
 
 

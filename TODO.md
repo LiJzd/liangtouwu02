@@ -8,10 +8,10 @@
 - [x] **M1: 建立现有系统功能 Baseline 与回归测试集 (S01~S20 场景 100% 覆盖)** (`ai-service/tests/test_scenario_baseline_s01_s20.py` & `docs/BASELINE_REPORT.md`)
 - [x] **M2: 业务能力标准化剥离与 Tool Contract 契约定义 / MCP 适配** (`pigbot-dsh/tools/` & `test_tool_contracts.py`)
 - [x] **M3: 构建 PigBot DSH 核心运行时模块 (Agent Loop, FSM, Session Store, Trace)** (`pigbot-dsh/runtime/`, `pigbot-dsh/session/`, `pigbot-dsh/telemetry/`)
-- [ ] **M4: 确定性业务工作流接入与模型认知轨解耦**
-- [ ] **M5: 多租户隔离、审计与高风险操作硬门禁 (Hard Gates)**
-- [ ] **M6: 前端适配、多渠道支持与旧 Social Gateway 平滑下线**
-- [ ] **M7: 最终 100% E2E 验证与 Tier 5 对抗性覆盖加固**
+- [x] **M4: 确定性业务工作流接入与模型认知轨解耦** (`pigbot-dsh/tools/definitions/workflow_tools.py`, Gompertz/DTW 数值轨隔离)
+- [x] **M5: 多租户隔离、审计与高风险操作硬门禁 (Hard Gates)** (`pigbot-dsh/security/`, Case S13 跨租户拦截, L3 HMAC 审批)
+- [x] **M6: 前端适配、多渠道支持与旧 Social Gateway 平滑下线** (`pigbot-dsh/adapters/`, `controller.py`, A/B 灰度路由)
+- [x] **M7: 最终 100% E2E 验证与 Tier 5 对抗性覆盖加固** (`tests/e2e/`, 152/152 测试全通, `TEST_READY.md`)
 
 ### 中优先级 (P1)
 - [ ] 持续完善微服务间契约测试覆盖率

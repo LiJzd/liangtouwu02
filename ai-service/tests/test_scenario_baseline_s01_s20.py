@@ -130,15 +130,30 @@ def setup_test_environment():
         os.environ.pop("DASHSCOPE_API_KEY", None)
 
 
+def _deterministic_hash_vector(text: str) -> List[float]:
+    import hashlib
+    vec = [0.001] * 1536
+    h = int(hashlib.md5(text.encode("utf-8")).hexdigest(), 16)
+    for i in range(32):
+        idx = (h >> (i * 4)) % 1536
+        vec[idx] += 1.0
+    for kw in ["限饲", "后备母猪", "地方标准", "50kg", "粗纤维", "品系", "金华火腿", "两头乌"]:
+        if kw in text:
+            kw_idx = int(hashlib.md5(kw.encode("utf-8")).hexdigest(), 16) % 1536
+            vec[kw_idx] += 10.0
+    norm = sum(x * x for x in vec) ** 0.5
+    return [x / norm if norm > 0 else 0.05 for x in vec]
+
+
 @pytest.fixture(autouse=True)
 def mock_dashscope_embedding():
-    """拦截向量嵌入远程调用，提供稳定离线 1536 维测试向量"""
+    """拦截向量嵌入远程调用，提供稳定离线 1536 维特征测试向量"""
     import pig_rag.liangtouwu_knowledge_rag as rag_mod
     rag_mod._vectorstore = None
     with patch("pig_rag.liangtouwu_knowledge_rag.DashScopeEmbeddings") as mock_emb_cls:
         mock_instance = MagicMock()
-        mock_instance.embed_documents.side_effect = lambda texts: [[0.05] * 1536 for _ in texts]
-        mock_instance.embed_query.return_value = [0.05] * 1536
+        mock_instance.embed_documents.side_effect = lambda texts: [_deterministic_hash_vector(t) for t in texts]
+        mock_instance.embed_query.side_effect = lambda q: _deterministic_hash_vector(q)
         mock_emb_cls.return_value = mock_instance
         yield mock_instance
     rag_mod._vectorstore = None
