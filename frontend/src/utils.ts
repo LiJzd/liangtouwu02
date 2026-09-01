@@ -35,6 +35,15 @@ const http: AxiosInstance = axios.create({
 /** 令牌在 localStorage 中的键名，与 backend/frontend-sdk 保持一致。 */
 export const AUTH_TOKEN_KEY = 'auth_token';
 
+/**
+ * 凭证失效事件名。
+ *
+ * 收到 401 时由拦截器广播，由 main.ts 转成一次路由跳转。
+ * 用事件而非直接 import router：router.ts 已经 import 了本模块，
+ * 反向再引一次会形成循环依赖。
+ */
+export const AUTH_EXPIRED_EVENT = 'liangtouwu:auth-expired';
+
 // 请求拦截器
 http.interceptors.request.use(
   (config: InternalAxiosRequestConfig) => {
@@ -92,6 +101,11 @@ http.interceptors.response.use(
         localStorage.removeItem(AUTH_TOKEN_KEY);
         localStorage.removeItem('user_info');
         message = '登录状态已失效，请重新登录';
+        // 广播出去，让路由把用户送回登录页——只清凭证不跳转的话，
+        // 用户会停在一个所有请求都失败、却看不出原因的页面上。
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent(AUTH_EXPIRED_EVENT));
+        }
         break;
       case 403:
         // 与 401 区分开：这是"身份有效但权限不足"，重新登录并不能解决，

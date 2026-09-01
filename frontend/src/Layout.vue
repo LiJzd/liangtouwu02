@@ -2,11 +2,34 @@
 import { computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { cn } from './utils';
+import { apiService } from './api';
 import SimulationActionPopup from './components/SimulationActionPopup.vue';
 import { alertVoiceState } from './services/alertVoice';
 
 const router = useRouter();
 const route = useRoute();
+
+/**
+ * 当前登录账号。
+ *
+ * 取自登录时保存的 user_info，仅用于界面展示。这些值来自服务端签发的
+ * 响应体，但前端<b>不能</b>拿它们做权限判断——真正的裁决在服务端，
+ * 改动 localStorage 影响不了任何一次鉴权。
+ */
+const currentUser = computed(() => {
+  try {
+    const raw = localStorage.getItem('user_info');
+    return raw ? JSON.parse(raw) as { username?: string; role?: string; tenantId?: string } : null;
+  } catch {
+    // 存储内容被手工改坏时不应让整个布局崩掉。
+    return null;
+  }
+});
+
+async function handleLogout() {
+  apiService.logout();
+  await router.replace('/login');
+}
 
 const navItems = [
   { id: 'dashboard', label: '总览看板', icon: 'dashboard', path: '/dashboard' },
@@ -46,6 +69,24 @@ function handleNavigate(path: string) {
         <div class="flex items-center gap-4 border-l border-emerald-200 pl-6">
           <span class="material-symbols-outlined text-on-surface-variant text-sm cursor-pointer hover:text-secondary">sensors</span>
           <span class="material-symbols-outlined text-on-surface-variant text-sm cursor-pointer hover:text-secondary">notifications</span>
+
+          <!-- 当前账号与退出。此前界面上完全没有账号信息，也没有退出入口。 -->
+          <div v-if="currentUser" class="flex items-center gap-3 border-l border-emerald-200 pl-4">
+            <div class="flex flex-col leading-tight">
+              <span class="font-inter text-[11px] font-semibold text-emerald-900">
+                {{ currentUser.username }}
+              </span>
+              <span class="text-on-surface-variant/70 text-[9px] font-bold uppercase tracking-wider">
+                {{ currentUser.role }}
+              </span>
+            </div>
+            <button
+              aria-label="退出登录"
+              class="material-symbols-outlined text-on-surface-variant text-sm cursor-pointer hover:text-rose-600 bg-transparent border-none p-0 transition-colors"
+              title="退出登录"
+              @click="handleLogout"
+            >logout</button>
+          </div>
         </div>
       </div>
     </header>

@@ -40,9 +40,15 @@
     </select>
 
     <!--
-      Current runtime schema does not contain user_id on table pig.
-      Keep mapper method names unchanged for service compatibility, but
-      execute queries against the existing single-tenant schema.
+      以下为租户维度查询，一律带 user_id 条件。
+
+      调用方必须传 VerifiedIdentity.getTenantId()（来自已验签的令牌声明），
+      不可使用请求头等调用方自述值——否则 WHERE 条件形同虚设。
+
+      注：这里原有一段注释称"当前运行时 schema 的 pig 表没有 user_id，故按单租户
+      查询"，但它下面的每条 SQL 都在 WHERE 里用了 user_id。该注释描述的是更早的
+      某个版本，与实际不符，已删除。user_id 由迁移 001 补齐，
+      area / current_weight_kg / current_month 由迁移 004 补齐。
     -->
 
     <select id="findByUserId" resultType="com.liangtouwu.domain.entity.Pig">

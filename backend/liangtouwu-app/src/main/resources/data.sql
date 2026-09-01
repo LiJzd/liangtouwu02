@@ -10,9 +10,17 @@ INSERT INTO environment_trend (id, time, area, temperature, humidity) VALUES (4,
 INSERT INTO environment_trend (id, time, area, temperature, humidity) VALUES (5, '4:00', '猪舍B', 35.8, 58.1) ON DUPLICATE KEY UPDATE time=VALUES(time), area=VALUES(area), temperature=VALUES(temperature), humidity=VALUES(humidity);
 INSERT INTO environment_trend (id, time, area, temperature, humidity) VALUES (6, '8:00', '猪舍B', 37.2, 48.5) ON DUPLICATE KEY UPDATE time=VALUES(time), area=VALUES(area), temperature=VALUES(temperature), humidity=VALUES(humidity);
 
-INSERT INTO pig (id, score, issue, body_temp, activity_level, breed) VALUES ('PIG-001', 95, '体温过高', 40.5, 60, '两头乌') ON DUPLICATE KEY UPDATE score=VALUES(score), issue=VALUES(issue), body_temp=VALUES(body_temp), activity_level=VALUES(activity_level);
-INSERT INTO pig (id, score, issue, body_temp, activity_level, breed) VALUES ('PIG-002', 10, NULL, 38.5, 90, '杜洛克') ON DUPLICATE KEY UPDATE score=VALUES(score), issue=VALUES(issue), body_temp=VALUES(body_temp), activity_level=VALUES(activity_level);
-INSERT INTO pig (id, score, issue, body_temp, activity_level, breed) VALUES ('PIG-003', 80, '跛行', 38.6, 40, '长白') ON DUPLICATE KEY UPDATE score=VALUES(score), issue=VALUES(issue), body_temp=VALUES(body_temp), activity_level=VALUES(activity_level);
+-- ⚠️ user_id 必须与 sys_user.tenant_id 一致（下方两个种子账号均为 demo_user_001）。
+--    不一致时登录本身会成功，但所有按租户过滤的猪只查询都返回空——
+--    表现为"能登录、看不到数据"，排查起来远比一个明确的报错费时。
+--    体重与月龄给出符合两头乌生长常识的值（约 9.2kg/月），避免生长曲线
+--    拿到自相矛盾的输入。
+INSERT INTO pig (id, user_id, score, issue, body_temp, activity_level, breed, area, current_weight_kg, current_month) VALUES ('PIG-001', 'demo_user_001', 95, '体温过高', 40.5, 60, '两头乌', '猪舍A-A区', 47.5, 5) ON DUPLICATE KEY UPDATE user_id=VALUES(user_id), score=VALUES(score), issue=VALUES(issue), body_temp=VALUES(body_temp), activity_level=VALUES(activity_level), area=VALUES(area), current_weight_kg=VALUES(current_weight_kg), current_month=VALUES(current_month);
+INSERT INTO pig (id, user_id, score, issue, body_temp, activity_level, breed, area, current_weight_kg, current_month) VALUES ('PIG-002', 'demo_user_001', 10, NULL, 38.5, 90, '杜洛克', '猪舍B-B区', 74.0, 8) ON DUPLICATE KEY UPDATE user_id=VALUES(user_id), score=VALUES(score), issue=VALUES(issue), body_temp=VALUES(body_temp), activity_level=VALUES(activity_level), area=VALUES(area), current_weight_kg=VALUES(current_weight_kg), current_month=VALUES(current_month);
+INSERT INTO pig (id, user_id, score, issue, body_temp, activity_level, breed, area, current_weight_kg, current_month) VALUES ('PIG-003', 'demo_user_001', 80, '跛行', 38.6, 40, '长白', '猪舍A-B区', 29.1, 3) ON DUPLICATE KEY UPDATE user_id=VALUES(user_id), score=VALUES(score), issue=VALUES(issue), body_temp=VALUES(body_temp), activity_level=VALUES(activity_level), area=VALUES(area), current_weight_kg=VALUES(current_weight_kg), current_month=VALUES(current_month);
+-- 另一租户的猪只：用于验证租户过滤真的生效。若某个查询漏了 user_id 条件，
+-- 它会连同这一行一起返回，测试即可发现。
+INSERT INTO pig (id, user_id, score, issue, body_temp, activity_level, breed, area, current_weight_kg, current_month) VALUES ('PIG-900', 'tenant_other_farm', 99, '跨租户哨兵，不应出现在 demo_user_001 的结果里', 41.0, 10, '两头乌', '他人猪舍', 55.0, 6) ON DUPLICATE KEY UPDATE user_id=VALUES(user_id), score=VALUES(score), issue=VALUES(issue), body_temp=VALUES(body_temp), activity_level=VALUES(activity_level), area=VALUES(area), current_weight_kg=VALUES(current_weight_kg), current_month=VALUES(current_month);
 
 INSERT INTO alert (id, pig_id, area, type, risk, timestamp) VALUES (1, 'PIG-001', '猪舍A', '发热', 'High', '2023-10-27 10:00:00') ON DUPLICATE KEY UPDATE pig_id=VALUES(pig_id), area=VALUES(area), type=VALUES(type), risk=VALUES(risk), timestamp=VALUES(timestamp);
 INSERT INTO alert (id, pig_id, area, type, risk, timestamp) VALUES (2, 'PIG-003', '猪舍A', '受伤', 'Medium', '2023-10-27 11:30:00') ON DUPLICATE KEY UPDATE pig_id=VALUES(pig_id), area=VALUES(area), type=VALUES(type), risk=VALUES(risk), timestamp=VALUES(timestamp);

@@ -24,13 +24,23 @@ CREATE TABLE IF NOT EXISTS sys_user (
 );
 
 -- 猪只信息表
+--
+-- 下面 4 列（user_id / area / current_weight_kg / current_month）此前只存在于
+-- Pig 实体与 PigMapper.xml 中，建表脚本里没有，导致 12 条 pig 查询里有 10 条
+-- 在按本仓库产物建库的环境上直接报 Column not found —— 即整个
+-- /v1/ai-tool/pigs/* 与 /farm/stats 接口面（AI 服务正是调这些）全部不可用。
+-- user_id 由迁移 001 补齐，其余三列见迁移 004。
 CREATE TABLE IF NOT EXISTS pig (
     id VARCHAR(64) PRIMARY KEY COMMENT '猪只唯一标识 (耳标号)',
+    user_id VARCHAR(64) NOT NULL DEFAULT 'default_user' COMMENT '所属租户，多租户隔离依据',
     score INT DEFAULT 100 COMMENT '健康评分 (0-100)',
     issue VARCHAR(255) COMMENT '异常问题描述',
     body_temp DECIMAL(10, 2) COMMENT '实时体温',
     activity_level INT COMMENT '活跃度 (0-100)',
     breed VARCHAR(32) NOT NULL COMMENT '品种',
+    area VARCHAR(100) COMMENT '所在猪舍/区域',
+    current_weight_kg DECIMAL(10, 2) COMMENT '当前体重 (kg)',
+    current_month INT COMMENT '当前月龄',
     lifecycle JSON COMMENT '生命周期数据 (AI 预测使用)',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
