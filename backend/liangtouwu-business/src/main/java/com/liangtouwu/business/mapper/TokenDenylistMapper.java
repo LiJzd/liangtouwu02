@@ -42,6 +42,11 @@ public interface TokenDenylistMapper {
      * <p>{@code #{sessionStartedAt} IS NULL} 那一支让缺少 {@code ses} 声明的
      * 令牌在存在下线记录时一律命中：无从判断它是下线之前还是之后签发的，
      * 放行等于给旧令牌留一条绕过强制下线的路。
+     *
+     * <p>{@code not_before >= sessionStartedAt} 用的是非严格比较，与
+     * {@code InMemoryTokenDenylist.isSessionCutOff} 保持一致：两处都只有秒级精度，
+     * 同秒的会话起点无从判断先后，取拒绝。两个实现必须同号——一边严格一边非严格
+     * 会让同一枚令牌在换存储后结论相反。
      */
     @Select("SELECT ("
             + "  SELECT COUNT(1) FROM token_denylist "
@@ -49,7 +54,7 @@ public interface TokenDenylistMapper {
             + ") + ("
             + "  SELECT COUNT(1) FROM user_session_cutoff "
             + "   WHERE user_id = #{userId} AND expires_at > CURRENT_TIMESTAMP "
-            + "     AND (#{sessionStartedAt} IS NULL OR not_before > #{sessionStartedAt})"
+            + "     AND (#{sessionStartedAt} IS NULL OR not_before >= #{sessionStartedAt})"
             + ")")
     int countActiveRevocations(@Param("jti") String jti,
                                @Param("userId") String userId,

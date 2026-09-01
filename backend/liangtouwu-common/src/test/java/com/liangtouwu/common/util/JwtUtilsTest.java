@@ -141,9 +141,18 @@ class JwtUtilsTest {
     @DisplayName("被篡改的令牌以 invalid_signature 拒绝")
     void tamperedTokenIsRejectedAsForgery() {
         String token = jwtUtils.generateToken("u1", "t1", Roles.FARMER);
-        // 改动签名段的最后一个字符
-        String tampered = token.substring(0, token.length() - 1)
-                + (token.endsWith("A") ? "B" : "A");
+
+        // 改签名段的<b>首</b>字符，而不是末字符。HMAC-SHA256 的 32 字节用
+        // base64url 编码成 43 个字符，末字符只承载 4 个有效位，低 2 位是填充位。
+        // 于是 "A"↔"B" 这样的替换有 1/16 的概率只动到填充位：解码回来字节完全
+        // 一致，签名照样验得过，assertThrows 什么也等不到。实测 20000 次里
+        // 1268 次如此，即这条断言原本约每 16 次跑就假失败一次。
+        // 首字符的 6 个位全部有效，任何替换都必然改变解码后的字节。
+        int lastDot = token.lastIndexOf('.');
+        char firstSigChar = token.charAt(lastDot + 1);
+        String tampered = token.substring(0, lastDot + 1)
+                + (firstSigChar == 'A' ? 'B' : 'A')
+                + token.substring(lastDot + 2);
 
         AuthenticationException ex = assertThrows(AuthenticationException.class,
                 () -> jwtUtils.verifyToken(tampered));

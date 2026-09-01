@@ -156,9 +156,8 @@ class ForceLogoutTest {
         target.setStatus("0");
         when(sysUserMapper.findByUsername("tech01")).thenReturn(target);
 
-        // 会话起点稍早于此刻：强制下线的截止点取 Instant.now()，若会话起点恰好
-        // 等于截止秒数，isSessionCutOff 的严格小于比较不会命中。真实场景里登录
-        // 与下线不会同秒发生，这里用一分钟前的起点还原它。
+        // 会话起点取一分钟前，测的是"明确早于截止点"这一支。同秒的边界另由
+        // sessionStartedInSameSecondAsCutoffIsRevoked 单独覆盖。
         String token = jwtUtils.renewToken("tech01", "tenant_farm_001",
                 Roles.TECHNICIAN, null, "web", Instant.now().getEpochSecond() - 60);
         VerifiedIdentity targetIdentity = jwtUtils.verifyToken(token);
@@ -177,6 +176,32 @@ class ForceLogoutTest {
         assertThatThrownBy(() -> authService.renew(targetIdentity))
                 .isInstanceOf(AuthenticationException.class)
                 .hasMessageContaining("登录状态已失效");
+    }
+
+    /**
+     * 会话起点与截止点同秒时判定为已下线。
+     *
+     * <p>这条边界值得单独钉住。{@code ses} 与 {@code not_before} 都只到秒，同秒
+     * 时无从判断令牌是在下线动作之前还是之后签发的。若按"存疑放行"处理，同秒
+     * 签发的令牌会在整个会话上限内继续可用，而管理员已经收到"全部会话已失效"
+     * 的回执——强制下线静默失效，且失效窗口长达 8 小时。
+     *
+     * <p>此前 {@code forceLogout_AdminDownsSameTenantUser_TokenRefused} 恰好会落进
+     * 这一秒，于是那条测试约 3/4 的运行都在失败，看着像随机抖动。
+     */
+    @Test
+    void forceLogout_SessionStartedInSameSecondAsCutoffIsRevoked() {
+        long now = Instant.now().getEpochSecond();
+        tokenDenylist.revokeUserSessions("tech01", "tenant_farm_001",
+                Instant.ofEpochSecond(now), TokenDenylist.REASON_ADMIN_REVOKE,
+                Instant.ofEpochSecond(now).plusSeconds(28800));
+
+        assertThat(tokenDenylist.isRevoked("jti_same_second", "tech01", now))
+                .as("同秒签发的令牌被放行：强制下线在该秒内签发的会话上静默失效")
+                .isTrue();
+
+        // 截止点之后开始的会话不受影响，否则下线等于把账号封死。
+        assertThat(tokenDenylist.isRevoked("jti_later", "tech01", now + 1)).isFalse();
     }
 
     /**

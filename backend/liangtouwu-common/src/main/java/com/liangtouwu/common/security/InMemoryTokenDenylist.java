@@ -76,7 +76,15 @@ public class InMemoryTokenDenylist implements TokenDenylist {
             // 没有 ses 声明的旧令牌绕过强制下线。
             return true;
         }
-        return sessionStartedAt < cutoff.notBefore().getEpochSecond();
+        // 用 <= 而非 <：ses 与 not_before 都只到秒。会话起点与截止点落在同一秒时，
+        // 无从判断它是在管理员点下"强制下线"之前还是之后签发的——这与上面
+        // sessionStartedAt == null 的处境相同，因此同样取拒绝。
+        //
+        // 若用严格小于，同秒签发的令牌会在整个会话上限（默认 8 小时）内继续可用，
+        // 而管理员已经收到"该账号当前全部会话已失效"的回执：一次静默失效的安全
+        // 控制。反方向的代价是同一秒内重新登录会拿到一枚立即失效的令牌，下一秒
+        // 重登即可恢复。8 小时的静默失效比 1 秒的登录重试严重得多，故取拒绝。
+        return sessionStartedAt <= cutoff.notBefore().getEpochSecond();
     }
 
     @Override
