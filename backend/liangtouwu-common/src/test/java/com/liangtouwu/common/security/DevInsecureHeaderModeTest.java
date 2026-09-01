@@ -1,5 +1,6 @@
 package com.liangtouwu.common.security;
 
+import com.liangtouwu.common.util.JwtUtils;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -52,7 +53,7 @@ class DevInsecureHeaderModeTest {
         private MockMvc mockMvc;
 
         @Autowired
-        private com.liangtouwu.common.util.JwtUtils jwtUtils;
+        private JwtUtils jwtUtils;
 
         @Test
         @DisplayName("接受 X-User-ID 自述身份，但标记为未验证")
