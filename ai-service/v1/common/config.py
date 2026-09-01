@@ -74,7 +74,11 @@ class Settings(BaseSettings):
     mysql_host: str = "localhost"
     mysql_port: int = 3306
     mysql_user: str = "root"
-    mysql_password: str = "your_password"
+    # No credential defaults in source. An empty value fails at connect time with
+    # a clear error; a placeholder like "your_password" instead produced an
+    # authentication failure that read as a server problem, and a real default
+    # would be a committed secret.
+    mysql_password: str = ""
     mysql_database: str = "pig_farm"
 
     # --- Kafka 配置 ---
@@ -105,7 +109,9 @@ class Settings(BaseSettings):
     # --- 海康摄像头配置 ---
     camera_ip: str = "192.168.1.102"
     camera_user: str = "admin"
-    camera_password: str = "jhc20260414"
+    # Was a live camera password committed to the repository. Supply via
+    # CAMERA_PASSWORD in the environment or .env (see .env.example).
+    camera_password: str = ""
     camera_rtsp_port: int = 554
     camera_use_real: bool = True
 

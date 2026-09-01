@@ -13,6 +13,21 @@ import logging
 from typing import Any, Dict, List, Optional
 from pydantic import BaseModel, ConfigDict, Field
 
+try:
+    from .auth import (
+        AuthenticationError,
+        AuthConfigurationError,
+        VerifiedIdentity,
+        authenticate_headers,
+    )
+except ImportError:  # pragma: no cover - direct-module import fallback
+    from auth import (  # type: ignore[no-redef]
+        AuthenticationError,
+        AuthConfigurationError,
+        VerifiedIdentity,
+        authenticate_headers,
+    )
+
 logger = logging.getLogger("pigbot_dsh.security.tenant_context")
 
 # ContextVar storing current coroutine's TenantSecurityContext
@@ -50,6 +65,11 @@ class TenantSecurityContext(BaseModel):
     channel: str = Field(default="web", description="请求来源渠道: web, qq, voice, api")
     permissions: List[str] = Field(default_factory=list, description="细粒度权限列表")
     is_authenticated: bool = Field(default=True, description="是否已通过身份认证")
+    is_verified: bool = Field(
+        default=False,
+        description="身份是否经由签名 Token 密码学验证（dev_insecure_headers 模式下为 False）",
+    )
+    auth_mode: str = Field(default="jwt", description="认证模式: jwt | dev_insecure_headers")
     client_ip: Optional[str] = Field(default=None, description="请求客户端 IP")
     session_id: Optional[str] = Field(default=None, description="关联会话 ID")
     metadata: Dict[str, Any] = Field(default_factory=dict, description="安全上下文扩展元数据")
@@ -59,11 +79,24 @@ class TenantSecurityContext(BaseModel):
     def validate_target_tenant(self, target_tenant_id: str, resource_id: Optional[str] = None) -> None:
         """
         Hard gate: Validates that target resource belongs to current user's tenant.
-        Raises CrossTenantAccessAttemptError if mismatch occurs (unless user is ADMIN).
+
+        ADMIN retains a deliberate cross-tenant read path for platform operators.
+        That is only safe because `role` now originates from a signed token claim
+        rather than a client-supplied header; every use is audit-logged.
         """
         if not target_tenant_id:
             return
         if self.role.upper() == "ADMIN":
+            if self.tenant_id != target_tenant_id:
+                logger.warning(
+                    "[AUDIT][CROSS-TENANT] ADMIN override: user=%s home_tenant=%s "
+                    "target_tenant=%s resource=%s verified=%s",
+                    self.user_id,
+                    self.tenant_id,
+                    target_tenant_id,
+                    resource_id,
+                    self.is_verified,
+                )
             return
         if self.tenant_id != target_tenant_id:
             logger.warning(
@@ -87,38 +120,47 @@ def set_current_tenant_context(context: Optional[TenantSecurityContext]) -> cont
     return _CURRENT_TENANT_CONTEXT.set(context)
 
 
+def context_from_identity(
+    identity: VerifiedIdentity,
+    headers: Optional[Dict[str, str]] = None,
+) -> TenantSecurityContext:
+    """
+    Project a cryptographically verified identity into a TenantSecurityContext.
+
+    Only transport metadata (client IP, session id) is read from headers here.
+    Identity and privilege fields come exclusively from the verified token.
+    """
+    h = {str(k).lower(): v for k, v in (headers or {}).items()}
+    return TenantSecurityContext(
+        user_id=identity.user_id,
+        tenant_id=identity.tenant_id,
+        role=identity.role,
+        channel=identity.channel,
+        permissions=list(identity.permissions),
+        is_authenticated=True,
+        is_verified=identity.verified,
+        auth_mode=identity.auth_mode,
+        client_ip=h.get("x-forwarded-for") or h.get("x-real-ip"),
+        session_id=h.get("x-session-id"),
+    )
+
+
 def extract_tenant_context_from_headers(headers: Dict[str, str]) -> TenantSecurityContext:
     """
-    Extracts and validates TenantSecurityContext from incoming HTTP/SSE headers.
-    Enforces presence of X-User-ID.
+    Build a TenantSecurityContext from inbound headers by *verifying* credentials.
+
+    In the default `jwt` auth mode this requires a valid `Authorization: Bearer`
+    token; user_id / tenant_id / role are read from signed claims and can no
+    longer be asserted by the caller. Raises TenantAccessDeniedError when no
+    valid identity can be established, preserving the previous error contract.
     """
-    # Normalize header keys to lowercase
-    h = {k.lower(): v for k, v in headers.items()}
-    user_id = h.get("x-user-id")
-    if not user_id:
-        raise TenantAccessDeniedError("Missing mandatory 'X-User-ID' security header")
+    try:
+        identity = authenticate_headers(headers or {})
+    except AuthenticationError as exc:
+        raise TenantAccessDeniedError(str(exc)) from exc
+    except AuthConfigurationError as exc:
+        # Misconfiguration must never degrade into "allow"; surface it loudly.
+        logger.error("[AUTH] Authentication is misconfigured: %s", exc)
+        raise TenantAccessDeniedError(f"Authentication misconfigured: {exc}") from exc
 
-    tenant_id = h.get("x-tenant-id")
-    if not tenant_id:
-        # Default fallback convention or derive from user_id
-        if user_id.startswith("tenant_"):
-            tenant_id = user_id
-        elif "_" in user_id:
-            tenant_id = f"tenant_{user_id.split('_')[0]}"
-        else:
-            tenant_id = "tenant_default"
-
-    role = h.get("x-role", "FARMER").upper()
-    channel = h.get("x-channel", "web").lower()
-    client_ip = h.get("x-forwarded-for") or h.get("x-real-ip")
-    session_id = h.get("x-session-id")
-
-    return TenantSecurityContext(
-        user_id=user_id,
-        tenant_id=tenant_id,
-        role=role,
-        channel=channel,
-        is_authenticated=True,
-        client_ip=client_ip,
-        session_id=session_id,
-    )
+    return context_from_identity(identity, headers)

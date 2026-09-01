@@ -19,6 +19,34 @@ server:
   servlet:
     context-path: /api
 
+# ---------------------------------------------------------------------------
+# 认证与授权
+# ---------------------------------------------------------------------------
+# JWT_SECRET 必须与 AI 服务端的 PIGBOT_JWT_SECRET 完全一致，两侧共用同一套声明
+# 契约，任一侧签发的令牌都要能被对侧验证。
+#
+# 刻意不提供内置默认值：历史实现在代码里写死了
+# "liangtouwu-secret-key-for-jwt-signing-2024"，任何读过仓库的人都能凭它伪造
+# 任意用户、任意租户、任意角色的令牌。未配置时服务直接启动失败，而非静默降级。
+#
+# 生成方式：openssl rand -base64 48
+liangtouwu:
+  auth:
+    # jwt = 严格校验签名（生产必须如此）
+    # dev_insecure_headers = 信任调用方自述的 X-User-ID 请求头，仅供本地开发，
+    #                        prod Profile 下会拒绝启动
+    mode: ${LIANGTOUWU_AUTH_MODE:jwt}
+    jwt:
+      secret: ${JWT_SECRET:}
+      issuer: ${JWT_ISSUER:liangtouwu-auth}
+      audience: ${JWT_AUDIENCE:}
+      expiration-seconds: ${JWT_EXPIRATION_SECONDS:7200}
+      clock-skew-seconds: ${JWT_CLOCK_SKEW_SECONDS:30}
+    cors:
+      # 逗号分隔。生产环境留空会导致启动失败，绝不回退到 localhost 列表。
+      allowed-origins: ${CORS_ALLOWED_ORIGINS:}
+      allow-credentials: ${CORS_ALLOW_CREDENTIALS:true}
+
 ai:
   fastapi:
     base-url: http://localhost:8000
@@ -26,12 +54,18 @@ ai:
     tasks-topic: ${AI_KAFKA_TASKS_TOPIC:pig-farm-tasks}
     results-topic: ${AI_KAFKA_RESULTS_TOPIC:pig-farm-results}
 
+# ---------------------------------------------------------------------------
+# 讯飞 TTS
+# ---------------------------------------------------------------------------
+# ⚠️ 这三项此前以真实凭证作为 YAML 默认值提交进了仓库。默认值已移除，但
+#    **仅删除文件内容不等于吊销**：这些凭证仍存在于 git 历史中，必须到讯飞
+#    控制台重新生成，方可视为已处置。
 xfyun:
   tts:
-    enabled: true
-    app-id: ${XFYUN_TTS_APP_ID:3340aff1}
-    api-key: ${XFYUN_TTS_API_KEY:87989f1b8f5095384b63726ab1df1764}
-    api-secret: ${XFYUN_TTS_API_SECRET:ZWE2ZmJkMTBlYTJiMTFkZmI4ODZhNmRj}
+    enabled: ${XFYUN_TTS_ENABLED:false}
+    app-id: ${XFYUN_TTS_APP_ID:}
+    api-key: ${XFYUN_TTS_API_KEY:}
+    api-secret: ${XFYUN_TTS_API_SECRET:}
     voice-name: ${XFYUN_TTS_VOICE_NAME:x4_xiaoyan}
     speed: ${XFYUN_TTS_SPEED:50}
     volume: ${XFYUN_TTS_VOLUME:50}

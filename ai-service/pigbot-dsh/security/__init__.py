@@ -6,8 +6,22 @@ Implements multi-tenant zero-trust isolation, role-based access control (RBAC),
 and high-risk (L3) IoT hardware action approval hard gates with HMAC verification.
 """
 
+from .auth import (
+    AUTH_MODE_DEV_HEADERS,
+    AUTH_MODE_JWT,
+    AuthConfigurationError,
+    AuthenticationError,
+    VerifiedIdentity,
+    authenticate_headers,
+    get_auth_mode,
+    is_production,
+    mint_token,
+    normalize_role,
+    verify_token,
+)
 from .tenant_context import (
     TenantSecurityContext,
+    context_from_identity,
     get_current_tenant_context,
     set_current_tenant_context,
     TenantAccessDeniedError,
@@ -30,7 +44,19 @@ from .approval_gate import (
 )
 
 __all__ = [
+    "AUTH_MODE_JWT",
+    "AUTH_MODE_DEV_HEADERS",
+    "AuthConfigurationError",
+    "AuthenticationError",
+    "VerifiedIdentity",
+    "authenticate_headers",
+    "get_auth_mode",
+    "is_production",
+    "mint_token",
+    "normalize_role",
+    "verify_token",
     "TenantSecurityContext",
+    "context_from_identity",
     "get_current_tenant_context",
     "set_current_tenant_context",
     "TenantAccessDeniedError",

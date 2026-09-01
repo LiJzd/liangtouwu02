@@ -20,12 +20,16 @@ except Exception as e:
     logging.getLogger(__name__).warning(f"Failed to apply multipart monkey patch: {e}")
 
 from fastapi import FastAPI, Request, status
+from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
+import importlib
 import logging
+import os
 import sys
 from datetime import datetime
+from typing import Any, Dict, List, Optional
 import asyncio
 
 from v1.common.config import get_settings
@@ -34,7 +38,6 @@ from v1.common.db import init_db
 from v1.logic.bot_scheduler import scheduler_loop
 
 # --- 日志配置 ---
-import os
 os.makedirs("./logs", exist_ok=True)
 
 logging.basicConfig(
@@ -98,13 +101,28 @@ async def lifespan(app: FastAPI):
 
 # --- 应用实例初始化 ---
 
+
+def _is_production() -> bool:
+    return (os.getenv("PIGBOT_ENV") or "development").strip().lower() in {
+        "prod", "production",
+    }
+
+
+# The interactive docs enumerate every endpoint and schema, including the IoT
+# control surface. Served openly in development, withheld in production unless
+# explicitly re-enabled.
+_expose_docs = not _is_production() or (
+    (os.getenv("PIGBOT_EXPOSE_DOCS") or "").strip().lower() in {"1", "true", "yes", "on"}
+)
+
 app = FastAPI(
     title="Liangtouwu AI Service",
     description="后端核心 AI 服务：集成目标检测、轨迹分析及 RAG 智能预测功能。",
     version="1.0.0",
     lifespan=lifespan,
-    docs_url="/docs",
-    redoc_url="/redoc"
+    docs_url="/docs" if _expose_docs else None,
+    redoc_url="/redoc" if _expose_docs else None,
+    openapi_url="/openapi.json" if _expose_docs else None,
 )
 
 
@@ -113,73 +131,125 @@ app = FastAPI(
 settings = get_settings()
 
 
-class CORSPreflightMiddleware:
+# A `CORSPreflightMiddleware` used to sit here, outermost, answering *every*
+# OPTIONS request with `access-control-allow-origin: <the caller's own Origin>`
+# plus `allow-credentials: true` and `allow-headers: *`.
+#
+# That reflected any origin — the localhost regex below never applied to
+# preflight — so any website a logged-in user visited could have their browser
+# send credentialed cross-origin requests to this API. It was deleted rather
+# than fixed: `CORSMiddleware` already answers genuine preflights, and a plain
+# OPTIONS request without `Access-Control-Request-Method` is not a CORS preflight
+# and needs no CORS headers at all.
+
+
+def _resolve_cors_origins() -> "tuple[list[str], Optional[str]]":
     """
-    纯 ASGI 中间件：处理没有 access-control-request-method 头的 OPTIONS，
-    以及任何其他 CORSMiddleware 是否安全返回 200。
+    Resolve allowed browser origins.
+
+    Returns `(explicit_origins, origin_regex)`.
+
+    `PIGBOT_CORS_ORIGINS` is a comma-separated allow-list. When it is unset the
+    dev default permits localhost only; in production an unset value is fatal,
+    because the alternative is a live API that trusts developer machines.
     """
-    def __init__(self, app):
-        self.app = app
+    raw = (os.getenv("PIGBOT_CORS_ORIGINS") or "").strip()
+    if raw:
+        origins = [o.strip() for o in raw.split(",") if o.strip()]
+        if "*" in origins:
+            raise RuntimeError(
+                "PIGBOT_CORS_ORIGINS='*' cannot be combined with credentialed "
+                "requests. List the exact front-end origins instead."
+            )
+        return origins, None
 
-    async def __call__(self, scope, receive, send):
-        if scope["type"] == "http" and scope.get("method", "").upper() == "OPTIONS":
-            origin = b"*"
-            allow_credentials = False
-            for name, value in scope.get("headers", []):
-                if name.lower() == b"origin":
-                    origin = value
-                    allow_credentials = True
-                    break
+    if _is_production():
+        raise RuntimeError(
+            "PIGBOT_CORS_ORIGINS is not set. Refusing to fall back to the "
+            "localhost development allow-list in production. "
+            "Example: PIGBOT_CORS_ORIGINS=https://farm.example.com"
+        )
 
-            headers = [
-                (b"access-control-allow-origin", origin),
-                (b"access-control-allow-methods", b"GET, POST, PUT, DELETE, OPTIONS, PATCH"),
-                (b"access-control-allow-headers", b"*"),
-                (b"access-control-max-age", b"86400"),
-                (b"content-length", b"0"),
-                (b"vary", b"Origin"),
-            ]
-            if allow_credentials:
-                headers.append((b"access-control-allow-credentials", b"true"))
-
-            logger.debug(f"[CORSPreflightMiddleware] OPTIONS {scope.get('path')} -> 200")
-            await send({"type": "http.response.start", "status": 200, "headers": headers})
-            await send({"type": "http.response.body", "body": b"", "more_body": False})
-            return
-
-        await self.app(scope, receive, send)
+    return [], r"https?://(localhost|127\.0\.0\.1)(:\d+)?"
 
 
-# --- CORS 配置 ---
-
-# 使用正则匹配所有 localhost/127.0.0.1 源，比列表更可靠
-# allow_origin_regex 会在 is_allowed_origin() 里通过，preflight 返回 200
+_cors_origins, _cors_origin_regex = _resolve_cors_origins()
 app.add_middleware(
     CORSMiddleware,
-    allow_origin_regex=r"https?://(localhost|127\.0\.0\.1)(:\d+)?",
+    allow_origins=_cors_origins,
+    allow_origin_regex=_cors_origin_regex,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    # Enumerated rather than "*": with `allow_credentials=True` a wildcard is
+    # ignored by browsers anyway, and listing them documents the contract.
+    allow_headers=[
+        "Authorization", "Content-Type", "Accept", "Origin",
+        "X-User-ID", "X-Tenant-ID", "X-Role", "X-Request-ID",
+    ],
 )
-# 必须在 CORSMiddleware 之后调用，使其成为最外层入口
-# Starlette 的 add_middleware 是前向插入，最后调用的会被包在最外层
-app.add_middleware(CORSPreflightMiddleware)
-logger.info("[CORS] 已启用 allow_origin_regex 匹配所有 localhost/127.0.0.1 源")
+logger.info(
+    "[CORS] allow_origins=%s allow_origin_regex=%s",
+    _cors_origins or "(none)", _cors_origin_regex or "(none)",
+)
+
+_PUBLIC_PATHS = frozenset({
+    "/health", "/ready", "/docs", "/redoc", "/openapi.json", "/favicon.ico",
+})
+
 
 @app.middleware("http")
-async def check_x_user_id(request: Request, call_next):
-    # 静态资源、接口文档及健康检查放行
-    if request.url.path in ["/docs", "/redoc", "/openapi.json", "/health"] or request.url.path.startswith("/static"):
+async def require_identity(request: Request, call_next):
+    """
+    Reject unidentified requests at the edge.
+
+    This is a coarse gate, not authentication. It used to accept *any* non-empty
+    `X-User-ID`, so `X-User-ID: admin` was a complete login — and in JWT mode it
+    still cannot verify anything, because signature checking needs the per-route
+    security context (`security/auth.py`, `security/tenant_context.py`).
+
+    So the rule here is: in JWT mode demand a bearer token be *present* and let
+    the route verify it; in the explicit dev-header mode accept `X-User-ID`. The
+    header path is refused outright in production.
+    """
+    path = request.url.path
+    if path in _PUBLIC_PATHS or path.startswith("/static"):
         return await call_next(request)
-    
-    x_user_id = request.headers.get("x-user-id")
-    if not x_user_id:
-        logger.warning(f"Unauthorized request to {request.url.path} missing X-User-ID")
-        return JSONResponse(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            content={"code": 401, "message": "Missing X-User-ID header", "timestamp": datetime.now().isoformat()}
-        )
-    return await call_next(request)
+
+    if request.method == "OPTIONS":
+        # Preflight carries no credentials by design; CORSMiddleware answers it.
+        return await call_next(request)
+
+    auth_header = request.headers.get("authorization", "")
+    has_bearer = auth_header.lower().startswith("bearer ") and len(auth_header) > 7
+
+    auth_mode = (os.getenv("PIGBOT_AUTH_MODE") or "jwt").strip().lower()
+    if auth_mode == "dev_insecure_headers":
+        if _is_production():
+            logger.critical(
+                "[AUTH] PIGBOT_AUTH_MODE=dev_insecure_headers in production; refusing request"
+            )
+            return JSONResponse(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                content={
+                    "code": 500,
+                    "message": "Server misconfigured: insecure auth mode in production",
+                    "timestamp": datetime.now().isoformat(),
+                },
+            )
+        if has_bearer or request.headers.get("x-user-id"):
+            return await call_next(request)
+        detail = "Missing X-User-ID header (dev_insecure_headers mode)"
+    else:
+        if has_bearer:
+            return await call_next(request)
+        detail = "Missing or malformed Authorization: Bearer <token> header"
+
+    logger.warning("[AUTH] Unidentified request to %s: %s", path, detail)
+    return JSONResponse(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        content={"code": 401, "message": detail, "timestamp": datetime.now().isoformat()},
+        headers={"WWW-Authenticate": "Bearer"},
+    )
 
 
 
@@ -218,69 +288,134 @@ async def global_exception_handler(request: Request, exc: Exception):
 
 # --- 系统监控端点 ---
 
+#: Populated by the router-mounting block below. A module that failed to mount is
+#: recorded here so readiness can report it instead of the service claiming health.
+MODULE_STATUS: Dict[str, Dict[str, Any]] = {}
+
+
 @app.get("/health", tags=["System"])
 async def health_check():
-    """提供服务运行状态监控。"""
+    """
+    Liveness: is this process running and able to serve?
+
+    Kept unconditional and cheap — a liveness probe that depends on downstream
+    services causes a restart loop when a dependency blips. Dependency state
+    belongs on /ready.
+    """
     return {
         "status": "UP",
         "service": "Liangtouwu-AI-Service",
-        "timestamp": datetime.now()
+        "timestamp": datetime.now(),
     }
 
 
+@app.get("/ready", tags=["System"])
+async def readiness_check():
+    """
+    Readiness: is this process fit to receive traffic?
+
+    `/health` previously returned `{"status": "UP"}` unconditionally, including
+    when every router had failed to mount — so a load balancer would happily send
+    farm traffic to a process serving nothing but 404s. This reports what actually
+    came up and answers 503 when a required module is missing.
+    """
+    failed = {
+        name: info for name, info in MODULE_STATUS.items()
+        if not info.get("mounted") and info.get("required")
+    }
+    degraded = {
+        name: info for name, info in MODULE_STATUS.items()
+        if not info.get("mounted") and not info.get("required")
+    }
+
+    body: Dict[str, Any] = {
+        "status": "DOWN" if failed else ("DEGRADED" if degraded else "READY"),
+        "service": "Liangtouwu-AI-Service",
+        "modules": {
+            name: ("up" if info.get("mounted") else f"failed: {info.get('error')}")
+            for name, info in sorted(MODULE_STATUS.items())
+        },
+        "timestamp": datetime.now(),
+    }
+
+    if failed:
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content=jsonable_encoder(body),
+        )
+    return body
+
+
 # --- 业务路由集成 ---
+#
+# Every module used to be mounted inside `try/except ImportError: logger.warning`.
+# A typo, a missing dependency or a syntax error in any controller therefore
+# produced a service that started cleanly, reported healthy, and answered 404 for
+# that whole feature. `PIGBOT_STRICT_STARTUP` (default on in production) turns a
+# failed required module into a refusal to start; either way the outcome is
+# recorded in MODULE_STATUS and surfaced on /ready.
 
-# 生猪检测报告模块
+_STRICT_STARTUP = (
+    (os.getenv("PIGBOT_STRICT_STARTUP") or ("1" if _is_production() else "0"))
+    .strip().lower() in {"1", "true", "yes", "on"}
+)
 
 
-# 视觉感知推理模块
-try:
-    from v1.logic.perception_controller import router as perception_router
-    app.include_router(
-        perception_router,
-        prefix="/api/v1/perception",
-        tags=["Perception"]
-    )
-except ImportError as e:
-    logger.warning(f"Failed to load Perception module: {e}")
+def mount_module(
+    name: str,
+    import_path: str,
+    prefix: str,
+    tags: List[str],
+    required: bool = False,
+    attr: str = "router",
+) -> bool:
+    """
+    Import and mount one feature router.
 
-# QQ Bot 模块
-try:
-    from v1.logic.bot_controller import router as bot_router
-    app.include_router(
-        bot_router,
-        prefix="/api/v1/bot",
-        tags=["QQ Bot"]
-    )
-except ImportError as e:
-    logger.warning(f"Failed to load Bot Controller: {e}")
+    Args:
+        required: Whether the service is meaningfully functional without it.
+            A required module that fails to mount raises under strict startup and
+            makes /ready answer 503 otherwise.
 
-# Social Gateway 模块
-try:
-    from v1.logic.social_gateway.controller import router as gateway_router
-    app.include_router(
-        gateway_router,
-        prefix="/api/v1/gateway",
-        tags=["Social Gateway"]
-    )
-except ImportError as e:
-    logger.warning(f"Failed to load Social Gateway Controller: {e}")
+    Returns:
+        True when mounted.
+    """
+    try:
+        module = importlib.import_module(import_path)
+        router = getattr(module, attr)
+        app.include_router(router, prefix=prefix, tags=tags)
+    except Exception as exc:
+        detail = f"{type(exc).__name__}: {exc}"
+        MODULE_STATUS[name] = {"mounted": False, "required": required, "error": detail}
+        if required and _STRICT_STARTUP:
+            logger.critical("[STARTUP] Required module '%s' failed to mount: %s", name, detail)
+            raise RuntimeError(
+                f"Required module '{name}' ({import_path}) failed to mount: {detail}. "
+                f"Set PIGBOT_STRICT_STARTUP=0 to start in a degraded state anyway."
+            ) from exc
+        log = logger.error if required else logger.warning
+        log("[STARTUP] Module '%s' not mounted (%s): %s",
+            name, "REQUIRED" if required else "optional", detail)
+        return False
 
-# PigBot DeepSeek Harness (DSH) 核心运行时模块
-try:
-    import sys
-    dsh_dir = os.path.join(os.path.dirname(__file__), "pigbot-dsh")
-    if dsh_dir not in sys.path:
-        sys.path.insert(0, dsh_dir)
-    from controller import router as dsh_router
-    app.include_router(
-        dsh_router,
-        prefix="/api/v1/dsh",
-        tags=["PigBot DSH"]
-    )
-    logger.info("PigBot DSH 核心运行时路由挂载成功: /api/v1/dsh")
-except Exception as e:
-    logger.warning(f"Failed to load PigBot DSH Controller: {e}")
+    MODULE_STATUS[name] = {"mounted": True, "required": required, "error": None}
+    logger.info("[STARTUP] Mounted '%s' at %s", name, prefix)
+    return True
+
+
+# The DSH runtime lives in a hyphenated directory, so it is imported by path
+# rather than as a package.
+_dsh_dir = os.path.join(os.path.dirname(__file__), "pigbot-dsh")
+if _dsh_dir not in sys.path:
+    sys.path.insert(0, _dsh_dir)
+
+mount_module("perception", "v1.logic.perception_controller",
+             "/api/v1/perception", ["Perception"])
+mount_module("bot", "v1.logic.bot_controller", "/api/v1/bot", ["QQ Bot"])
+mount_module("social_gateway", "v1.logic.social_gateway.controller",
+             "/api/v1/gateway", ["Social Gateway"])
+# The conversational core: without it the product has no assistant.
+mount_module("pigbot_dsh", "controller", "/api/v1/dsh", ["PigBot DSH"], required=True)
 
 
 # Central Agent 模块 (V1)
@@ -289,51 +424,22 @@ except Exception as e:
 # Multi Agent 模块 (V2)
 
 
-# Agent 调试模块
-try:
-    from v1.logic.agent_debug_controller import router as agent_debug_router
-    app.include_router(
-        agent_debug_router,
-        prefix="/api/v1/agent",
-        tags=["Agent Debug"]
-    )
-except ImportError as e:
-    logger.warning(f"Failed to load Agent Debug module: {e}")
+# Debug and simulation surfaces: withheld in production, where they would expose
+# internal agent state and let callers drive the planner directly.
+if not _is_production():
+    mount_module("agent_debug", "v1.logic.agent_debug_controller",
+                 "/api/v1/agent", ["Agent Debug"])
+    mount_module("agent_simulation", "v1.logic.agent_simulation_controller",
+                 "/api/v1/agent", ["Agent Simulation"])
+else:
+    logger.info("[STARTUP] Agent debug/simulation routes withheld in production")
 
-# Agent 仿真模块
-try:
-    from v1.logic.agent_simulation_controller import router as agent_simulation_router
-    app.include_router(
-        agent_simulation_router,
-        prefix="/api/v1/agent",
-        tags=["Agent Simulation"]
-    )
-except ImportError as e:
-    logger.warning(f"agent_simulation_controller import failed: {e}")
-
-# IOT 控制模块 (蓝牙设备控制)
-try:
-    from v1.logic.iot_controller import router as iot_router
-    app.include_router(
-        iot_router,
-        prefix="/api/v1/iot",
-        tags=["IOT Control"]
-    )
-    logger.info("IOT Control 模块路由挂载成功。")
-except ImportError as e:
-    logger.warning(f"Failed to load IOT Control module: {e}")
-
-# 两头乌 RAG 向量检索模块
-try:
-    from v1.logic.liangtouwu_rag_controller import router as liangtouwu_rag_router
-    app.include_router(
-        liangtouwu_rag_router,
-        prefix="/api/v1/rag/liangtouwu",
-        tags=["Liangtouwu RAG"]
-    )
-    logger.info("Liangtouwu RAG 模块路由挂载成功。")
-except ImportError as e:
-    logger.warning(f"Failed to load Liangtouwu RAG module: {e}")
+# Physical device control: a core capability, so a silent failure here would mean
+# an operator's commands vanish.
+mount_module("iot_control", "v1.logic.iot_controller",
+             "/api/v1/iot", ["IOT Control"], required=True)
+mount_module("liangtouwu_rag", "v1.logic.liangtouwu_rag_controller",
+             "/api/v1/rag/liangtouwu", ["Liangtouwu RAG"])
 
 # [静态文件服务 - 调试网页]
 try:

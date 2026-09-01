@@ -1,18 +1,49 @@
+# ---------------------------------------------------------------------------
+# 生产环境配置
+# ---------------------------------------------------------------------------
+# 本文件内不得出现任何凭证字面量。所有敏感项一律通过环境变量注入，且**不提供
+# 默认值**——缺失时服务启动失败，而不是带着一个可被猜到的值继续运行。
+#
+# ⚠️ 历史遗留必须处置：此前本文件写有 username: root / password: password，
+#    且 useSSL=false。该口令已存在于 git 历史中，仅修改文件不构成吊销，
+#    必须在数据库侧重置。
 spring:
   datasource:
-    url: jdbc:mysql://localhost:3306/liangtouwu?useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    url: ${MYSQL_URL:jdbc:mysql://localhost:3306/liangtouwu?useSSL=true&requireSSL=true&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=false}
     driver-class-name: com.mysql.cj.jdbc.Driver
-    username: root
-    password: password
+    username: ${MYSQL_USERNAME}
+    password: ${MYSQL_PASSWORD}
     hikari:
       minimum-idle: 5
       maximum-pool-size: 20
+  sql:
+    init:
+      # 生产库的结构变更走 backend/migrations/ 下的迁移脚本，由人工执行并复核。
+      # 绝不让应用启动时自动跑 schema.sql / data.sql——后者包含演示账号。
+      mode: never
+
 mybatis:
   mapper-locations: classpath*:mapper/*.xml
   configuration:
     map-underscore-to-camel-case: true
+
+liangtouwu:
+  auth:
+    # 生产环境唯一允许的模式。dev_insecure_headers 会让服务拒绝启动。
+    mode: jwt
+    jwt:
+      # 与 AI 服务端 PIGBOT_JWT_SECRET 保持一致。未设置则启动失败。
+      secret: ${JWT_SECRET}
+      issuer: ${JWT_ISSUER:liangtouwu-auth}
+      expiration-seconds: ${JWT_EXPIRATION_SECONDS:7200}
+    cors:
+      # 必须显式列出真实前端域名；留空会导致启动失败，不会回退到 localhost。
+      allowed-origins: ${CORS_ALLOWED_ORIGINS}
+      allow-credentials: true
+
 server:
-  port: 80
+  port: ${SERVER_PORT:80}
+
 logging:
   level:
     com.liangtouwu: INFO

@@ -14,6 +14,31 @@ mybatis:
     map-underscore-to-camel-case: true
     log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
 
+# ---------------------------------------------------------------------------
+# 本地开发的认证配置
+# ---------------------------------------------------------------------------
+# 现有前端 (frontend/src/utils.ts) 仍以 X-User-ID 请求头表达身份，因此本地开发
+# 默认沿用该行为，以免每次改动都要先走一遍登录流程。
+#
+# 这是一个**显式选择**，不是默认值：
+#   * 全局默认 (application.yml) 仍为严格 JWT 校验；
+#   * prod Profile 下本模式会让服务拒绝启动 (SecurityConfig.validateConfiguration)；
+#   * 每次以该模式认证都会打印 [AUTH][INSECURE] 告警。
+#
+# 若要在本地验证真实登录链路，把 mode 改为 jwt，然后：
+#   curl -X POST localhost:8080/api/auth/login \
+#        -H 'Content-Type: application/json' \
+#        -d '{"username":"admin","password":"password"}'
+liangtouwu:
+  auth:
+    mode: ${LIANGTOUWU_AUTH_MODE:dev_insecure_headers}
+    jwt:
+      # 仅本地开发使用的固定密钥，方便与 AI 服务端联调时两侧对齐。
+      # 生产环境从环境变量注入，且与此值不同。
+      secret: ${JWT_SECRET:liangtouwu_local_dev_only_secret_do_not_ship_32b}
+    cors:
+      allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000,http://127.0.0.1:3000}
+
 logging:
   level:
     com.liangtouwu: debug

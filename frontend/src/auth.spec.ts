@@ -1,0 +1,140 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+/**
+ * 前端认证接线
+ * =====================================
+ * 服务端切到严格 JWT 模式后，前端必须在请求上带 Authorization。此前它只带
+ * X-User-ID（一个任何人都能改写的自述请求头），且登录成功后<b>没有任何代码
+ * 保存令牌</b>——两者叠加的表现是"登录成功，然后处处 401"。
+ *
+ * 这里锁定三件事：登录会持久化令牌、原生 fetch 调用会带上令牌、退出会清除它。
+ */
+
+function stubLocalStorage() {
+  const store = new Map<string, string>()
+  vi.stubGlobal('localStorage', {
+    getItem: vi.fn((key: string) => store.get(key) ?? null),
+    setItem: vi.fn((key: string, value: string) => store.set(key, value)),
+    removeItem: vi.fn((key: string) => store.delete(key)),
+    clear: vi.fn(() => store.clear())
+  })
+  return store
+}
+
+describe('frontend auth wiring', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks()
+    vi.resetModules()
+    stubLocalStorage()
+  })
+
+  it('persists the token returned by /auth/login', async () => {
+    const post = vi.fn().mockResolvedValue({
+      data: {
+        code: 200,
+        message: 'ok',
+        data: {
+          token: 'header.payload.signature',
+          type: 'Bearer',
+          username: 'farmer_zhang',
+          role: 'FARMER',
+          tenantId: 'tenant_jinhua_01'
+        }
+      }
+    })
+    vi.doMock('./utils', () => ({
+      default: { post, get: vi.fn(), put: vi.fn(), delete: vi.fn() },
+      AUTH_TOKEN_KEY: 'auth_token'
+    }))
+
+    const { apiService } = await import('./api')
+    await apiService.login('farmer_zhang', 'correct-horse')
+
+    expect(localStorage.getItem('auth_token')).toBe('header.payload.signature')
+    // 租户取服务端签发的声明，而不是前端自己填的值。
+    expect(localStorage.getItem('user_id')).toBe('tenant_jinhua_01')
+    expect(JSON.parse(localStorage.getItem('user_info')!)).toMatchObject({
+      username: 'farmer_zhang',
+      role: 'FARMER'
+    })
+  })
+
+  it('does not store anything when login fails without a token', async () => {
+    const post = vi.fn().mockResolvedValue({
+      data: { code: 401, message: '用户名或密码错误', data: null }
+    })
+    vi.doMock('./utils', () => ({
+      default: { post, get: vi.fn(), put: vi.fn(), delete: vi.fn() },
+      AUTH_TOKEN_KEY: 'auth_token'
+    }))
+
+    const { apiService } = await import('./api')
+    await apiService.login('farmer_zhang', 'wrong')
+
+    expect(localStorage.getItem('auth_token')).toBeNull()
+  })
+
+  it('sends Authorization on raw fetch calls once a token exists', async () => {
+    vi.doMock('./utils', () => ({
+      default: { post: vi.fn(), get: vi.fn(), put: vi.fn(), delete: vi.fn() },
+      AUTH_TOKEN_KEY: 'auth_token'
+    }))
+
+    localStorage.setItem('auth_token', 'a.b.c')
+    localStorage.setItem('user_id', 'tenant-a')
+
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ success: true, content: 'ok' })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    const { apiService } = await import('./api')
+    await apiService.chatWithPigBot([{ role: 'user', content: 'hi' }], [], null, {})
+
+    const [, init] = fetchMock.mock.calls[0]
+    expect(init.headers).toMatchObject({
+      'Content-Type': 'application/json',
+      Authorization: 'Bearer a.b.c'
+    })
+  })
+
+  it('omits Authorization entirely when no token is stored', async () => {
+    vi.doMock('./utils', () => ({
+      default: { post: vi.fn(), get: vi.fn(), put: vi.fn(), delete: vi.fn() },
+      AUTH_TOKEN_KEY: 'auth_token'
+    }))
+
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ success: true, content: 'ok' })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    const { apiService } = await import('./api')
+    await apiService.chatWithPigBot([{ role: 'user', content: 'hi' }], [], null, {})
+
+    const [, init] = fetchMock.mock.calls[0]
+    // 发一个 "Bearer null" 会让服务端把它当作格式错误的令牌处理，
+    // 而不是当作"未认证"，两者的排障路径完全不同。
+    expect(init.headers.Authorization).toBeUndefined()
+  })
+
+  it('logout clears the token', async () => {
+    vi.doMock('./utils', () => ({
+      default: { post: vi.fn(), get: vi.fn(), put: vi.fn(), delete: vi.fn() },
+      AUTH_TOKEN_KEY: 'auth_token'
+    }))
+
+    localStorage.setItem('auth_token', 'a.b.c')
+    localStorage.setItem('user_info', '{}')
+
+    const { apiService } = await import('./api')
+    expect(apiService.isAuthenticated()).toBe(true)
+
+    apiService.logout()
+
+    expect(apiService.isAuthenticated()).toBe(false)
+    expect(localStorage.getItem('user_info')).toBeNull()
+  })
+})

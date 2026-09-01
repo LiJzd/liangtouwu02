@@ -20,6 +20,7 @@ import numpy as np
 from pydantic import BaseModel, ConfigDict, Field
 
 from ..contracts import RiskLevel, SecurityContext, ToolContract
+from ..data_source import SOURCE_DEMO, DataUnavailableError
 
 logger = logging.getLogger("pigbot_dsh.workflow_tools")
 
@@ -212,6 +213,42 @@ def _calculate_gompertz_weight(day_age: int) -> float:
     return float(A * np.exp(-b * np.exp(-c * day_age)))
 
 
+async def _resolve_growth_baseline(pig_id: str) -> "tuple[int, float]":
+    """
+    Read the animal's current age (months) and weight (kg) from its record.
+
+    Returns:
+        (current_month, current_weight_kg)
+
+    Raises:
+        DataUnavailableError: in live mode, when the record cannot be read. A
+            forecast built on a guessed starting weight looks identical to a real
+            one, so refusing is the only honest option.
+    """
+    from .pig_tools import handle_get_single_pig_snapshot
+
+    snapshot = await handle_get_single_pig_snapshot({"pig_id": pig_id})
+
+    current_month = int(snapshot.get("current_month") or 0)
+    current_weight = float(snapshot.get("current_weight_kg") or 0.0)
+
+    if current_month < 1 or current_weight <= 0.0:
+        raise DataUnavailableError(
+            resource=f"growth baseline for pig '{pig_id}'",
+            reason="the record carries no usable current age or weight",
+            hint="A Gompertz projection cannot be anchored without a measured weight.",
+        )
+
+    if snapshot.get("data_source") == SOURCE_DEMO:
+        logger.warning(
+            "[GROWTH][DEMO-FIXTURE] Baseline for %s came from demo data; "
+            "the projection is illustrative only.",
+            pig_id,
+        )
+
+    return current_month, current_weight
+
+
 async def handle_predict_pig_growth(
     args: Dict[str, Any],
     context: Optional[SecurityContext] = None,
@@ -225,14 +262,14 @@ async def handle_predict_pig_growth(
     target_day_age = int(args.get("target_day_age", 300))
     range_months = int(args.get("range_months", 6))
 
-    # Base profile resolution
-    current_month = 3
-    current_weight = 38.2
-    if pig_id == "PIG002":
-        current_weight = 25.5
-    elif pig_id == "PIG007":
-        current_month = 4
-        current_weight = 42.0
+    # Base profile resolution.
+    #
+    # The whole forecast is anchored on this animal's current age and weight: the
+    # Gompertz curve is scaled by `current_weight / standard_weight`. These used
+    # to be constants (38.2 kg, with special cases for PIG001/002/007), so a real
+    # pig's growth projection was computed from a demo figure — correct maths on
+    # invented input, which is harder to spot than an outright error.
+    current_month, current_weight = await _resolve_growth_baseline(pig_id)
 
     current_day_age = current_month * 30
 

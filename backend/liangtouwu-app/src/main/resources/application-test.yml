@@ -13,6 +13,18 @@ mybatis:
   mapper-locations: classpath*:mapper/*.xml
   configuration:
     map-underscore-to-camel-case: true
+
+# 测试固定使用严格 JWT 模式：若测试跑在 dev_insecure_headers 下，
+# 认证相关的断言就全都测不到真实校验路径了。
+liangtouwu:
+  auth:
+    mode: jwt
+    jwt:
+      secret: liangtouwu_unit_test_signing_secret_key_v1
+      issuer: liangtouwu-auth
+    cors:
+      allowed-origins: http://localhost:5173
+
 logging:
   level:
     com.liangtouwu: INFO

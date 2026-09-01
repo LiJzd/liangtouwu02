@@ -16,6 +16,12 @@ from typing import Any, Dict, List, Optional
 from pydantic import BaseModel, ConfigDict, Field
 
 from ..contracts import RiskLevel, SecurityContext, ToolContract
+from ..data_source import (
+    SOURCE_DEMO,
+    SOURCE_LIVE,
+    DataUnavailableError,
+    demo_data_allowed,
+)
 
 logger = logging.getLogger("pigbot_dsh.env_tools")
 
@@ -51,6 +57,13 @@ class QueryTodayEnvironmentOutput(BaseModel):
         description="舒适度状态评估: optimal (优良), acceptable (尚可), warning (警戒), critical (严重超标)",
     )
     warnings: List[str] = Field(default_factory=list, description="环境告警提示列表")
+    data_source: str = Field(
+        default=SOURCE_LIVE,
+        description=(
+            "数据来源标识：'live_backend' 表示真实传感器读数，"
+            "'demo_fixture' 表示演示用预设值（不代表任何真实猪舍环境）。"
+        ),
+    )
 
     model_config = ConfigDict(extra="ignore")
 
@@ -149,7 +162,22 @@ async def handle_query_today_environment(
     if not area:
         area = "全场"
 
-    # Match area preset or fallback
+    # There is no sensor integration behind this tool yet.
+    #
+    # It advertises "real-time micro-climate IoT sensor metrics" but every value
+    # below is a hand-written constant, so the comfort assessment and any
+    # ventilation advice derived from it describe a shed that does not exist. In
+    # live mode that must surface as a gap rather than as a confident reading.
+    if not demo_data_allowed():
+        raise DataUnavailableError(
+            resource=f"environment sensors for '{area}'",
+            reason="no environmental sensor source is wired to this tool",
+            hint=(
+                "Readings would be hard-coded presets, not measurements. Connect the "
+                "shed sensor feed, or set PIGBOT_DATA_MODE=demo for presentations."
+            ),
+        )
+
     matched_preset = None
     for key, val in _SECTOR_ENVIRONMENT_PRESETS.items():
         if key in area or area in key:
@@ -158,6 +186,8 @@ async def handle_query_today_environment(
 
     if not matched_preset:
         matched_preset = _SECTOR_ENVIRONMENT_PRESETS["全场"]
+
+    logger.warning("[ENV][DEMO-FIXTURE] Serving preset climate values for '%s'", area)
 
     sensors = SensorMetrics(
         temperature=float(matched_preset["temperature"]),
@@ -175,6 +205,7 @@ async def handle_query_today_environment(
         sensors=sensors,
         comfort_status=comfort_status,
         warnings=warnings,
+        data_source=SOURCE_DEMO,
     ).model_dump()
 
 

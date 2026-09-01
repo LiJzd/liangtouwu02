@@ -3,7 +3,30 @@
  * 统一处理 RESTful 请求和 SSE 流式响应
  */
 
-import http from './utils';
+import http, { AUTH_TOKEN_KEY } from './utils';
+
+/**
+ * 构造原生 fetch 调用所需的认证请求头。
+ *
+ * 本文件里的流式与表单上传接口用的是原生 fetch，绕过了 utils.ts 中的 axios
+ * 拦截器，因此不会自动带上 Authorization。此前它们只带 X-User-ID —— 一旦服务端
+ * 切到严格 JWT 模式便会全部 401。
+ *
+ * @param extra 额外请求头。上传 FormData 时不要传 Content-Type，
+ *              需由浏览器自行生成带 boundary 的值。
+ */
+function authHeaders(extra: Record<string, string> = {}): Record<string, string> {
+    const headers: Record<string, string> = { ...extra };
+
+    const token = localStorage.getItem(AUTH_TOKEN_KEY);
+    if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+    }
+    // 仅开发模式 (dev_insecure_headers) 下被服务端采纳；严格模式忽略之。
+    headers['X-User-ID'] = localStorage.getItem('user_id') || 'demo_user';
+
+    return headers;
+}
 
 // 业务实体接口模型
 
@@ -363,6 +386,9 @@ ${predictionTable}
 
 ## AI 建议
 
+- **日均采食次数**：${avgFeedCount} 次
+- **日均饮水时长**：${avgWaterDuration} 分钟
+
 1. 保持稳定的管理节奏，避免在快速增重阶段频繁环境变动。
 2. 每周复核一次体重，与曲线偏差超过 5kg 时重新评估饲喂方案。
 3. 持续关注生猪精神状态，确保猪舍环境舒适。
@@ -374,10 +400,32 @@ ${predictionTable}
 
 
 export const apiService = {
-    // 登录接口
+    /**
+     * 账号口令登录。
+     *
+     * 成功后把令牌写入 localStorage —— 此前这里只是把响应原样返回，
+     * 没有任何代码保存令牌，于是登录之后的每个请求依然是未认证的。
+     * 服务端切到严格 JWT 模式后，这会表现为"登录成功但处处 401"。
+     *
+     * 同时保存 user_id：后端 dev_insecure_headers 模式仍读这个头，
+     * 且界面多处用它展示当前账号。
+     */
     login: async (username: string, password: string): Promise<ApiResponse<any>> => {
         if (USE_REAL_API) {
             const res = await http.post('/auth/login', { username, password });
+            const payload = res.data?.data;
+            if (payload?.token) {
+                localStorage.setItem(AUTH_TOKEN_KEY, payload.token);
+                // 租户来自服务端签发的令牌声明，不由前端自行决定。
+                if (payload.tenantId) {
+                    localStorage.setItem('user_id', payload.tenantId);
+                }
+                localStorage.setItem('user_info', JSON.stringify({
+                    username: payload.username,
+                    role: payload.role,
+                    tenantId: payload.tenantId,
+                }));
+            }
             return res.data;
         }
 
@@ -390,6 +438,21 @@ export const apiService = {
         }
         return { code: 401, data: null, message: '用户名或密码无效' };
     },
+
+    /**
+     * 退出登录。
+     *
+     * 纯前端清理：服务端目前没有令牌吊销名单，已签发的令牌在到期前
+     * 仍然有效。这不是本函数的缺陷，而是"未实现吊销"这一事实的体现——
+     * 需要即时失效能力时，应在服务端引入 denylist 并按 jti 拒绝。
+     */
+    logout: (): void => {
+        localStorage.removeItem(AUTH_TOKEN_KEY);
+        localStorage.removeItem('user_info');
+    },
+
+    /** 当前是否持有令牌。仅用于界面路由判断，不能作为权限依据。 */
+    isAuthenticated: (): boolean => Boolean(localStorage.getItem(AUTH_TOKEN_KEY)),
 
     // 获取仪表盘统计数据
     getDashboardStats: async () => {
@@ -625,8 +688,7 @@ export const apiService = {
             const resp = await fetch(`${baseUrl}/inspection/briefing/stream`, {
                 method: 'POST',
                 headers: { 
-                    'Content-Type': 'application/json',
-                    'X-User-ID': localStorage.getItem('user_id') || 'demo_user'
+                    ...authHeaders({ 'Content-Type': 'application/json' })
                 },
                 body: JSON.stringify({ trace_id: traceId })
             });
@@ -691,8 +753,7 @@ export const apiService = {
         const resp = await fetch(`${baseUrl}/inspection/generate`, {
             method: 'POST',
             headers: { 
-                'Content-Type': 'application/json',
-                'X-User-ID': localStorage.getItem('user_id') || 'demo_user'
+                ...authHeaders({ 'Content-Type': 'application/json' })
             },
             body: JSON.stringify({ pig_id: pigId, trace_id: traceId })
         });
@@ -734,8 +795,7 @@ export const apiService = {
             const resp = await fetch(`${baseUrl}/inspection/generate/stream`, {
                 method: 'POST',
                 headers: { 
-                    'Content-Type': 'application/json',
-                    'X-User-ID': localStorage.getItem('user_id') || 'demo_user'
+                    ...authHeaders({ 'Content-Type': 'application/json' })
                 },
                 body: JSON.stringify({ pig_id: pigId, trace_id: traceId })
             });
@@ -814,7 +874,7 @@ export const apiService = {
             const res = await fetch(`${baseUrl}/api/v1/gateway/handle`, {
                 method: 'POST',
                 headers: {
-                    'X-User-ID': tenantId
+                    ...authHeaders()
                 },
                 body: formData,
             });
@@ -830,8 +890,7 @@ export const apiService = {
         const res = await fetch(`${baseUrl}/api/v1/gateway/handle`, {
             method: 'POST',
             headers: { 
-                'Content-Type': 'application/json',
-                'X-User-ID': tenantId
+                ...authHeaders({ 'Content-Type': 'application/json' })
             },
             body: JSON.stringify({
                 channel: "web",
@@ -856,12 +915,10 @@ export const apiService = {
 
         // AI 后端默认端口是 8000
         const baseUrl = '';
-        const tenantId = localStorage.getItem('user_id') || 'demo_user';
         const res = await fetch(`${baseUrl}/api/v1/bot/asr`, {
             method: 'POST',
-            headers: {
-                'X-User-ID': tenantId
-            },
+            // 不设 Content-Type：FormData 需要浏览器生成带 boundary 的值。
+            headers: authHeaders(),
             body: formData,
         });
 

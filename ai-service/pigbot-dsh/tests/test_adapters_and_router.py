@@ -16,6 +16,7 @@ from adapters.router import (
     determine_engine_route,
     normalize_incoming_request,
 )
+from security.auth import mint_token
 
 
 def test_format_sse_chunk_preserves_chinese():
@@ -79,7 +80,8 @@ def test_determine_engine_route():
     assert determine_engine_route({}) == AgentEngineType.DSH
 
 
-def test_normalize_incoming_request_web_and_qq():
+def test_normalize_incoming_request_web_and_qq(dev_header_auth_mode):
+    """Payload canonicalization across channels (dev-header identity mode)."""
     # Web JSON payload
     req_web = normalize_incoming_request(
         {"message": "预测 PIG001 接下来 30 天体重"},
@@ -96,3 +98,25 @@ def test_normalize_incoming_request_web_and_qq():
     )
     assert req_qq.prompt == "看看金华两头乌环境指标"
     assert req_qq.security_context.channel == "qq"
+
+
+def test_normalize_incoming_request_jwt_channel_binding(jwt_auth_mode):
+    """
+    In strict mode the channel comes from the signed claim; an X-Channel header
+    may refine presentation but identity fields must stay token-derived.
+    """
+    token = mint_token(
+        user_id="qq_user_888",
+        tenant_id="tenant_jinhua",
+        role="FARMER",
+        channel="qq",
+        secret=jwt_auth_mode,
+    )
+    req = normalize_incoming_request(
+        {"query": "看看金华两头乌环境指标"},
+        {"Authorization": f"Bearer {token}", "X-User-ID": "spoofed_admin", "X-Role": "ADMIN"},
+    )
+    assert req.security_context.user_id == "qq_user_888", "header must not override token identity"
+    assert req.security_context.role == "FARMER", "header must not escalate role"
+    assert req.security_context.channel == "qq"
+    assert req.security_context.is_verified is True

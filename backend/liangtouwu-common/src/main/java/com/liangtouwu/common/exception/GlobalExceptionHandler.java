@@ -1,7 +1,11 @@
 package com.liangtouwu.common.exception;
 
+import com.liangtouwu.common.security.AuthConfigurationException;
+import com.liangtouwu.common.security.AuthenticationException;
 import com.liangtouwu.common.vo.ApiResponse;
 import jakarta.validation.ConstraintViolationException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.validation.BindException;
 import org.springframework.validation.BindingResult;
@@ -17,11 +21,46 @@ import java.util.stream.Collectors;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
+    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    /**
+     * 认证失败 -> 401。
+     *
+     * <p>必须先于下面的 {@code Exception} 兜底分支声明，否则登录失败会被当作
+     * "服务器内部错误"返回 500，并把内部信息拼进响应体。
+     *
+     * <p>响应只回传异常自带的对外措辞（如统一的"用户名或密码错误"），不附加
+     * {@code reason} 等细节——那些只进日志，避免接口沦为账号枚举的预言机。
+     */
+    @ExceptionHandler(AuthenticationException.class)
+    @ResponseStatus(HttpStatus.UNAUTHORIZED)
+    public ApiResponse<Void> handleAuthenticationException(AuthenticationException e) {
+        log.warn("[AUTH] 认证失败 reason={}", e.getReason());
+        return ApiResponse.error(401, e.getMessage());
+    }
+
+    /**
+     * 认证配置错误 -> 500。
+     *
+     * <p>属于部署缺陷而非调用方过错，因此对外只给出笼统提示，具体原因（如
+     * "密钥未配置"）仅记入日志，以免向外暴露部署状态。
+     */
+    @ExceptionHandler(AuthConfigurationException.class)
+    @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
+    public ApiResponse<Void> handleAuthConfigurationException(AuthConfigurationException e) {
+        log.error("[AUTH][CONFIG] 认证配置错误: {}", e.getMessage());
+        return ApiResponse.error(500, "服务端认证配置错误，请联系管理员");
+    }
+
     @ExceptionHandler(Exception.class)
     @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
     public ApiResponse<Void> handleException(Exception e) {
-        e.printStackTrace();
-        return ApiResponse.error(500, "服务器内部错误: " + e.getMessage());
+        // 原实现使用 e.printStackTrace()，绕过日志框架：输出既无时间戳与请求上下文，
+        // 也不受日志级别与采集管道约束，线上等于把异常写进了黑洞。
+        log.error("未处理异常", e);
+        // 不再把 e.getMessage() 拼进响应：异常文本常含 SQL 片段、内部路径与
+        // 类名，对调用方无用，对探测者有用。
+        return ApiResponse.error(500, "服务器内部错误");
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

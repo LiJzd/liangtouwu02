@@ -15,8 +15,10 @@ import json
 import os
 import sys
 import time
-import pytest
 from datetime import datetime, timezone
+from unittest.mock import AsyncMock, patch
+
+import pytest
 
 # Ensure root paths are in sys.path
 _CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -41,8 +43,12 @@ from tools import register_all_default_tools
 
 
 @pytest.fixture
-def clean_registry():
-    registry = ToolRegistry()
+def clean_registry(admin_principal):
+    """
+    Registry acting as ADMIN so every risk tier is reachable. Tests probing
+    authorization pass their own lower-privilege SecurityContext to execute().
+    """
+    registry = ToolRegistry(default_security_context=admin_principal)
     register_all_default_tools(registry)
     return registry
 
@@ -187,8 +193,8 @@ class TestCircuitBreakerAdversarial:
         assert good_res.data["pig_id"] == "PIG001"
 
     @pytest.mark.asyncio
-    async def test_circuit_breaker_consecutive_success_resets_counter(self):
-        registry = ToolRegistry()
+    async def test_circuit_breaker_consecutive_success_resets_counter(self, admin_principal):
+        registry = ToolRegistry(default_security_context=admin_principal)
         should_fail = True
 
         @registry.tool(name="toggle_tool", description="Toggle", timeout_seconds=1.0)
@@ -226,8 +232,8 @@ class TestCircuitBreakerAdversarial:
         assert cb.is_open is True
 
     @pytest.mark.asyncio
-    async def test_concurrent_fast_fail_when_circuit_open(self):
-        registry = ToolRegistry()
+    async def test_concurrent_fast_fail_when_circuit_open(self, admin_principal):
+        registry = ToolRegistry(default_security_context=admin_principal)
 
         @registry.tool(name="heavy_broken_tool", description="Broken", timeout_seconds=2.0)
         async def heavy_broken_handler(args):
@@ -264,8 +270,8 @@ class TestTimeoutAndCancellationStress:
     """Verify strict timeout bounds and async task termination"""
 
     @pytest.mark.asyncio
-    async def test_hanging_infinite_loop_cancelled_strictly(self):
-        registry = ToolRegistry()
+    async def test_hanging_infinite_loop_cancelled_strictly(self, admin_principal):
+        registry = ToolRegistry(default_security_context=admin_principal)
         cancelled = False
 
         @registry.tool(name="hanging_tool", description="Infinite sleep", timeout_seconds=0.15)
@@ -290,8 +296,8 @@ class TestTimeoutAndCancellationStress:
         assert cancelled is True
 
     @pytest.mark.asyncio
-    async def test_sub_millisecond_timeout(self):
-        registry = ToolRegistry()
+    async def test_sub_millisecond_timeout(self, admin_principal):
+        registry = ToolRegistry(default_security_context=admin_principal)
 
         @registry.tool(name="micro_timeout_tool", description="Micro", timeout_seconds=0.001)
         async def micro_handler(args):
@@ -303,8 +309,8 @@ class TestTimeoutAndCancellationStress:
         assert res.error_code == "TIMEOUT_ERROR"
 
     @pytest.mark.asyncio
-    async def test_timeout_with_exponential_retries(self):
-        registry = ToolRegistry()
+    async def test_timeout_with_exponential_retries(self, admin_principal):
+        registry = ToolRegistry(default_security_context=admin_principal)
         call_count = 0
 
         @registry.tool(
@@ -371,24 +377,57 @@ class TestIotApprovalGateSecurityAdversarial:
         assert res.approval_ticket["risk_level"] == "L3"
 
     @pytest.mark.asyncio
-    @pytest.mark.parametrize("valid_token", [
+    @pytest.mark.parametrize("legacy_token", [
         "AUTH_APPROVED_TICKET_001",
         "AUTH_APPROVED_ADMIN_SEC_2026",
         "TICKET_APPROVAL_9999",
         "MOCK_VALID_APPROVAL_TOKEN_ADMIN",
+        "AUTH_APPROVED_0123456789abcdef0123456789abcdef",
     ])
-    async def test_valid_approval_tokens_execute_successfully(self, clean_registry, valid_token):
+    async def test_legacy_shape_matched_tokens_no_longer_authorize(
+        self, clean_registry, legacy_token
+    ):
+        """
+        These strings used to actuate hardware.
+
+        The gate accepted any token matching a naming convention, so a caller who
+        knew the shape — or read it in this repository — could switch on a fan.
+        Approval is now an HMAC receipt over a specific ticket, so a well-shaped
+        but unsigned string must suspend for real human approval instead.
+        """
         res = await clean_registry.execute(
             "control_iot_device",
             {
                 "device_id": "ESP32_Fan_Gateway",
                 "action": "SWITCH_ON",
-                "approval_token": valid_token,
+                "approval_token": legacy_token,
             },
         )
+        assert res.success is False
+        assert res.requires_approval is True
+        assert res.error_code == "APPROVAL_REQUIRED"
+
+    @pytest.mark.asyncio
+    async def test_signed_receipt_executes_successfully(
+        self, clean_registry, execute_with_approval, admin_principal
+    ):
+        """The positive path: a real signed receipt does actuate the device."""
+        with patch(
+            "v1.logic.iot_controller.IoTManager.send_command", new_callable=AsyncMock
+        ) as mock_send:
+            mock_send.return_value = True
+            res = await execute_with_approval(
+                clean_registry,
+                "control_iot_device",
+                {"device_id": "ESP32_Fan_Gateway", "action": "SWITCH_ON"},
+                context=admin_principal,
+            )
+
         assert res.success is True
         assert res.requires_approval is False
         assert res.data["execution_status"] == "SUCCESS"
+        assert res.data["simulated"] is False
+        assert res.data["dispatched_command"] == "1"
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize("invalid_params", [

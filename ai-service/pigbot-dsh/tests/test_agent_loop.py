@@ -263,7 +263,7 @@ class TestDSHAgentLoopExecution:
     async def test_growth_prediction_turn_execution(self, agent_loop):
         session_id = "sess_growth_01"
         prompt = "3号舍的5号猪今天长势怎么样？未来几天能长几斤？"
-        sec_ctx = SecurityContext(tenant_id="tenant_jinhua", user_id="farmer_zhang")
+        sec_ctx = SecurityContext(tenant_id="tenant_jinhua", user_id="farmer_zhang", roles=["farmer"])
 
         result = await agent_loop.run(session_id=session_id, prompt=prompt, security_context=sec_ctx)
 
@@ -281,7 +281,7 @@ class TestDSHAgentLoopExecution:
     async def test_environment_query_turn_execution(self, agent_loop):
         session_id = "sess_env_01"
         prompt = "查一下当前01扇区保育舍的环境温湿度和氨气指标"
-        sec_ctx = SecurityContext(tenant_id="tenant_jinhua", user_id="farmer_zhang")
+        sec_ctx = SecurityContext(tenant_id="tenant_jinhua", user_id="farmer_zhang", roles=["farmer"])
 
         result = await agent_loop.run(session_id=session_id, prompt=prompt, security_context=sec_ctx)
 
@@ -294,7 +294,7 @@ class TestDSHAgentLoopExecution:
     async def test_disease_diagnosis_turn_execution(self, agent_loop):
         session_id = "sess_disease_01"
         prompt = "这头猪有明显的咳嗽症状，体温发烧偏高，食欲不振，请问是什么病？"
-        sec_ctx = SecurityContext(tenant_id="tenant_jinhua", user_id="farmer_zhang")
+        sec_ctx = SecurityContext(tenant_id="tenant_jinhua", user_id="farmer_zhang", roles=["farmer"])
 
         result = await agent_loop.run(session_id=session_id, prompt=prompt, security_context=sec_ctx)
 
@@ -307,7 +307,7 @@ class TestDSHAgentLoopExecution:
     async def test_knowledge_rag_turn_execution(self, agent_loop):
         session_id = "sess_rag_01"
         prompt = "金华两头乌这个品种有什么主要的外貌特征和肉质优势？"
-        sec_ctx = SecurityContext(tenant_id="tenant_jinhua", user_id="farmer_zhang")
+        sec_ctx = SecurityContext(tenant_id="tenant_jinhua", user_id="farmer_zhang", roles=["farmer"])
 
         result = await agent_loop.run(session_id=session_id, prompt=prompt, security_context=sec_ctx)
 
@@ -336,7 +336,9 @@ class TestIoTApprovalHardGateWorkflow:
     async def test_iot_control_triggers_approval_suspended(self, agent_loop):
         session_id = "sess_iot_gate"
         prompt = "把01舍的风机打开，调节风速到80%"
-        sec_ctx = SecurityContext(tenant_id="tenant_jinhua", user_id="operator_01")
+        # TECHNICIAN: on the control_iot_device whitelist, so the call reaches the
+        # L3 approval gate instead of being refused by RBAC first.
+        sec_ctx = SecurityContext(tenant_id="tenant_jinhua", user_id="operator_01", roles=["operator"])
 
         result = await agent_loop.run(session_id=session_id, prompt=prompt, security_context=sec_ctx)
 
@@ -352,11 +354,30 @@ class TestIoTApprovalHardGateWorkflow:
         assert result.cards[0]["type"] == "APPROVAL_CARD"
 
     @pytest.mark.asyncio
-    async def test_iot_control_resumption_with_approval_receipt(self, agent_loop):
+    async def test_iot_control_resumption_with_approval_receipt(
+        self, agent_loop, approve_ticket
+    ):
+        """
+        The full suspend -> human approves -> resume sequence.
+
+        The token can no longer be a literal: it is an HMAC receipt over the
+        ticket the first turn minted, so the test has to approve that ticket.
+        """
         session_id = "sess_iot_resume"
         prompt = "把01舍的风机打开，调节风速到80%"
         sec_ctx = SecurityContext(tenant_id="tenant_jinhua", user_id="admin_01", roles=["admin"])
-        receipt = {"approval_token": "AUTH_APPROVED_TICKET_VALID_001"}
+
+        suspended = await agent_loop.run(
+            session_id=session_id, prompt=prompt, security_context=sec_ctx
+        )
+        assert suspended.status == "APPROVAL_SUSPENDED"
+        ticket = suspended.approval_ticket
+
+        receipt = {
+            "approval_token": approve_ticket(
+                ticket["ticket_id"], tenant_id=ticket["tenant_id"]
+            )
+        }
 
         with patch("v1.logic.iot_controller.IoTManager.send_command", new_callable=AsyncMock) as mock_send:
             mock_send.return_value = "ESP32_ACK"
@@ -435,10 +456,14 @@ class TestAgentLoopMaxIterationsAndFallback:
 
     @pytest.mark.asyncio
     async def test_tool_failure_recovery_without_crash(
-        self, test_registry, test_event_log, test_recovery_engine, test_trace_manager
+        self, test_registry, test_event_log, test_recovery_engine, test_trace_manager,
+        admin_principal,
     ):
         """Verify when tool fails, agent loop catches observation, records it, and produces safe explanation."""
-        broken_registry = ToolRegistry()
+        # Needs a real principal: without one the dispatch gate refuses the call
+        # up front and `broken_handler` would never run, so the test would pass
+        # on the identity error instead of on the handler crash it targets.
+        broken_registry = ToolRegistry(default_security_context=admin_principal)
         # Register dummy failing tool
         contract = ToolContract(name="failing_tool", description="Always fails")
         async def broken_handler(args, ctx):
@@ -462,6 +487,18 @@ class TestAgentLoopMaxIterationsAndFallback:
             planner=FailingPlanner(),
         )
 
-        result = await loop_engine.run(session_id="sess_failing_tool", prompt="test failing tool")
+        result = await loop_engine.run(
+            session_id="sess_failing_tool",
+            prompt="test failing tool",
+            security_context=admin_principal,
+        )
         assert result.status == "COMPLETED"
         assert "发生错误" in result.reply or "异常" in result.reply
+
+        # Pin the failure mode: the handler must actually have been invoked and
+        # raised. Asserting only on the reply text let this test keep passing
+        # when the call was refused before dispatch for an unrelated reason.
+        events = await test_event_log.get_events("sess_failing_tool")
+        blob = " ".join(e.to_json() for e in events)
+        assert "Database connection pool exhausted" in blob
+        assert "SECURITY_CONTEXT_REQUIRED" not in blob

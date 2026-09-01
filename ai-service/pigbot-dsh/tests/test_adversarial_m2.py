@@ -64,9 +64,13 @@ from tools import register_all_default_tools
 
 
 @pytest.fixture
-def fresh_registry():
-    """Clean ToolRegistry populated with the 8 default tools"""
-    registry = ToolRegistry()
+def fresh_registry(admin_principal):
+    """
+    Clean ToolRegistry populated with the 8 default tools, acting as ADMIN so
+    every risk tier is reachable. Tests probing authorization pass their own
+    lower-privilege SecurityContext to execute().
+    """
+    registry = ToolRegistry(default_security_context=admin_principal)
     register_all_default_tools(registry)
     return registry
 
@@ -112,10 +116,13 @@ class TestAdversarialIotApprovalGate:
         if invalid_token is not None:
             payload["approval_token"] = invalid_token
 
+        # TECHNICIAN is authorized for L3, so the request reaches the approval
+        # gate and this test isolates *token* validation. Role-based refusal is
+        # covered separately by test_unprivileged_role_denied_before_approval_gate.
         context = SecurityContext(
             tenant_id="tenant_alpha",
-            user_id="attacker_user",
-            roles=["user"],
+            user_id="operator_01",
+            roles=["operator"],
         )
 
         with patch("v1.logic.iot_controller.IoTManager.send_command", new_callable=AsyncMock) as mock_send:
@@ -134,19 +141,53 @@ class TestAdversarialIotApprovalGate:
             assert ticket["tool_name"] == "control_iot_device"
             assert ticket["device_id"] == "ESP32_Fan_Gateway"
             assert ticket["action"] == "SWITCH_ON"
-            assert ticket["requested_by"] == "attacker_user"
+            assert ticket["requested_by"] == "operator_01"
             assert ticket["tenant_id"] == "tenant_alpha"
             assert ticket["risk_level"] == "L3"
             assert ticket["ticket_id"].startswith("TICKET_")
 
     @pytest.mark.asyncio
-    async def test_hardware_serial_dispatched_only_on_valid_receipt(self, fresh_registry):
-        """Verify that with valid token, hardware serial dispatch is invoked and receipt returned"""
+    @pytest.mark.parametrize("unprivileged_role", ["user", "farmer", "viewer", "vet"])
+    async def test_unprivileged_role_denied_before_approval_gate(
+        self, fresh_registry, unprivileged_role
+    ):
+        """
+        A role outside the control_iot_device whitelist must be refused outright,
+        NOT handed an approval ticket. Issuing a ticket to an unauthorized caller
+        would create a ticket-spam vector and a social-engineering path
+        ("please approve the ticket I just raised").
+        """
+        payload = {
+            "device_id": "ESP32_Fan_Gateway",
+            "action": "SWITCH_ON",
+            "params": {"speed_percent": 100},
+        }
+        context = SecurityContext(
+            tenant_id="tenant_alpha",
+            user_id="attacker_user",
+            roles=[unprivileged_role],
+        )
+
+        with patch("v1.logic.iot_controller.IoTManager.send_command", new_callable=AsyncMock) as mock_send:
+            result = await fresh_registry.execute("control_iot_device", payload, context)
+
+            assert result.success is False
+            assert result.error_code == "PERMISSION_DENIED"
+            # No ticket may be minted for an unauthorized caller.
+            assert result.approval_ticket is None
+            assert result.requires_approval is False
+            # And hardware must never be touched.
+            mock_send.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_hardware_serial_dispatched_only_on_valid_receipt(
+        self, fresh_registry, execute_with_approval
+    ):
+        """Verify that with a signed receipt, hardware serial dispatch is invoked and receipt returned"""
         payload = {
             "device_id": "ESP32_Fan_Gateway",
             "action": "SWITCH_ON",
             "params": {"speed_percent": 90},
-            "approval_token": "AUTH_APPROVED_TICKET_VALID_001",
         }
         context = SecurityContext(
             tenant_id="tenant_alpha",
@@ -156,7 +197,9 @@ class TestAdversarialIotApprovalGate:
 
         with patch("v1.logic.iot_controller.IoTManager.send_command", new_callable=AsyncMock) as mock_send:
             mock_send.return_value = "ESP32_ACK"
-            result = await fresh_registry.execute("control_iot_device", payload, context)
+            result = await execute_with_approval(
+                fresh_registry, "control_iot_device", payload, context=context
+            )
 
             assert result.success is True
             assert result.requires_approval is False

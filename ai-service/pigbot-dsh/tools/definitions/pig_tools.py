@@ -15,6 +15,12 @@ from typing import Any, Dict, List, Optional
 from pydantic import BaseModel, ConfigDict, Field
 
 from ..contracts import RiskLevel, SecurityContext, ToolContract
+from ..data_source import (
+    SOURCE_DEMO,
+    SOURCE_LIVE,
+    DataUnavailableError,
+    demo_data_allowed,
+)
 
 logger = logging.getLogger("pigbot_dsh.pig_tools")
 
@@ -53,11 +59,19 @@ class GetSinglePigSnapshotOutput(BaseModel):
     current_month: int = Field(default=3, ge=1, description="当前月龄")
     current_weight_kg: float = Field(default=38.2, ge=0.0, description="当前体重 (kg)")
     lifecycle: List[LifecycleMonth] = Field(default_factory=list, description="生命周期历史时序数组")
+    data_source: str = Field(
+        default=SOURCE_LIVE,
+        description=(
+            "数据来源标识：'live_backend' 表示真实后端记录，"
+            "'demo_fixture' 表示演示用示例数据（不得用于生产决策）。"
+        ),
+    )
 
     model_config = ConfigDict(extra="ignore")
 
 
-# Default profiles for known demo pigs or fallback generation
+# Canned profiles served ONLY when PIGBOT_DATA_MODE=demo. These are presentation
+# fixtures, not livestock records; see tools/data_source.py.
 _KNOWN_PIG_PROFILES: Dict[str, Dict[str, Any]] = {
     "PIG001": {
         "pig_id": "PIG001",
@@ -120,7 +134,9 @@ async def handle_get_single_pig_snapshot(
     if not pig_id:
         raise ValueError("Parameter 'pig_id' is required")
 
-    # If backend API integration is possible, try calling tool_get_pig_info_by_id
+    backend_error: Optional[Exception] = None
+
+    # The livestock backend is the source of truth.
     try:
         from v1.logic.bot_tools import tool_get_pig_info_by_id
         raw_res = await tool_get_pig_info_by_id(json.dumps({"pig_id": pig_id}))
@@ -150,23 +166,48 @@ async def handle_get_single_pig_snapshot(
                     current_month=int(parsed.get("current_month", len(lifecycle) or 3)),
                     current_weight_kg=float(parsed.get("current_weight_kg", 38.0)),
                     lifecycle=lifecycle,
+                    data_source=SOURCE_LIVE,
                 ).model_dump()
     except Exception as e:
-        logger.debug(f"Direct API call for pig_id {pig_id} fell back to deterministic store: {e}")
+        # Was `logger.debug` followed by a fabricated profile, so a backend outage
+        # produced a confident health reading and left no visible trace.
+        logger.warning(
+            "[PIG][SOURCE-FAILED] pig_id=%s backend lookup failed: %s: %s",
+            pig_id, type(e).__name__, e,
+        )
+        backend_error = e
 
-    # Deterministic known profile or standard Liangtouwu baseline profile
+    if not demo_data_allowed():
+        raise DataUnavailableError(
+            resource=f"pig '{pig_id}'",
+            reason=(
+                f"the livestock backend did not return a usable record"
+                + (f" ({type(backend_error).__name__}: {backend_error})" if backend_error else "")
+            ),
+            hint=(
+                "Refusing to substitute representative values for a real animal. "
+                "Set PIGBOT_DATA_MODE=demo for presentations without a backend."
+            ),
+        )
+
+    # Demo mode only, and clearly labelled as such.
     if pig_id in _KNOWN_PIG_PROFILES:
-        profile = _KNOWN_PIG_PROFILES[pig_id]
-        return GetSinglePigSnapshotOutput(**profile).model_dump()
+        profile = dict(_KNOWN_PIG_PROFILES[pig_id])
+        logger.warning("[PIG][DEMO-FIXTURE] Serving canned profile for %s", pig_id)
+        return GetSinglePigSnapshotOutput(
+            **profile, data_source=SOURCE_DEMO
+        ).model_dump()
 
-    # Generic deterministic baseline for any arbitrary valid pig_id
+    # Demo mode with an ear tag that has no canned profile: a generic baseline
+    # was previously invented for *any* id, which meant a typo'd ear tag returned
+    # a healthy pig rather than "no such animal".
     default_profile = {
         "pig_id": pig_id,
         "breed": "两头乌",
         "score": 90,
         "body_temp": 38.6,
         "activity_level": 78,
-        "issue": "健康体征正常",
+        "issue": "示例数据（无真实记录）",
         "current_month": 3,
         "current_weight_kg": 35.0,
         "lifecycle": [
@@ -175,7 +216,10 @@ async def handle_get_single_pig_snapshot(
             {"month": 3, "feed_count": 90, "feed_duration_mins": 440, "water_count": 130, "water_duration_mins": 95, "weight_kg": 35.0},
         ],
     }
-    return GetSinglePigSnapshotOutput(**default_profile).model_dump()
+    logger.warning("[PIG][DEMO-FIXTURE] Serving generic baseline for unknown id %s", pig_id)
+    return GetSinglePigSnapshotOutput(
+        **default_profile, data_source=SOURCE_DEMO
+    ).model_dump()
 
 
 get_single_pig_snapshot_contract = ToolContract(

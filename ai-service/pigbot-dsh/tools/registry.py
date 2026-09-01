@@ -25,6 +25,23 @@ from .contracts import (
     ToolResult,
 )
 
+try:
+    from ..security.rbac import InsufficientPermissionError, check_tool_permission
+    from ..security.approval_gate import (
+        ApprovalConfigurationError,
+        ApprovalGateError,
+        IoTApprovalGate,
+        global_approval_gate,
+    )
+except (ImportError, ValueError):  # direct-module import (pytest pythonpath)
+    from security.rbac import InsufficientPermissionError, check_tool_permission
+    from security.approval_gate import (
+        ApprovalConfigurationError,
+        ApprovalGateError,
+        IoTApprovalGate,
+        global_approval_gate,
+    )
+
 logger = logging.getLogger("pigbot_dsh.tool_registry")
 
 # Blocklist of suspicious injection / command strings in approval tokens
@@ -33,37 +50,17 @@ _INJECTION_TOKEN_PATTERN = re.compile(
     re.IGNORECASE,
 )
 
-# Authorized token formats for L3 approval gate:
-_VALID_APPROVAL_PATTERNS = [
-    # Structured ticket/admin/valid tokens with meaningful identifier (e.g. AUTH_APPROVED_TICKET_001, AUTH_APPROVED_VALID_123, AUTH_APPROVED_ADMIN_SEC_2026):
-    re.compile(r"^AUTH_APPROVED_(TICKET|ADMIN|VALID)_[A-Za-z0-9_]{3,}$"),
-    # Cryptographic / Hex authorization tokens (16-64 hex chars, e.g. AUTH_APPROVED_0123456789abcdef0123456789abcdef):
-    re.compile(r"^AUTH_APPROVED_[A-Fa-f0-9]{16,64}$"),
-    # Direct ticket approval references (e.g. TICKET_APPROVAL_9999):
-    re.compile(r"^TICKET_APPROVAL_[0-9A-Za-z_]{3,}$"),
-    # Explicit admin mock token for testing:
-    re.compile(r"^MOCK_VALID_APPROVAL_TOKEN_ADMIN$"),
-]
-
-
-def verify_approval_token(token: Any) -> bool:
-    """
-    Genuine verification for L3 IoT Approval Hard Gate tokens.
-    Rejects missing, non-string, empty, injection payloads, or arbitrary/incomplete prefix strings.
-    """
-    if not token or not isinstance(token, str):
-        return False
-
-    token = token.strip()
-    if not token:
-        return False
-
-    # Reject prompt injection, path traversal, or command injection attempts
-    if _INJECTION_TOKEN_PATTERN.search(token):
-        return False
-
-    # Check against authorized structural token patterns
-    return any(p.match(token) is not None for p in _VALID_APPROVAL_PATTERNS)
+# NOTE: L3 approval tokens are no longer validated by shape.
+#
+# This module used to hold `_VALID_APPROVAL_PATTERNS` / `verify_approval_token()`,
+# which accepted any string matching e.g. `AUTH_APPROVED_TICKET_\w+` — and the
+# literal `MOCK_VALID_APPROVAL_TOKEN_ADMIN` — as proof of human approval. Since
+# the token travels in LLM-visible tool arguments, that meant a model (or anyone
+# posting a chat message) could actuate farm hardware by guessing a string.
+#
+# Approval is now proven cryptographically by `security.approval_gate`: a token
+# is an HMAC receipt signature bound to a specific ticket, action, parameter set
+# and tenant, redeemable exactly once. See `_check_l3_approval` below.
 
 
 # Type alias for tool handler
@@ -114,7 +111,25 @@ class ToolRegistry:
     Maintains all ToolContracts, handlers, circuit breakers, and hooks.
     """
 
-    def __init__(self):
+    def __init__(
+        self,
+        default_security_context: Optional[SecurityContext] = None,
+        approval_gate: Optional[IoTApprovalGate] = None,
+    ):
+        """
+        Args:
+            default_security_context: Identity to assume when `execute()` is called
+                without one. Production MUST leave this as None so that an
+                identity-less tool call is refused rather than silently authorized.
+                Intended only for test harnesses and offline batch tooling that
+                legitimately act as a fixed principal.
+            approval_gate: L3 approval authority. Defaults to the process-wide
+                gate, which is what the controller's `/approval/confirm` endpoint
+                also uses — they must share ticket state or a ticket approved via
+                HTTP would be unknown at redemption time.
+        """
+        self._default_security_context = default_security_context
+        self._approval_gate = approval_gate or global_approval_gate
         self._tools: Dict[str, ToolContract] = {}
         self._handlers: Dict[str, ToolHandler] = {}
         self._circuit_breakers: Dict[str, CircuitBreaker] = {}
@@ -217,6 +232,101 @@ class ToolRegistry:
         """Register a post-execution hook (e.g. telemetry/audit)"""
         self._after_hooks.append(hook)
 
+    def _check_l3_approval(
+        self,
+        tool_name: str,
+        args: Dict[str, Any],
+        contract: ToolContract,
+        sec_ctx: SecurityContext,
+        trace_events: List[Dict[str, Any]],
+        start_time: float,
+    ) -> Optional[ToolResult]:
+        """
+        Enforce the L3 human-approval gate.
+
+        Returns a suspension ToolResult when the call must stop and wait for a
+        human, or None when a valid approval was redeemed and execution may
+        continue.
+
+        A token that is absent, malformed, forged, expired, already used, or
+        bound to different parameters all lead to the same outcome: a *fresh*
+        ticket and a suspension. That is deliberate — it does not tell the caller
+        which of those it was, and it cannot be used to enumerate live tickets.
+        Issuing a new ticket is not a spam vector because reaching this point
+        already required passing RBAC, and an authorized caller could mint
+        tickets by simply omitting the token.
+        """
+        approval_token = args.get("approval_token")
+
+        if approval_token:
+            try:
+                ticket = self._approval_gate.redeem_token(
+                    approval_token,
+                    expected_action=tool_name,
+                    expected_parameters=args,
+                    expected_tenant_id=sec_ctx.tenant_id,
+                )
+            except ApprovalGateError as exc:
+                logger.warning(
+                    "[AUDIT][APPROVAL-REJECT] user=%s tenant=%s tool=%s reason=%s: %s",
+                    sec_ctx.user_id, sec_ctx.tenant_id, tool_name,
+                    type(exc).__name__, exc,
+                )
+            else:
+                logger.info(
+                    "[AUDIT][APPROVAL-REDEEMED] ticket=%s tool=%s requester=%s approver=%s tenant=%s",
+                    ticket.ticket_id, tool_name, ticket.user_id,
+                    ticket.approved_by, ticket.tenant_id,
+                )
+                trace_events.append({
+                    "event": "approval_redeemed",
+                    "ticket_id": ticket.ticket_id,
+                    "tool": tool_name,
+                    "approver": ticket.approved_by,
+                    "timestamp": datetime.now(timezone.utc).isoformat(),
+                })
+                return None
+
+        # No usable approval: mint a real signed ticket and suspend.
+        try:
+            ticket = self._approval_gate.create_ticket(
+                action=tool_name,
+                parameters={k: v for k, v in args.items() if k != "approval_token"},
+                user_id=sec_ctx.user_id,
+                tenant_id=sec_ctx.tenant_id,
+                risk_level=contract.risk_level.value,
+            )
+        except ApprovalConfigurationError as exc:
+            # Production with no signing secret. Refusing is the only safe
+            # option: an unsigned ticket would be forgeable.
+            elapsed_ms = (time.perf_counter() - start_time) * 1000.0
+            logger.error("[APPROVAL GATE] Cannot mint ticket for '%s': %s", tool_name, exc)
+            return ToolResult.fail(
+                error_message=(
+                    f"High-risk operation '{tool_name}' cannot be authorized: "
+                    f"the approval gate is not configured ({exc})"
+                ),
+                error_code="APPROVAL_GATE_UNAVAILABLE",
+                execution_time_ms=elapsed_ms,
+            )
+
+        elapsed_ms = (time.perf_counter() - start_time) * 1000.0
+        trace_events.append({
+            "event": "approval_required",
+            "ticket_id": ticket.ticket_id,
+            "tool": tool_name,
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+        })
+        logger.info(
+            "[AUDIT][APPROVAL-REQUIRED] ticket=%s tool=%s user=%s tenant=%s",
+            ticket.ticket_id, tool_name, sec_ctx.user_id, sec_ctx.tenant_id,
+        )
+        return ToolResult.approval_suspended(
+            ticket=ticket.to_card(),
+            message=f"High-risk operation '{tool_name}' suspended. Requires human approval ticket.",
+            execution_time_ms=elapsed_ms,
+        )
+
     async def execute(
         self,
         tool_name: str,
@@ -228,12 +338,13 @@ class ToolRegistry:
         1. Tool existence check
         2. Security context initialization
         3. Circuit breaker evaluation
-        4. L3 Hard Gate / Approval validation
-        5. JSON Schema / Pydantic argument validation
-        6. Pre-execution hooks
-        7. Async invocation with timeout and exponential backoff retry
-        8. Post-execution validation & hooks
-        9. Trace event recording & ToolResult construction
+        4. RBAC authorization gate (role x risk-tier matrix)
+        5. L3 Hard Gate / Approval validation
+        6. JSON Schema / Pydantic argument validation
+        7. Pre-execution hooks
+        8. Async invocation with timeout and exponential backoff retry
+        9. Post-execution validation & hooks
+       10. Trace event recording & ToolResult construction
         """
         start_time = time.perf_counter()
         if arguments is not None and not isinstance(arguments, dict):
@@ -244,7 +355,42 @@ class ToolRegistry:
                 execution_time_ms=elapsed_ms,
             )
         args = arguments if arguments is not None else {}
-        sec_ctx = context or SecurityContext()
+        # An identity-less call must not fall back to a permissive anonymous
+        # context. Either the caller supplies a context, or this registry was
+        # explicitly constructed with a default principal (test/batch harness).
+        sec_ctx = context or self._default_security_context
+        if sec_ctx is None:
+            elapsed_ms = (time.perf_counter() - start_time) * 1000.0
+            logger.warning(
+                "[AUDIT][NO-IDENTITY] Refused '%s': no SecurityContext supplied", tool_name
+            )
+            return ToolResult.fail(
+                error_message=(
+                    f"Tool '{tool_name}' requires an authenticated SecurityContext. "
+                    "Refusing to execute an identity-less call."
+                ),
+                error_code="SECURITY_CONTEXT_REQUIRED",
+                execution_time_ms=elapsed_ms,
+            )
+
+        # A context can be present but carry the anonymous sentinels (e.g. a bare
+        # `SecurityContext()` built upstream when the gateway injected nothing).
+        # Such a call cannot be tenant-scoped or audited, so refuse it too.
+        if not sec_ctx.is_attributable:
+            elapsed_ms = (time.perf_counter() - start_time) * 1000.0
+            logger.warning(
+                "[AUDIT][NO-IDENTITY] Refused '%s': unattributable principal tenant=%r user=%r",
+                tool_name, sec_ctx.tenant_id, sec_ctx.user_id,
+            )
+            return ToolResult.fail(
+                error_message=(
+                    f"Tool '{tool_name}' requires an identified principal. "
+                    "Refusing to execute a call that carries no tenant or user identity."
+                ),
+                error_code="SECURITY_CONTEXT_REQUIRED",
+                execution_time_ms=elapsed_ms,
+            )
+
         trace_events: List[Dict[str, Any]] = []
 
         # 1. Existence check
@@ -269,40 +415,42 @@ class ToolRegistry:
                 execution_time_ms=elapsed_ms,
             )
 
-        # 3. L3 Approval Hard Gate check
-        if contract.requires_approval or contract.risk_level == RiskLevel.L3:
-            approval_token = args.get("approval_token")
-            is_token_valid = verify_approval_token(approval_token)
-
-            if not is_token_valid:
-                ticket_id = f"TICKET_{uuid.uuid4().hex[:8].upper()}"
-                expires_at = (datetime.now(timezone.utc) + timedelta(seconds=300)).isoformat()
-                approval_ticket = {
-                    "ticket_id": ticket_id,
-                    "tool_name": tool_name,
-                    "action": args.get("action", "DEVICE_CONTROL"),
-                    "device_id": args.get("device_id", "UNKNOWN"),
-                    "params": args.get("params", {}),
-                    "requested_by": sec_ctx.user_id,
-                    "tenant_id": sec_ctx.tenant_id,
-                    "created_at": datetime.now(timezone.utc).isoformat(),
-                    "expires_at": expires_at,
-                    "risk_level": contract.risk_level.value,
-                }
-                elapsed_ms = (time.perf_counter() - start_time) * 1000.0
-                trace_events.append({
-                    "event": "approval_required",
-                    "ticket_id": ticket_id,
-                    "tool": tool_name,
-                    "timestamp": datetime.now(timezone.utc).isoformat(),
-                })
-                return ToolResult.approval_suspended(
-                    ticket=approval_ticket,
-                    message=f"High-risk operation '{tool_name}' suspended. Requires human approval ticket.",
-                    execution_time_ms=elapsed_ms,
-                )
+        # 3. RBAC authorization gate
+        #
+        # Runs BEFORE the approval gate on purpose: a role that can never invoke
+        # this tool must be refused outright, not handed an approval ticket that
+        # would fail at redemption anyway.
+        try:
+            check_tool_permission(
+                tool_name=tool_name,
+                risk_level=contract.risk_level.value,
+                user_role=sec_ctx.role,
+                custom_permissions=sec_ctx.permissions,
+            )
+        except InsufficientPermissionError as exc:
+            elapsed_ms = (time.perf_counter() - start_time) * 1000.0
+            logger.warning(
+                "[AUDIT][RBAC-DENY] user=%s tenant=%s role=%s tool=%s tier=%s verified=%s",
+                sec_ctx.user_id,
+                sec_ctx.tenant_id,
+                sec_ctx.role,
+                tool_name,
+                contract.risk_level.value,
+                sec_ctx.is_verified,
+            )
+            return ToolResult.fail(
+                error_message=str(exc),
+                error_code="PERMISSION_DENIED",
+                execution_time_ms=elapsed_ms,
+            )
 
         # 4. Input argument validation
+        #
+        # Ahead of the approval gate for two reasons: a structurally invalid
+        # request should fail immediately rather than page a human to approve
+        # something that cannot run, and the approval must bind to *normalized*
+        # arguments so that re-submitting the same intent in a different but
+        # equivalent encoding still matches the ticket.
         try:
             validated_args = contract.validate_input(args)
         except Exception as e:
@@ -313,14 +461,27 @@ class ToolRegistry:
                 execution_time_ms=elapsed_ms,
             )
 
-        # 5. Run Pre-Execution Hooks
+        # 5. L3 Approval Hard Gate check
+        if contract.requires_approval or contract.risk_level == RiskLevel.L3:
+            suspended = self._check_l3_approval(
+                tool_name=tool_name,
+                args=validated_args,
+                contract=contract,
+                sec_ctx=sec_ctx,
+                trace_events=trace_events,
+                start_time=start_time,
+            )
+            if suspended is not None:
+                return suspended
+
+        # 6. Run Pre-Execution Hooks
         for hook in self._before_hooks:
             try:
                 await hook(tool_name, validated_args, sec_ctx)
             except Exception as e:
                 logger.warning(f"Error in before_hook for tool '{tool_name}': {e}")
 
-        # 6. Execution Loop with Retry & Timeout
+        # 7. Execution Loop with Retry & Timeout
         max_attempts = contract.max_retries + 1
         last_exception: Optional[Exception] = None
         result_data: Any = None

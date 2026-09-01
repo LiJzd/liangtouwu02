@@ -37,6 +37,15 @@
             <groupId>jakarta.persistence</groupId>
             <artifactId>jakarta.persistence-api</artifactId>
         </dependency>
+        <!--
+          校验注解 API。与上面的 persistence-api 同理：本模块只引入注解 API，
+          不引入 Spring starter，以保持领域层对框架的低耦合。
+          版本由 spring-boot-dependencies 统一管理。
+        -->
+        <dependency>
+            <groupId>jakarta.validation</groupId>
+            <artifactId>jakarta.validation-api</artifactId>
+        </dependency>
         <!-- Jackson annotations for JSON serialization -->
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>

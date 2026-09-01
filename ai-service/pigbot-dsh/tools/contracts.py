@@ -37,26 +37,106 @@ class RiskLevel(str, Enum):
     L3 = "L3"
 
 
+# Sentinels for "no identity was supplied". They are deliberately not plausible
+# tenant/user names: a bare SecurityContext() must never alias a real tenant's
+# data, so these values are recognisable and are refused at the tool-dispatch
+# gate rather than silently scoping a query to some default tenant.
+UNSCOPED_TENANT_ID = "__unscoped__"
+ANONYMOUS_USER_ID = "__anonymous__"
+
+
 class SecurityContext(BaseModel):
     """
     Gateway-injected immutable security context.
     Strictly isolated from LLM prompt hallucination to prevent tenant tampering.
     """
-    tenant_id: str = Field(default="default_tenant", description="租户标识符")
-    user_id: str = Field(default="anonymous_user", description="操作用户 ID")
+    tenant_id: str = Field(default=UNSCOPED_TENANT_ID, description="租户标识符")
+    user_id: str = Field(default=ANONYMOUS_USER_ID, description="操作用户 ID")
     roles: List[str] = Field(default_factory=lambda: ["user"], description="用户角色列表")
+    role: str = Field(
+        default="GUEST",
+        description="规范化主角色 (ADMIN/VET/TECHNICIAN/FARMER/GUEST)，RBAC 授权以此为准",
+    )
+    channel: str = Field(default="web", description="请求来源渠道: web, qq, voice, api")
+    permissions: List[str] = Field(default_factory=list, description="细粒度权限列表")
+    is_verified: bool = Field(
+        default=False,
+        description="身份是否经签名 Token 验证（dev_insecure_headers 模式下为 False）",
+    )
     request_id: Optional[str] = Field(default=None, description="全局调用链路请求 ID")
     client_ip: Optional[str] = Field(default=None, description="客户端源 IP")
     metadata: Dict[str, Any] = Field(default_factory=dict, description="额外上下文元数据")
 
     model_config = ConfigDict(extra="ignore")
 
+    def model_post_init(self, __context: Any) -> None:
+        """
+        Keep the legacy lowercase `roles` list and the canonical uppercase `role`
+        consistent, whichever one the caller supplied.
+
+        Previously `run_turn(role=...)` was silently discarded because no `role`
+        field existed, so every tool call was authorized as the default role.
+        """
+        canonical = (self.role or "").strip().upper()
+        # Distinguish "caller explicitly declared roles" from "field defaulted".
+        # Both leave roles == ["user"], but only the former is a declaration of
+        # identity; an undeclared context must fail closed to GUEST.
+        roles_declared = "roles" in self.model_fields_set
+
+        if canonical and canonical != "GUEST":
+            if not roles_declared:
+                object.__setattr__(self, "roles", [canonical.lower()])
+            object.__setattr__(self, "role", canonical)
+            return
+
+        if not roles_declared:
+            # Nothing declared at all: least privilege.
+            object.__setattr__(self, "role", "GUEST")
+            return
+
+        # Map the legacy lowercase vocabulary onto canonical RBAC roles.
+        alias = {
+            "admin": "ADMIN", "super_admin": "ADMIN", "farm_manager": "ADMIN",
+            "vet": "VET", "veterinarian": "VET",
+            "technician": "TECHNICIAN", "operator": "TECHNICIAN",
+            "farmer": "FARMER", "user": "FARMER",
+            "viewer": "GUEST", "guest": "GUEST",
+        }
+        for entry in self.roles:
+            mapped = alias.get(str(entry).strip().lower())
+            if mapped:
+                object.__setattr__(self, "role", mapped)
+                return
+        # Declared, but an unrecognized role name: do not trust it.
+        object.__setattr__(self, "role", "GUEST")
+
+    @property
+    def is_attributable(self) -> bool:
+        """
+        True when this context names a real principal in a real tenant.
+
+        Every tool call must be attributable: audit logs, tenant scoping and
+        approval tickets are all keyed on (tenant_id, user_id), so a call
+        carrying the anonymous sentinels cannot be safely executed or later
+        reconstructed. Checked at the dispatch gate in `ToolRegistry.execute()`.
+        """
+        return bool(
+            self.tenant_id
+            and self.user_id
+            and self.tenant_id != UNSCOPED_TENANT_ID
+            and self.user_id != ANONYMOUS_USER_ID
+        )
+
     def has_role(self, required_role: str) -> bool:
         """Check if user has a required role"""
-        return required_role in self.roles or "admin" in self.roles or "super_admin" in self.roles
+        if required_role in self.roles or "admin" in self.roles or "super_admin" in self.roles:
+            return True
+        return self.role.upper() in {str(required_role).upper(), "ADMIN"}
 
     def is_admin(self) -> bool:
         """Check if context belongs to an admin"""
+        if self.role.upper() == "ADMIN":
+            return True
         return any(r in ["admin", "super_admin", "farm_manager"] for r in self.roles)
 
 

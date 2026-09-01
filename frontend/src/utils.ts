@@ -32,10 +32,21 @@ const http: AxiosInstance = axios.create({
   },
 });
 
+/** 令牌在 localStorage 中的键名，与 backend/frontend-sdk 保持一致。 */
+export const AUTH_TOKEN_KEY = 'auth_token';
+
 // 请求拦截器
 http.interceptors.request.use(
   (config: InternalAxiosRequestConfig) => {
-    // 强制携带租户 ID 保证数据隔离 (根据工程记忆要求)
+    // 认证凭证：登录后由 /auth/login 签发并存入 localStorage。
+    const token = localStorage.getItem(AUTH_TOKEN_KEY);
+    if (token) {
+      config.headers['Authorization'] = `Bearer ${token}`;
+    }
+
+    // X-User-ID 仅在后端跑 dev_insecure_headers 模式时才被采纳，严格 JWT 模式下
+    // 会被忽略。保留它是为了本地开发不必先登录；它<b>不是</b>隔离依据——
+    // 真正的租户来自令牌里的 tid 声明，前端改这个头没有任何作用。
     config.headers['X-User-ID'] = localStorage.getItem('user_id') || 'demo_user';
     return config;
   },
@@ -74,6 +85,18 @@ http.interceptors.response.use(
     switch (status) {
       case 400:
         message = '请求参数错误';
+        break;
+      case 401:
+        // 令牌缺失、过期或签名无效。清掉本地凭证，否则界面会带着一枚
+        // 已经不被接受的令牌反复重试，每次都得到同样的 401。
+        localStorage.removeItem(AUTH_TOKEN_KEY);
+        localStorage.removeItem('user_info');
+        message = '登录状态已失效，请重新登录';
+        break;
+      case 403:
+        // 与 401 区分开：这是"身份有效但权限不足"，重新登录并不能解决，
+        // 把它也说成"请重新登录"会让用户困在无效的重试里。
+        message = '当前账号无权执行该操作';
         break;
       case 404:
         message = '接口请求地址不存在';

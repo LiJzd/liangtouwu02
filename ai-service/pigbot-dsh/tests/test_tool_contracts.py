@@ -18,6 +18,8 @@ import json
 import os
 import sys
 import time
+from unittest.mock import AsyncMock, patch
+
 import pytest
 from jsonschema import Draft7Validator
 
@@ -87,9 +89,14 @@ except ImportError:
 
 
 @pytest.fixture
-def fresh_registry():
-    """Create a clean ToolRegistry populated with the 8 default tools"""
-    registry = ToolRegistry()
+def fresh_registry(admin_principal):
+    """
+    Create a clean ToolRegistry populated with the 8 default tools.
+
+    Acts as an ADMIN so every risk tier is reachable; tests that assert
+    authorization behaviour pass their own SecurityContext to execute().
+    """
+    registry = ToolRegistry(default_security_context=admin_principal)
     register_all_default_tools(registry)
     return registry
 
@@ -357,7 +364,7 @@ class TestIotApprovalHardGate:
                 "action": "SWITCH_ON",
                 "params": {"speed_percent": 100},
             },
-            SecurityContext(tenant_id="farm_01", user_id="operator_01"),
+            SecurityContext(tenant_id="farm_01", user_id="operator_01", roles=["operator"]),
         )
         # Must be suspended with requires_approval=True
         assert result.success is False
@@ -370,17 +377,26 @@ class TestIotApprovalHardGate:
         assert "expires_at" in result.approval_ticket
 
     @pytest.mark.asyncio
-    async def test_iot_control_success_with_valid_approval_token(self, fresh_registry):
-        result = await fresh_registry.execute(
-            "control_iot_device",
-            {
-                "device_id": "ESP32_Fan_Gateway",
-                "action": "SWITCH_ON",
-                "params": {"speed_percent": 80},
-                "approval_token": "AUTH_APPROVED_TICKET_123456",
-            },
-            SecurityContext(tenant_id="farm_01", user_id="admin_01", roles=["admin"]),
-        )
+    async def test_iot_control_success_with_valid_approval_token(
+        self, fresh_registry, execute_with_approval
+    ):
+        # The serial port must be mocked: this test is about the approval flow,
+        # and the tool now reports a genuine failure when COM11 is absent instead
+        # of fabricating an acknowledgement.
+        with patch(
+            "v1.logic.iot_controller.IoTManager.send_command", new_callable=AsyncMock
+        ) as mock_send:
+            mock_send.return_value = True
+            result = await execute_with_approval(
+                fresh_registry,
+                "control_iot_device",
+                {
+                    "device_id": "ESP32_Fan_Gateway",
+                    "action": "SWITCH_ON",
+                    "params": {"speed_percent": 80},
+                },
+                context=SecurityContext(tenant_id="farm_01", user_id="admin_01", roles=["admin"]),
+            )
         assert result.success is True
         assert result.requires_approval is False
         assert result.data["execution_status"] == "SUCCESS"
@@ -396,8 +412,8 @@ class TestResilienceAndReliability:
     """Test timeout enforcement, exponential retry backoff, and circuit breaking"""
 
     @pytest.mark.asyncio
-    async def test_tool_timeout_enforcement(self):
-        registry = ToolRegistry()
+    async def test_tool_timeout_enforcement(self, admin_principal):
+        registry = ToolRegistry(default_security_context=admin_principal)
 
         @registry.tool(
             name="slow_testing_tool",
@@ -418,8 +434,8 @@ class TestResilienceAndReliability:
         assert duration < 0.3, f"Timeout took too long: {duration}s"
 
     @pytest.mark.asyncio
-    async def test_tool_retry_success_after_transient_failure(self):
-        registry = ToolRegistry()
+    async def test_tool_retry_success_after_transient_failure(self, admin_principal):
+        registry = ToolRegistry(default_security_context=admin_principal)
         attempt_counter = 0
 
         @registry.tool(
@@ -445,8 +461,8 @@ class TestResilienceAndReliability:
         assert len(call_events) == 3
 
     @pytest.mark.asyncio
-    async def test_circuit_breaker_tripping_and_reset(self):
-        registry = ToolRegistry()
+    async def test_circuit_breaker_tripping_and_reset(self, admin_principal):
+        registry = ToolRegistry(default_security_context=admin_principal)
 
         @registry.tool(
             name="broken_service_tool",

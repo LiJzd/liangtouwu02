@@ -60,6 +60,16 @@
             <artifactId>h2</artifactId>
             <scope>runtime</scope>
         </dependency>
+        <!--
+          此前 app 模块完全没有测试依赖，因此"整个应用能否正常启动"从未被验证过：
+          即使安全过滤链配错导致上下文无法加载，也要等到手工 mvn spring-boot:run
+          时才会暴露。ApplicationContextSmokeTest 需要它。
+        -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
     <build>
         <plugins>

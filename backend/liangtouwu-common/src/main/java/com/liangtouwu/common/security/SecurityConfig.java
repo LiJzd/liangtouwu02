@@ -1,8 +1,12 @@
 package com.liangtouwu.common.security;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.security.config.Customizer;
+import org.springframework.core.env.Environment;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -10,25 +14,130 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+import java.util.Arrays;
 import java.util.List;
 
 /**
- * Spring Security 安全配置类
+ * Spring Security 安全配置
  * =====================================
- * 本类负责定义系统的整体访问安全策略，包括密码加密方式、跨域资源共享 (CORS) 规则、
- * 以及 HTTP 请求的鉴权拦截控制。
+ *
+ * <h3>相对历史实现修正的问题</h3>
+ * <ul>
+ *   <li><b>{@code .anyRequest().permitAll()} 已移除。</b>此前所有业务接口对
+ *       任何人开放，包括批量删除告警、注入模拟告警、TTS 合成等。所谓"演示阶段"
+ *       的注释与真实部署之间没有任何机制隔开。</li>
+ *   <li><b>CORS 白名单改为配置项。</b>此前 localhost 的四个来源被硬编码进代码，
+ *       生产部署时既无法收紧、也无法为真实域名放开。</li>
+ *   <li><b>{@code frameOptions} 由完全禁用改为 sameOrigin。</b>此前任意站点都能把
+ *       本系统页面嵌入 iframe，配合 {@code allowCredentials} 即构成点击劫持面。</li>
+ * </ul>
+ *
+ * <h3>路径前缀说明</h3>
+ * {@code server.servlet.context-path=/api} 由容器剥离，因此下面的匹配式不含
+ * {@code /api} 前缀：浏览器请求 {@code /api/auth/login}，此处写 {@code /auth/login}。
  */
 @Configuration
 @EnableWebSecurity
+@EnableConfigurationProperties(AuthProperties.class)
 public class SecurityConfig {
 
+    private static final Logger log = LoggerFactory.getLogger(SecurityConfig.class);
+
+    /** 无需认证即可访问的路径。 */
+    private static final String[] PUBLIC_PATHS = {
+            // 登录接口自身不可要求先持有令牌。
+            "/auth/login",
+            // 存活探针：必须廉价且无条件，否则依赖抖动会引发重启风暴。
+            "/actuator/health",
+            "/actuator/health/**",
+            "/inspection/health",
+    };
+
     /**
-     * 定义密码哈希算法
-     * 采用标准的 BCrypt 算法，确保数据库中存储的是不可逆的密码密文。
+     * 仅管理员可访问的路径。
+     *
+     * <p>判断依据是"误用或滥用的后果"，而非"是否属于管理功能"：
+     * 批量/全量删除告警不可撤销，注入模拟告警会污染真实告警记录并可能触发
+     * 现场处置动作。
+     */
+    private static final String[] ADMIN_ONLY_PATHS = {
+            "/alerts/all",
+            "/alerts/batch",
+    };
+
+    private final AuthProperties authProperties;
+    private final JwtAuthenticationFilter jwtAuthenticationFilter;
+    private final JsonAuthenticationEntryPoint authenticationEntryPoint;
+    private final JsonAccessDeniedHandler accessDeniedHandler;
+    private final Environment environment;
+
+    public SecurityConfig(AuthProperties authProperties,
+                          JwtAuthenticationFilter jwtAuthenticationFilter,
+                          JsonAuthenticationEntryPoint authenticationEntryPoint,
+                          JsonAccessDeniedHandler accessDeniedHandler,
+                          Environment environment) {
+        this.authProperties = authProperties;
+        this.jwtAuthenticationFilter = jwtAuthenticationFilter;
+        this.authenticationEntryPoint = authenticationEntryPoint;
+        this.accessDeniedHandler = accessDeniedHandler;
+        this.environment = environment;
+        validateConfiguration();
+    }
+
+    /** 生产 Profile 是否激活。 */
+    private boolean isProduction() {
+        return Arrays.stream(environment.getActiveProfiles())
+                .anyMatch(profile -> "prod".equalsIgnoreCase(profile)
+                        || "production".equalsIgnoreCase(profile));
+    }
+
+    /**
+     * 启动期配置校验。
+     *
+     * <p>这些问题必须让服务<b>启动失败</b>：一个"带着不安全配置正常运行"的服务，
+     * 比一个起不来的服务危险得多——前者没人会去看日志。
+     */
+    private void validateConfiguration() {
+        boolean production = isProduction();
+
+        if (authProperties.isDevInsecureHeaderMode()) {
+            if (production) {
+                throw new AuthConfigurationException(
+                        "liangtouwu.auth.mode=dev_insecure_headers 在生产 Profile 下被禁止："
+                        + "该模式直接信任调用方自述的 X-User-ID 请求头，等于没有认证。");
+            }
+            log.warn("========================================================");
+            log.warn("[AUTH][INSECURE] 当前为 dev_insecure_headers 模式：");
+            log.warn("[AUTH][INSECURE] 身份来自调用方自述的 X-User-ID 请求头，未经任何校验。");
+            log.warn("[AUTH][INSECURE] 仅供本地开发；生产环境请设为 liangtouwu.auth.mode=jwt。");
+            log.warn("========================================================");
+        }
+
+        List<String> origins = authProperties.getCors().getAllowedOrigins();
+        if (production && (origins == null || origins.isEmpty())) {
+            throw new AuthConfigurationException(
+                    "生产环境必须显式配置 liangtouwu.auth.cors.allowed-origins："
+                    + "留空过去会回退到硬编码的 localhost 列表，对真实部署既不可用也不安全。");
+        }
+        if (origins != null && origins.contains("*") && authProperties.getCors().isAllowCredentials()) {
+            // 浏览器本身也会拒绝这一组合，但在启动期就说清楚，比让它变成一个
+            // 难以定位的前端 CORS 报错要好。
+            throw new AuthConfigurationException(
+                    "liangtouwu.auth.cors.allowed-origins 不可为 '*' 且同时开启 allow-credentials："
+                    + "该组合会让任意站点都能携带凭证调用本服务。");
+        }
+    }
+
+    /**
+     * 密码哈希算法。
+     *
+     * <p>BCrypt，成本因子取 Spring 默认的 10（约 46ms/次，可抵御离线爆破，
+     * 同时不至于让登录接口本身成为可被打满的资源）。
      */
     @Bean
     public PasswordEncoder passwordEncoder() {
@@ -36,25 +145,30 @@ public class SecurityConfig {
     }
 
     /**
-     * 跨域资源共享 (CORS) 全局配置
-     * 允许前端 (Vite/Vue, 通常端口为 5173 或 3000) 跨域调用后端 API。
+     * 跨域配置。
+     *
+     * <p>来源域一律来自配置。开发环境留空时回退到本地前端端口以免影响日常开发，
+     * 但该回退在生产 Profile 下已被 {@link #validateConfiguration()} 提前拦死。
      */
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
-        // 设置允许的来源域
-        configuration.setAllowedOrigins(List.of(
-                "http://localhost:5173",
-                "http://127.0.0.1:5173",
-                "http://localhost:3000",
-                "http://127.0.0.1:3000"
-        ));
-        // 设置允许的 HTTP 方法
+
+        List<String> origins = authProperties.getCors().getAllowedOrigins();
+        if (origins == null || origins.isEmpty()) {
+            origins = List.of(
+                    "http://localhost:5173", "http://127.0.0.1:5173",
+                    "http://localhost:3000", "http://127.0.0.1:3000");
+            log.warn("[CORS] 未配置 allowed-origins，开发环境回退到本地前端端口: {}", origins);
+        }
+        configuration.setAllowedOrigins(origins);
+
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));
-        // 允许所有 Header，但显式暴露 Authorization 头部供前端读取 Token
+        // 请求头保持宽松：预检响应中的 allowed-headers 不构成信任边界，真正的
+        // 边界是 allowed-origins 与令牌校验。
         configuration.setAllowedHeaders(List.of("*"));
         configuration.setExposedHeaders(List.of("Authorization"));
-        configuration.setAllowCredentials(true); // 允许携带 Cookie
+        configuration.setAllowCredentials(authProperties.getCors().isAllowCredentials());
         configuration.setMaxAge(3600L);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
@@ -62,28 +176,36 @@ public class SecurityConfig {
         return source;
     }
 
-    /**
-     * HTTP 安全过滤链配置
-     */
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
-                // 禁用 CSRF 防护 (前后端分离架构中通常使用 Token 代替 Cookie 验证，可安全禁用)
+                // 无状态 Token 认证，不使用 Cookie 会话，故 CSRF 防护不适用。
                 .csrf(AbstractHttpConfigurer::disable)
-                // 应用上方定义的 CORS 配置
-                .cors(Customizer.withDefaults())
-                // 定义鉴权规则
-                .authorizeHttpRequests(auth -> auth
-                        // ⚠️ 警告：当前项目处于开发/演示阶段，已放开所有请求权限 (anyRequest().permitAll())
-                        // 在生产环境下，应对业务接口应用 .authenticated() 或具体角色校验。
-                        .anyRequest().permitAll()
-                )
-                // 配置会话管理：完全无状态 (STATELESS)，不使用 HttpSession 存储安全上下文
+                .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .sessionManagement(session -> session
-                        .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
-                )
-                // 禁用 X-Frame-Options 头部限制，允许页面被 iframe 嵌套 (如管理大屏集成)
-                .headers(headers -> headers.frameOptions(frameOptions -> frameOptions.disable()));
+                        .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(auth -> auth
+                        // 预检请求不携带凭证，由 CORS 过滤器应答。
+                        .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                        .requestMatchers(PUBLIC_PATHS).permitAll()
+                        .requestMatchers(HttpMethod.DELETE, ADMIN_ONLY_PATHS).hasRole(Roles.ADMIN)
+                        // 注入模拟告警会污染真实告警数据，限于管理员与技术员。
+                        .requestMatchers("/alerts/simulate/**", "/alerts/simulate")
+                            .hasAnyRole(Roles.ADMIN, Roles.TECHNICIAN)
+                        // 兜底：未显式列出的一切请求都需要已认证身份。
+                        // 顺序很重要——这一条必须留在最后。
+                        .anyRequest().authenticated())
+                .exceptionHandling(handling -> handling
+                        .authenticationEntryPoint(authenticationEntryPoint)
+                        .accessDeniedHandler(accessDeniedHandler))
+                // 由完全禁用改为 sameOrigin：同源页面（如管理大屏）仍可嵌套，
+                // 外部站点不再能把本系统嵌入 iframe。
+                .headers(headers -> headers.frameOptions(
+                        frameOptions -> frameOptions.sameOrigin()))
+                .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
+
+        log.info("[SECURITY] 过滤链已启用: mode={} 生产={} 公开路径={}",
+                authProperties.getMode(), isProduction(), PUBLIC_PATHS.length);
 
         return http.build();
     }

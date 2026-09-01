@@ -29,11 +29,15 @@ try:
     from .security.approval_gate import (
         global_approval_gate,
         ApprovalReceipt,
+        ApprovalStatus,
         InvalidTicketError,
         TicketExpiredError,
         InvalidReceiptError,
         ApprovalGateError,
+        UnauthorizedApproverError,
     )
+    from .tools.contracts import SecurityContext
+    from .tools.registry import global_tool_registry
     from .adapters.sse_adapter import SSEStreamEncoder, build_sse_response_stream, format_sse_chunk, SSEEvent
     from .adapters.router import normalize_incoming_request
 except (ImportError, ValueError):
@@ -48,11 +52,15 @@ except (ImportError, ValueError):
     from security.approval_gate import (
         global_approval_gate,
         ApprovalReceipt,
+        ApprovalStatus,
         InvalidTicketError,
         TicketExpiredError,
         InvalidReceiptError,
         ApprovalGateError,
+        UnauthorizedApproverError,
     )
+    from tools.contracts import SecurityContext
+    from tools.registry import global_tool_registry
     from adapters.sse_adapter import SSEStreamEncoder, build_sse_response_stream, format_sse_chunk, SSEEvent
     from adapters.router import normalize_incoming_request
 
@@ -205,24 +213,107 @@ async def dsh_confirm_approval(request: Request, body: ApprovalConfirmRequest):
         return JSONResponse(status_code=401, content={"message": str(e)})
 
     try:
+        # 1. Record the human decision. The gate checks that this approver is
+        #    entitled to decide this ticket: right role, same tenant, and (when
+        #    the two-person rule is on) not the requester themselves.
         receipt = global_approval_gate.generate_receipt(
             ticket_id=body.ticket_id,
             approver_user_id=sec_context.user_id,
             granted=body.granted,
             reason=body.reason,
+            approver_role=sec_context.role,
+            approver_tenant_id=sec_context.tenant_id,
         )
-        consumed_ticket = global_approval_gate.validate_and_consume(receipt)
-        
-        # Execute actual IoT hardware action if granted
-        return {
-            "success": True,
-            "message": "Approval verified and action authorized.",
-            "ticket_id": consumed_ticket.ticket_id,
-            "status": consumed_ticket.status.value,
-        }
+    except UnauthorizedApproverError as e:
+        logger.warning(
+            "[APPROVAL DENIED] approver=%s tenant=%s ticket=%s: %s",
+            sec_context.user_id, sec_context.tenant_id, body.ticket_id, e,
+        )
+        return JSONResponse(
+            status_code=status.HTTP_403_FORBIDDEN,
+            content={"success": False, "error": str(e)},
+        )
     except (InvalidTicketError, TicketExpiredError, InvalidReceiptError, ApprovalGateError) as e:
         logger.warning(f"[APPROVAL FAILED] {e}")
         return JSONResponse(
             status_code=status.HTTP_403_FORBIDDEN,
             content={"success": False, "error": str(e)},
         )
+
+    ticket = global_approval_gate.store.get(body.ticket_id)
+
+    if not body.granted:
+        return {
+            "success": True,
+            "message": "Approval rejected. No action was executed.",
+            "ticket_id": body.ticket_id,
+            "status": ApprovalStatus.REJECTED.value,
+            "executed": False,
+        }
+
+    # 2. Execute the approved action.
+    #
+    # This endpoint previously called `validate_and_consume()` and returned
+    # "action authorized" without running anything — which both spent the
+    # ticket's single use and left the operator believing the hardware had
+    # moved. The approval is only meaningful if it actuates.
+    approval_token = global_approval_gate.issue_token(receipt)
+    try:
+        result = await global_tool_registry.execute(
+            tool_name=ticket.action,
+            arguments={**ticket.parameters, "approval_token": approval_token},
+            context=SecurityContext(
+                tenant_id=ticket.tenant_id,
+                # Acts as the original requester, not the approver: the action was
+                # requested by them and the audit trail must show that, while the
+                # approver is recorded on the receipt.
+                user_id=ticket.user_id,
+                # The approver's role carries the authority for this execution.
+                # `TenantSecurityContext` exposes only the canonical `role`; the
+                # legacy `roles` list is derived from it.
+                role=sec_context.role,
+                permissions=list(sec_context.permissions or []),
+                channel=sec_context.channel,
+                is_verified=sec_context.is_verified,
+            ),
+        )
+    except Exception as exc:  # pragma: no cover - defensive
+        logger.exception("[APPROVAL EXECUTE] Unhandled error for ticket %s", body.ticket_id)
+        return JSONResponse(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            content={
+                "success": False,
+                "error": f"Approved action failed to execute: {exc}",
+                "ticket_id": body.ticket_id,
+                "executed": False,
+            },
+        )
+
+    if not result.success:
+        logger.warning(
+            "[APPROVAL EXECUTE] ticket=%s tool=%s failed: %s (%s)",
+            body.ticket_id, ticket.action, result.error_message, result.error_code,
+        )
+        return JSONResponse(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            content={
+                "success": False,
+                "error": result.error_message,
+                "error_code": result.error_code,
+                "ticket_id": body.ticket_id,
+                "executed": False,
+            },
+        )
+
+    logger.info(
+        "[APPROVAL EXECUTE] ticket=%s tool=%s executed by approver=%s",
+        body.ticket_id, ticket.action, sec_context.user_id,
+    )
+    return {
+        "success": True,
+        "message": "Approval verified and action executed.",
+        "ticket_id": body.ticket_id,
+        "status": ApprovalStatus.CONSUMED.value,
+        "executed": True,
+        "result": result.data,
+    }

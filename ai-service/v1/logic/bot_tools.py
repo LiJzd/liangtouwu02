@@ -70,6 +70,54 @@ def get_cached_image(image_key: str) -> Optional[str]:
 JAVA_API_BASE_URL = os.getenv("JAVA_API_BASE_URL", "http://localhost:8080")
 JAVA_API_TIMEOUT = 30.0  # 超时时间（秒）
 
+# 服务账号身份：AI 服务以自身名义调用 Java 后端，而非冒用某个终端用户。
+# 审计日志里能据此区分"农户在界面上查询"与"智能体自动查询"。
+_SERVICE_ACCOUNT_ID = os.getenv("AI_SERVICE_ACCOUNT_ID", "svc_ai_service")
+# 只读工具不需要写权限，取最低够用的角色。
+_SERVICE_ACCOUNT_ROLE = os.getenv("AI_SERVICE_ACCOUNT_ROLE", "TECHNICIAN")
+
+# 默认租户：仅在调用方未透传租户时兜底。
+# 长期目标是让每个工具都从会话上下文拿到真实租户，见下方 TODO。
+DEFAULT_TENANT_ID = os.getenv("AI_DEFAULT_TENANT_ID", "demo_user_001")
+
+
+def _java_api_headers(tenant_id: str) -> Dict[str, str]:
+    """
+    构造调用 Java 后端所需的请求头。
+
+    Java 端启用严格 JWT 模式后，仅带 ``X-User-ID`` 的请求会一律得到 401——
+    该请求头表达的是"调用方自述身份"，任何人都能改写，因此不再被接受。
+    这里改为签发一枚服务账号令牌，与 Java 侧共用同一套声明契约
+    （``sub`` / ``tid`` / ``role``）。
+
+    签名密钥未配置时退回到旧的自述请求头：Java 的 dev Profile 仍跑在
+    ``dev_insecure_headers`` 模式下，本地开发无需先配密钥。生产环境两侧都必须
+    配置密钥，缺失时 Java 端会直接拒绝启动，不存在"静默降级"的窗口。
+    """
+    headers = {"Content-Type": "application/json"}
+
+    # pigbot-dsh 目录名含连字符，不能作为包名直接 import，按路径挂载。
+    _dsh_dir = os.path.join(_BASE_DIR, "pigbot-dsh")
+    if _dsh_dir not in sys.path:
+        sys.path.insert(0, _dsh_dir)
+
+    try:
+        from security.auth import mint_token
+
+        token = mint_token(
+            user_id=_SERVICE_ACCOUNT_ID,
+            tenant_id=tenant_id,
+            role=_SERVICE_ACCOUNT_ROLE,
+            channel="ai_service",
+            ttl_seconds=300,  # 单次调用即用即弃，无需长有效期
+        )
+        headers["Authorization"] = f"Bearer {token}"
+    except Exception:
+        # 未配置密钥（或 DSH 模块不可用）时的开发态退路。
+        headers["X-User-ID"] = tenant_id
+
+    return headers
+
 
 # ============================================================
 # 工具注册系统核心数据结构
@@ -274,14 +322,16 @@ async def tool_list_pigs(arg: str) -> str:
     limit = _coerce_int(data.get("limit"), 50) if isinstance(data, dict) else 50
     abnormal_only = data.get("abnormal_only", False) if isinstance(data, dict) else False
     
-    # TODO: 从上下文获取真实 user_id（当前使用演示值）
-    user_id = "demo_user_001"
+    # TODO: 从会话上下文取真实租户。目前所有工具都落在同一个默认租户上，
+    #       意味着多租户隔离在 AI 侧尚未真正生效——Java 侧会按令牌里的 tid
+    #       过滤，而这里签发的 tid 是同一个值。
+    user_id = DEFAULT_TENANT_ID
     
     try:
         async with httpx.AsyncClient(timeout=JAVA_API_TIMEOUT) as client:
             response = await client.post(
                 f"{JAVA_API_BASE_URL}/api/v1/ai-tool/pigs/list",
-                headers={"X-User-ID": user_id, "Content-Type": "application/json"},
+                headers=_java_api_headers(user_id),
                 json={"limit": limit, "abnormalOnly": abnormal_only}
             )
             response.raise_for_status()
@@ -332,14 +382,16 @@ async def tool_get_pig_info_by_id(arg: str) -> str:
     if not pig_id:
         return "用法: 调用 get_pig_info_by_id pig_id=XXX"
     
-    # TODO: 从上下文获取真实 user_id（当前使用演示值）
-    user_id = "demo_user_001"
+    # TODO: 从会话上下文取真实租户。目前所有工具都落在同一个默认租户上，
+    #       意味着多租户隔离在 AI 侧尚未真正生效——Java 侧会按令牌里的 tid
+    #       过滤，而这里签发的 tid 是同一个值。
+    user_id = DEFAULT_TENANT_ID
     
     try:
         async with httpx.AsyncClient(timeout=JAVA_API_TIMEOUT) as client:
             response = await client.post(
                 f"{JAVA_API_BASE_URL}/api/v1/ai-tool/pigs/info",
-                headers={"X-User-ID": user_id, "Content-Type": "application/json"},
+                headers=_java_api_headers(user_id),
                 json={"pigId": str(pig_id), "includeLifecycle": include_lifecycle}
             )
             response.raise_for_status()
@@ -444,7 +496,7 @@ async def tool_query_env_status(arg: str) -> str:
         async with httpx.AsyncClient(timeout=JAVA_API_TIMEOUT) as client:
             response = await client.post(
                 f"{JAVA_API_BASE_URL}/api/v1/ai-tool/farm/stats",
-                headers={"X-User-ID": "demo_user_001", "Content-Type": "application/json"},
+                headers=_java_api_headers(DEFAULT_TENANT_ID),
                 json={}
             )
             if response.status_code == 200:
@@ -681,7 +733,7 @@ async def tool_query_pig_health_records(arg: str) -> str:
     if not pig_id:
         pig_id = (arg or "").strip() if not abnormal_only else None
 
-    user_id = "demo_user_001"
+    user_id = DEFAULT_TENANT_ID
 
     # 查询单只猪的完整档案
     if pig_id:
@@ -689,7 +741,7 @@ async def tool_query_pig_health_records(arg: str) -> str:
             async with httpx.AsyncClient(timeout=JAVA_API_TIMEOUT) as client:
                 response = await client.post(
                     f"{JAVA_API_BASE_URL}/api/v1/ai-tool/pigs/info",
-                    headers={"X-User-ID": user_id, "Content-Type": "application/json"},
+                    headers=_java_api_headers(user_id),
                     json={"pigId": str(pig_id), "includeLifecycle": True}
                 )
                 if response.status_code == 200:
@@ -727,7 +779,7 @@ async def tool_query_pig_health_records(arg: str) -> str:
         async with httpx.AsyncClient(timeout=JAVA_API_TIMEOUT) as client:
             response = await client.post(
                 f"{JAVA_API_BASE_URL}/api/v1/ai-tool/pigs/abnormal",
-                headers={"X-User-ID": user_id, "Content-Type": "application/json"},
+                headers=_java_api_headers(user_id),
                 json={"threshold": threshold, "limit": 20}
             )
             if response.status_code == 200:
@@ -860,14 +912,16 @@ async def tool_get_abnormal_pigs(arg: str) -> str:
     threshold = _coerce_int(data.get("threshold"), 60) if isinstance(data, dict) else 60
     limit = _coerce_int(data.get("limit"), 20) if isinstance(data, dict) else 20
     
-    # TODO: 从上下文获取真实 user_id（当前使用演示值）
-    user_id = "demo_user_001"
+    # TODO: 从会话上下文取真实租户。目前所有工具都落在同一个默认租户上，
+    #       意味着多租户隔离在 AI 侧尚未真正生效——Java 侧会按令牌里的 tid
+    #       过滤，而这里签发的 tid 是同一个值。
+    user_id = DEFAULT_TENANT_ID
     
     try:
         async with httpx.AsyncClient(timeout=JAVA_API_TIMEOUT) as client:
             response = await client.post(
                 f"{JAVA_API_BASE_URL}/api/v1/ai-tool/pigs/abnormal",
-                headers={"X-User-ID": user_id, "Content-Type": "application/json"},
+                headers=_java_api_headers(user_id),
                 json={"threshold": threshold, "limit": limit}
             )
             response.raise_for_status()
@@ -893,14 +947,16 @@ async def tool_get_farm_stats(arg: str) -> str:
     
     注意：需要从上下文获取 user_id
     """
-    # TODO: 从上下文获取真实 user_id（当前使用演示值）
-    user_id = "demo_user_001"
+    # TODO: 从会话上下文取真实租户。目前所有工具都落在同一个默认租户上，
+    #       意味着多租户隔离在 AI 侧尚未真正生效——Java 侧会按令牌里的 tid
+    #       过滤，而这里签发的 tid 是同一个值。
+    user_id = DEFAULT_TENANT_ID
     
     try:
         async with httpx.AsyncClient(timeout=JAVA_API_TIMEOUT) as client:
             response = await client.post(
                 f"{JAVA_API_BASE_URL}/api/v1/ai-tool/farm/stats",
-                headers={"X-User-ID": user_id, "Content-Type": "application/json"},
+                headers=_java_api_headers(user_id),
                 json={}
             )
             response.raise_for_status()
@@ -934,19 +990,23 @@ async def tool_publish_alert(arg: str) -> str:
         "timestamp": data.get("timestamp") or datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "announcementText": data.get("announcementText") or data.get("announcement_text"),
     }
-    user_id = str(data.get("user_id") or "agent_system")
-    
+    # 告警写入哪个租户的数据由调用方指定；缺省时落到默认租户而非 "agent_system"
+    # 那类行为者标识——后者不是租户号，会写出一条谁都查不到的孤立告警。
+    tenant_id = str(data.get("user_id") or data.get("tenant_id") or DEFAULT_TENANT_ID)
+
     import logging
     logger = logging.getLogger("bot_tools")
-    
+
     url = f"{JAVA_API_BASE_URL}/api/v1/ai-tool/alerts/publish"
     logger.info(f"🚀 [Publishing Alert] URL: {url}, Content: {payload.get('announcementText')}")
 
     try:
         async with httpx.AsyncClient(timeout=JAVA_API_TIMEOUT) as client:
-            headers = {"X-User-ID": user_id, "Content-Type": "application/json"}
-            logger.debug(f"[Publishing Alert] Headers: {headers}, Payload: {payload}")
-            
+            headers = _java_api_headers(tenant_id)
+            # 只记录租户与载荷：headers 里含 Authorization 承载令牌，
+            # 打进日志等于把可重放的凭证写到磁盘上。
+            logger.debug(f"[Publishing Alert] tenant={tenant_id}, Payload: {payload}")
+
             response = await client.post(
                 url,
                 headers=headers,

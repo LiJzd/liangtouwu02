@@ -11,12 +11,14 @@ CREATE TABLE IF NOT EXISTS daily_briefings (
 CREATE TABLE IF NOT EXISTS sys_user (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     username VARCHAR(50) NOT NULL UNIQUE,
-    password VARCHAR(100) NOT NULL,
+    password VARCHAR(100) NOT NULL COMMENT 'BCrypt 密文，禁止明文',
     nickname VARCHAR(50),
     email VARCHAR(100),
     phone VARCHAR(20),
     avatar VARCHAR(255),
-    status CHAR(1) DEFAULT '0',
+    status CHAR(1) DEFAULT '0' COMMENT '0=正常，其他值禁止登录',
+    role VARCHAR(20) NOT NULL DEFAULT 'GUEST' COMMENT 'ADMIN/VET/TECHNICIAN/FARMER/GUEST',
+    tenant_id VARCHAR(64) NOT NULL DEFAULT 'tenant_default' COMMENT '所属猪场，多租户隔离依据',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 );
@@ -41,6 +43,9 @@ CREATE TABLE IF NOT EXISTS alert (
     type VARCHAR(50) COMMENT '报警类型',
     risk VARCHAR(20) COMMENT '风险等级 (Low, Medium, High, Critical)',
     timestamp VARCHAR(50) COMMENT '报警时间戳',
+    -- 见迁移 003：此列被 AlertMapper 引用却从未在建表脚本中声明，
+    -- 导致 GET /alerts、GET /dashboard/stats、POST /alerts 在新建库上全部 500。
+    message VARCHAR(500) NULL COMMENT '告警描述；前缀"模拟告警"用于把演练数据排除在统计之外',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 

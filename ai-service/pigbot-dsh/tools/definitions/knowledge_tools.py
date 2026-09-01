@@ -17,13 +17,23 @@ from ..contracts import RiskLevel, SecurityContext, ToolContract
 
 logger = logging.getLogger("pigbot_dsh.knowledge_tools")
 
+# Which retrieval path produced the answer. Reported on every response so a
+# keyword-ranked or stub-corpus answer is never mistaken for a semantic hit
+# against the full library.
+MODE_VECTOR = "vector"
+MODE_KEYWORD = "keyword"
+MODE_STUB = "stub_corpus"
+
 
 class KnowledgeItem(BaseModel):
     """Retrieved Knowledge Chunk Item"""
     chunk_id: int = Field(..., description="切片索引编号")
     category: str = Field(..., description="知识类别，如品种特征、饲喂标准、科学数据集等")
     text: str = Field(..., description="知识切片详细文本内容")
-    score: float = Field(..., description="相似度得分或距离度量")
+    score: Optional[float] = Field(
+        default=None,
+        description="相似度得分或距离度量；检索器未提供时为 null（不得臆造置信度）",
+    )
 
     model_config = ConfigDict(extra="ignore")
 
@@ -49,6 +59,13 @@ class QueryLiangtouwuKnowledgeOutput(BaseModel):
     """Output schema for query_liangtouwu_knowledge"""
     results: List[KnowledgeItem] = Field(default_factory=list, description="检索命中的知识切片列表")
     total_hits: int = Field(..., ge=0, description="匹配到的知识条目总数")
+    retrieval_mode: str = Field(
+        default=MODE_VECTOR,
+        description=(
+            "检索路径：'vector' 语义向量检索；'keyword' 向量库不可用时的关键词降级检索；"
+            "'stub_corpus' 知识库缺失时的极简兜底语料（回答不完整）。"
+        ),
+    )
 
     model_config = ConfigDict(extra="ignore")
 
@@ -68,27 +85,52 @@ async def handle_query_liangtouwu_knowledge(
         raise ValueError("Parameter 'query_text' must not be empty")
 
     results: List[Dict[str, Any]] = []
+    retrieval_mode = MODE_VECTOR
 
     # 1. Try vector RAG query from pig_rag.liangtouwu_knowledge_rag
     try:
         from pig_rag.liangtouwu_knowledge_rag import query_liangtouwu_knowledge as rag_query
         rag_hits = rag_query(query_text=query_text, top_n=top_n)
         for hit in rag_hits:
+            raw_score = hit.get("score")
             results.append({
                 "chunk_id": int(hit.get("chunk_id", 0)),
                 "category": str(hit.get("category", "两头乌专属知识")),
                 "text": str(hit.get("text", "")),
-                "score": float(hit.get("score", 0.85)),
+                # A missing similarity score used to default to 0.85, inventing a
+                # confidence the retriever never reported. None means "unknown".
+                "score": float(raw_score) if raw_score is not None else None,
             })
     except Exception as e:
-        logger.debug(f"Chroma vector search skipped or encountered fallback: {e}")
+        # Was logger.debug, so a vector store that never came up looked identical
+        # to one returning no hits.
+        logger.warning(
+            "[RAG][VECTOR-UNAVAILABLE] Falling back to keyword matching: %s: %s",
+            type(e).__name__, e,
+        )
+        retrieval_mode = MODE_KEYWORD
 
-    # 2. Fallback deterministic text matching if vector RAG returns empty
+    # 2. Keyword matching over the same corpus when vector search is unavailable
+    #    or returns nothing.
+    #
+    #    Unlike the other read tools, this fallback is not fabricated data: it
+    #    searches the real knowledge chunks, just with a weaker ranking. It stays
+    #    enabled in live mode, but the response says which path answered so a
+    #    keyword-ranked answer is not mistaken for a semantic match.
     if not results:
+        if retrieval_mode == MODE_VECTOR:
+            retrieval_mode = MODE_KEYWORD
         try:
             from pig_rag.liangtouwu_knowledge_rag import LIANGTOUWU_KNOWLEDGE_CHUNKS
             chunks = LIANGTOUWU_KNOWLEDGE_CHUNKS
         except ImportError:
+            # Last-resort stub corpus: real domain text, but a fraction of the
+            # library, so an answer drawn from it must be marked as such.
+            logger.warning(
+                "[RAG][STUB-CORPUS] Knowledge library unavailable; answering from "
+                "a 3-chunk stub. Answers will be incomplete."
+            )
+            retrieval_mode = MODE_STUB
             chunks = [
                 "【金华两头乌品种品系与体型特征介绍】I系寿字头、II系川字头、III系老鼠头，肌内脂肪IMF≥4.0%，适于金华火腿加工。",
                 "【金华猪地方标准后备母猪饲养管理 DB3307/T 71—2018】5月龄开始强制限饲，6月龄体重严格控制在50kg左右，耐受粗纤维饲粮。",
@@ -135,6 +177,7 @@ async def handle_query_liangtouwu_knowledge(
     return QueryLiangtouwuKnowledgeOutput(
         results=output_items,
         total_hits=len(output_items),
+        retrieval_mode=retrieval_mode,
     ).model_dump()
 
 
