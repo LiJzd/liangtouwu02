@@ -25,10 +25,13 @@ INSERT INTO pig (id, user_id, score, issue, body_temp, activity_level, breed, ar
 INSERT INTO alert (id, pig_id, area, type, risk, timestamp) VALUES (1, 'PIG-001', '猪舍A', '发热', 'High', '2023-10-27 10:00:00') ON DUPLICATE KEY UPDATE pig_id=VALUES(pig_id), area=VALUES(area), type=VALUES(type), risk=VALUES(risk), timestamp=VALUES(timestamp);
 INSERT INTO alert (id, pig_id, area, type, risk, timestamp) VALUES (2, 'PIG-003', '猪舍A', '受伤', 'Medium', '2023-10-27 11:30:00') ON DUPLICATE KEY UPDATE pig_id=VALUES(pig_id), area=VALUES(area), type=VALUES(type), risk=VALUES(risk), timestamp=VALUES(timestamp);
 
--- ⚠️ 演示/测试种子账号。下面两个账号的 BCrypt 密文对应明文口令 "password"，
+-- ⚠️ 演示/测试种子账号（仅本地开发使用）
+--    明文口令（勿泄露到日志或文档）：
+--      admin: 7q5!XEn4M9O*mHwpbol#NfDR
+--      user:  p)^c64@.t-eM%/y=l51Y-]4V
 --    仅用于 H2 测试库 (application-test.yml 的 sql.init.mode=always)。
 --    dev/prod Profile 不加载本文件；生产库中若存在沿用该口令的账号，一律视为已泄露。
 -- 角色刻意分为 ADMIN 与 FARMER 两档，使 RBAC 规则在测试中真正被走到，
 -- 而不是所有账号都是管理员、于是任何越权都测不出来。
-INSERT INTO sys_user (username, password, nickname, status, role, tenant_id) VALUES ('admin', '$2a$10$eum/w4tVTlGovPGv8aL9ge6uhZWJo/MqcYcAYZTugjU17Rgym0Y8u', '管理员', '0', 'ADMIN', 'demo_user_001') ON DUPLICATE KEY UPDATE password=VALUES(password), nickname=VALUES(nickname), status=VALUES(status), role=VALUES(role), tenant_id=VALUES(tenant_id);
-INSERT INTO sys_user (username, password, nickname, status, role, tenant_id) VALUES ('user', '$2a$10$eum/w4tVTlGovPGv8aL9ge6uhZWJo/MqcYcAYZTugjU17Rgym0Y8u', '普通用户', '0', 'FARMER', 'demo_user_001') ON DUPLICATE KEY UPDATE password=VALUES(password), nickname=VALUES(nickname), status=VALUES(status), role=VALUES(role), tenant_id=VALUES(tenant_id);
+INSERT INTO sys_user (username, password, nickname, status, role, tenant_id) VALUES ('admin', '$2a$10$xWLN3cLoEWdXgjzSdAqFLOpbl0hCOgjfFm2obp8bW0oFzDCDZ75K.', '管理员', '0', 'ADMIN', 'demo_user_001') ON DUPLICATE KEY UPDATE password=VALUES(password), nickname=VALUES(nickname), status=VALUES(status), role=VALUES(role), tenant_id=VALUES(tenant_id);
+INSERT INTO sys_user (username, password, nickname, status, role, tenant_id) VALUES ('user', '$2a$10$AvZan5jzQLOP7DNqf.Y.7eu1pbpOXFfmkWKFCe05xUoD5Kt.T7gS6', '普通用户', '0', 'FARMER', 'demo_user_001') ON DUPLICATE KEY UPDATE password=VALUES(password), nickname=VALUES(nickname), status=VALUES(status), role=VALUES(role), tenant_id=VALUES(tenant_id);
