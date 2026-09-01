@@ -53,6 +53,28 @@ logger = logging.getLogger(__name__)
 
 # --- 生命周期管理 ---
 
+def _validate_revocation_config() -> None:
+    """
+    Resolve the token denylist during startup rather than on first request.
+
+    `get_token_denylist()` refuses a production configuration that cannot check
+    revocation. Left to resolve lazily, that refusal would surface as a 5xx on
+    whichever user happened to send the first authenticated request -- long after
+    deployment, and looking like an application bug rather than a config error.
+
+    Non-production builds only log a warning here, so local development without
+    a Java backend still starts.
+    """
+    _dsh = os.path.join(os.path.dirname(os.path.abspath(__file__)), "pigbot-dsh")
+    if _dsh not in sys.path:
+        sys.path.insert(0, _dsh)
+
+    from security.token_denylist import get_token_denylist
+
+    denylist = get_token_denylist()
+    logger.info("[AUTH] Token revocation: %s", type(denylist).__name__)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """
@@ -68,6 +90,8 @@ async def lifespan(app: FastAPI):
     logger.info(f"App Version: {settings.app_version}")
     logger.info(f"Config: Host={settings.host}, Port={settings.port}, Debug={settings.debug}")
     logger.info(f"YOLO Model: {settings.yolo_model_path}")
+
+    _validate_revocation_config()
     
     # 待优化：模型单例加载逻辑
     

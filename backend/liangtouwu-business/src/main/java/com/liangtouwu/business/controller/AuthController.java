@@ -1,11 +1,14 @@
 package com.liangtouwu.business.controller;
 
 import com.liangtouwu.business.service.AuthService;
+import com.liangtouwu.common.security.TokenDenylist;
 import com.liangtouwu.common.security.VerifiedIdentity;
 import com.liangtouwu.common.vo.ApiResponse;
 import com.liangtouwu.domain.auth.JwtResponse;
 import com.liangtouwu.domain.auth.LoginRequest;
 import jakarta.validation.Valid;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -14,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -32,10 +36,14 @@ import java.util.Map;
 @RequestMapping("/auth")
 public class AuthController {
 
-    private final AuthService authService;
+    private static final Logger log = LoggerFactory.getLogger(AuthController.class);
 
-    public AuthController(AuthService authService) {
+    private final AuthService authService;
+    private final TokenDenylist tokenDenylist;
+
+    public AuthController(AuthService authService, TokenDenylist tokenDenylist) {
         this.authService = authService;
+        this.tokenDenylist = tokenDenylist;
     }
 
     /**
@@ -47,6 +55,63 @@ public class AuthController {
     @PostMapping("/login")
     public ApiResponse<JwtResponse> login(@RequestBody @Valid LoginRequest request) {
         return ApiResponse.success(authService.login(request));
+    }
+
+    /**
+     * 退出登录：吊销当前请求所持的令牌。
+     *
+     * <p>在此接口出现之前，"退出登录"只是前端删掉 localStorage 里的令牌。
+     * 令牌本身在到期前（默认 7200 秒）始终有效，因此一枚在退出前已被复制走的
+     * 令牌，退出登录对它没有任何影响。
+     *
+     * <h3>只吊销当前令牌，不接受调用方指定 jti</h3>
+     * 刻意不提供 {@code POST /auth/logout {"jti": "..."}} 这样的形态：那会让任何
+     * 已认证用户都能吊销他人的会话，把退出登录接口变成一个拒绝服务入口。
+     * 要下线他人应当是一个受 ADMIN 保护的独立接口。
+     *
+     * <h3>幂等</h3>
+     * 重复调用不报错。已经吊销过的令牌再吊销一次是无操作——但注意此时请求
+     * 根本到不了这里：过滤器会先以 401 拒绝它。
+     */
+    @PostMapping("/logout")
+    public ApiResponse<Map<String, Object>> logout() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        Map<String, Object> payload = new LinkedHashMap<>();
+
+        if (authentication == null
+                || !(authentication.getPrincipal() instanceof VerifiedIdentity identity)) {
+            // 过滤链要求 /auth/logout 已认证，正常不会走到这里。
+            payload.put("revoked", false);
+            payload.put("detail", "当前请求没有可吊销的身份");
+            return ApiResponse.success(payload);
+        }
+
+        String jti = identity.getTokenId();
+        if (jti == null || jti.isBlank()) {
+            // dev_insecure_headers 模式下的自述身份没有 jti；第三方签发的令牌
+            // 也可能不带。如实告知"没有吊销任何东西"，不要返回一个让前端以为
+            // 已经安全退出的成功响应。
+            payload.put("revoked", false);
+            payload.put("detail", identity.isVerified()
+                    ? "令牌缺少 jti，无法吊销"
+                    : "开发模式自述身份没有令牌，无需吊销");
+            log.warn("[AUTH] 退出登录未能吊销任何令牌 user={} verified={}",
+                    identity.getUserId(), identity.isVerified());
+            return ApiResponse.success(payload);
+        }
+
+        Long expiresAt = identity.getExpiresAtEpochSeconds();
+        tokenDenylist.revoke(jti, identity.getUserId(), identity.getTenantId(),
+                TokenDenylist.REASON_LOGOUT,
+                expiresAt == null ? null : Instant.ofEpochSecond(expiresAt));
+
+        // 吊销写入成功后再清上下文。顺序反了的话，写入失败时上下文已经清空，
+        // 而令牌仍然有效——一个"看起来退出了"的假象。
+        SecurityContextHolder.clearContext();
+
+        payload.put("revoked", true);
+        payload.put("detail", "令牌已吊销，到期前不再被接受");
+        return ApiResponse.success(payload);
     }
 
     /**

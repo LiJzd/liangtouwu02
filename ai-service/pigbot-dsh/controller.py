@@ -98,6 +98,37 @@ class ApprovalConfirmRequest(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
 
+def _auth_failure_response(error: TenantAccessDeniedError) -> JSONResponse:
+    """
+    Turn an authentication failure into a response the client can act on.
+
+    401 tells the frontend interceptor to drop the stored token and send the
+    user to the login page. That is right when the credential is bad, and wrong
+    when we merely could not check it: a few seconds of backend unavailability
+    would log every active user out, and the re-login they are pushed into needs
+    that same backend to succeed.
+
+    So an infrastructure fault answers 503 instead. The request is still
+    refused -- the token is not honoured while its status is unknown -- but the
+    session survives and a retry works once the backend is back.
+    """
+    if error.retryable:
+        logger.error("[AUTH] Refusing request, credential status unknown: %s", error)
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content={
+                "code": 503,
+                "message": "暂时无法确认登录状态，请稍后重试",
+                "retryable": True,
+            },
+            headers={"Retry-After": "5"},
+        )
+    return JSONResponse(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        content={"code": 401, "message": str(error)},
+    )
+
+
 @router.post("/handle", response_model=DSHHandleResponse)
 async def dsh_handle_endpoint(request: Request):
     """
@@ -107,10 +138,7 @@ async def dsh_handle_endpoint(request: Request):
     try:
         sec_context = extract_tenant_context_from_headers(headers)
     except TenantAccessDeniedError as e:
-        return JSONResponse(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            content={"code": 401, "message": str(e)},
-        )
+        return _auth_failure_response(e)
 
     content_type = headers.get("content-type", "")
     request_data = {}
@@ -181,7 +209,7 @@ async def dsh_stream_endpoint(
     try:
         sec_context = extract_tenant_context_from_headers(headers)
     except TenantAccessDeniedError as e:
-        return JSONResponse(status_code=401, content={"message": str(e)})
+        return _auth_failure_response(e)
 
     sess_id = session_id or f"sess_{sec_context.user_id}"
 
@@ -210,7 +238,7 @@ async def dsh_confirm_approval(request: Request, body: ApprovalConfirmRequest):
     try:
         sec_context = extract_tenant_context_from_headers(headers)
     except TenantAccessDeniedError as e:
-        return JSONResponse(status_code=401, content={"message": str(e)})
+        return _auth_failure_response(e)
 
     try:
         # 1. Record the human decision. The gate checks that this approver is

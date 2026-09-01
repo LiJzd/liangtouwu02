@@ -7,6 +7,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -31,6 +32,11 @@ import java.util.List;
  * {@code SecurityConfig} 的规则与 {@code AuthenticationEntryPoint} 裁决。
  * 这样白名单路径（如 {@code /auth/login}）即便带着一个过期令牌也仍然可用——
  * 否则用户会陷入"令牌过期 → 无法登录 → 无法换取新令牌"的死循环。
+ *
+ * <h3>吊销检查的位置</h3>
+ * 在验签之后、写入安全上下文之前查询 {@link TokenDenylist}。顺序不可颠倒：
+ * 未验签令牌里的 {@code jti} 是攻击者可任意填写的字符串，拿它查名单毫无意义，
+ * 还会把名单变成一个可被探测的预言机。
  */
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
@@ -47,9 +53,58 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final JwtUtils jwtUtils;
     private final AuthProperties authProperties;
 
-    public JwtAuthenticationFilter(JwtUtils jwtUtils, AuthProperties authProperties) {
+    /**
+     * 吊销名单。
+     *
+     * <p>用 {@link ObjectProvider} 而非直接注入：实现类在 liangtouwu-business
+     * 模块，而本模块的测试上下文只扫描 {@code com.liangtouwu.common}，没有
+     * 数据源也没有该 Bean。用 {@code @ConditionalOnMissingBean} 提供默认实现
+     * 会依赖"配置类处理"与"组件扫描"的先后顺序，那是一个能通过测试、
+     * 却在真实启动顺序下失灵的写法。
+     */
+    private final ObjectProvider<TokenDenylist> denylistProvider;
+
+    /**
+     * 解析一次并缓存的吊销名单。
+     *
+     * <p>{@code volatile} + 惰性解析：不能在构造期解析，那时 business 模块的
+     * Bean 定义可能尚未注册；也不该每个请求都解析一次，那样"未配置实现"会在
+     * 每条请求上打一行 ERROR，把真正的日志淹掉。
+     */
+    private volatile TokenDenylist resolvedDenylist;
+
+    public JwtAuthenticationFilter(JwtUtils jwtUtils,
+                                   AuthProperties authProperties,
+                                   ObjectProvider<TokenDenylist> denylistProvider) {
         this.jwtUtils = jwtUtils;
         this.authProperties = authProperties;
+        this.denylistProvider = denylistProvider;
+    }
+
+    /**
+     * 取得吊销名单实现，首次调用时解析。
+     *
+     * <p>缺少实现时退回进程内实现而非跳过检查：跳过检查等于让"退出登录"
+     * 静默失效。生产环境是否允许进程内实现，由 {@link SecurityConfig} 在装配
+     * 过滤链时裁决——那里会直接拒绝以进程内实现启动。
+     */
+    TokenDenylist denylist() {
+        TokenDenylist cached = resolvedDenylist;
+        if (cached != null) {
+            return cached;
+        }
+        synchronized (this) {
+            if (resolvedDenylist == null) {
+                TokenDenylist provided = denylistProvider.getIfAvailable();
+                if (provided == null) {
+                    log.warn("[AUTH] 未发现 TokenDenylist 实现，退回进程内实现："
+                            + "吊销记录不跨实例、不跨重启。生产环境应提供 JdbcTokenDenylist。");
+                    provided = new InMemoryTokenDenylist();
+                }
+                resolvedDenylist = provided;
+            }
+            return resolvedDenylist;
+        }
     }
 
     @Override
@@ -58,7 +113,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                                     FilterChain filterChain) throws ServletException, IOException {
         try {
             VerifiedIdentity identity = resolveIdentity(request);
-            if (identity != null) {
+            if (identity != null && !isRevoked(request, identity)) {
                 authenticate(request, identity);
             }
         } catch (AuthenticationException e) {
@@ -67,6 +122,15 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             SecurityContextHolder.clearContext();
             log.debug("[AUTH] 令牌校验失败 path={} reason={}",
                     request.getRequestURI(), e.getReason());
+        } catch (TokenDenylistUnavailableException e) {
+            // 吊销状态未知。清空上下文即等于拒绝：受保护路径 401。
+            //
+            // 这是刻意选择的失败方向。反过来放行的代价是：一次数据库抖动期间，
+            // 所有已吊销令牌——包括因泄露而被吊销的——重新全部可用，而现场
+            // 只会看到一条被忽略的告警。拒绝的代价只是用户重新登录。
+            SecurityContextHolder.clearContext();
+            log.error("[AUTH] 吊销名单不可查询，已拒绝请求 path={}: {}",
+                    request.getRequestURI(), e.getMessage());
         } catch (AuthConfigurationException e) {
             // 配置缺陷（如密钥未设置）。此处同样不放行——上下文为空即视为未认证，
             // 受保护资源一律 401，绝不因为"服务端没配好"而放宽访问。
@@ -101,6 +165,36 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             }
         }
         return resolveFromInsecureHeaders(request);
+    }
+
+    /**
+     * 该身份所持令牌是否已被吊销。
+     *
+     * <p>只检查已验签的身份。{@code dev_insecure_headers} 模式下由请求头自述的
+     * 身份根本没有 {@code jti}，拿它查名单只会得到一个恒为 false 的结果，
+     * 徒增一次查询。
+     *
+     * @throws TokenDenylistUnavailableException 由实现抛出，交给调用方拒绝请求
+     */
+    private boolean isRevoked(HttpServletRequest request, VerifiedIdentity identity) {
+        if (!identity.isVerified()) {
+            return false;
+        }
+        String jti = identity.getTokenId();
+        if (jti == null || jti.isBlank()) {
+            // 无 jti 的令牌无法被吊销。这是签发侧的缺陷——本服务与 AI 服务都会
+            // 写入 jti，因此出现这条日志意味着令牌来自第三方签发者或旧版本。
+            log.warn("[AUTH] 令牌缺少 jti，无法检查吊销状态 user={} path={}",
+                    identity.getUserId(), request.getRequestURI());
+            return false;
+        }
+
+        if (denylist().isRevoked(jti)) {
+            log.info("[AUTH] 拒绝已吊销令牌 jti={} user={} tenant={} path={}",
+                    jti, identity.getUserId(), identity.getTenantId(), request.getRequestURI());
+            return true;
+        }
+        return false;
     }
 
     private String extractBearerToken(HttpServletRequest request) {

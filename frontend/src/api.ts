@@ -442,13 +442,30 @@ export const apiService = {
     /**
      * 退出登录。
      *
-     * 纯前端清理：服务端目前没有令牌吊销名单，已签发的令牌在到期前
-     * 仍然有效。这不是本函数的缺陷，而是"未实现吊销"这一事实的体现——
-     * 需要即时失效能力时，应在服务端引入 denylist 并按 jti 拒绝。
+     * 先请服务端吊销当前令牌，再清理本地存储。只做本地清理是不够的：
+     * 令牌是无状态凭证，删掉浏览器里的那一份，此前已被复制走的副本在到期前
+     * （默认 7200 秒）依然可以正常调用接口。服务端的 `POST /auth/logout`
+     * 会按 jti 把它写入吊销名单。
+     *
+     * 本地清理放在 finally 中：网络失败时也要清掉，否则用户会卡在
+     * "点了退出但界面还是登录态"。此时返回 `revoked: false`，由调用方决定
+     * 是否提示"服务端未确认退出，请检查网络"——不要谎称已经安全退出。
      */
-    logout: (): void => {
-        localStorage.removeItem(AUTH_TOKEN_KEY);
-        localStorage.removeItem('user_info');
+    logout: async (): Promise<{ revoked: boolean }> => {
+        let revoked = false;
+        try {
+            if (USE_REAL_API && localStorage.getItem(AUTH_TOKEN_KEY)) {
+                const res = await http.post('/auth/logout');
+                revoked = Boolean(res.data?.data?.revoked);
+            }
+        } catch (e) {
+            // 已吊销的令牌再次退出会得到 401，这不是错误。
+            console.warn('[auth] 服务端吊销未确认，仅完成本地清理', e);
+        } finally {
+            localStorage.removeItem(AUTH_TOKEN_KEY);
+            localStorage.removeItem('user_info');
+        }
+        return { revoked };
     },
 
     /** 当前是否持有令牌。仅用于界面路由判断，不能作为权限依据。 */

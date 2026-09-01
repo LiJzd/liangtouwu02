@@ -27,6 +27,15 @@ from .tenant_context import (
     TenantAccessDeniedError,
     CrossTenantAccessAttemptError,
 )
+from .token_denylist import (
+    HttpIntrospectionDenylist,
+    NullTokenDenylist,
+    TokenDenylist,
+    TokenDenylistUnavailableError,
+    get_token_denylist,
+    reset_token_denylist,
+    set_token_denylist,
+)
 from .rbac import (
     UserRole,
     PermissionMatrix,
@@ -55,6 +64,13 @@ __all__ = [
     "mint_token",
     "normalize_role",
     "verify_token",
+    "HttpIntrospectionDenylist",
+    "NullTokenDenylist",
+    "TokenDenylist",
+    "TokenDenylistUnavailableError",
+    "get_token_denylist",
+    "reset_token_denylist",
+    "set_token_denylist",
     "TenantSecurityContext",
     "context_from_identity",
     "get_current_tenant_context",

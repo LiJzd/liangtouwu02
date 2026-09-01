@@ -37,9 +37,31 @@ _CURRENT_TENANT_CONTEXT: contextvars.ContextVar[Optional[TenantSecurityContext]]
 
 
 class TenantAccessDeniedError(Exception):
-    """Raised when request lacks valid authentication or tenant credentials."""
-    def __init__(self, message: str = "Tenant access denied: missing or invalid credentials"):
+    """
+    Raised when request lacks valid authentication or tenant credentials.
+
+    Carries the underlying `reason` so callers can separate "this credential is
+    bad" from "we could not check it". Both refuse the request, but only the
+    first means the client should log in again: clearing the token on a
+    transient backend outage logs the user out of a session that was fine, and
+    the re-login cannot succeed while that same backend is down.
+    """
+
+    #: Reasons that indicate an infrastructure fault rather than a bad credential.
+    RETRYABLE_REASONS = frozenset({"denylist_unavailable"})
+
+    def __init__(
+        self,
+        message: str = "Tenant access denied: missing or invalid credentials",
+        reason: Optional[str] = None,
+    ):
         super().__init__(message)
+        self.reason = reason
+
+    @property
+    def retryable(self) -> bool:
+        """Whether the caller should retry with the same credential."""
+        return self.reason in self.RETRYABLE_REASONS
 
 
 class CrossTenantAccessAttemptError(Exception):
@@ -157,7 +179,9 @@ def extract_tenant_context_from_headers(headers: Dict[str, str]) -> TenantSecuri
     try:
         identity = authenticate_headers(headers or {})
     except AuthenticationError as exc:
-        raise TenantAccessDeniedError(str(exc)) from exc
+        raise TenantAccessDeniedError(
+            str(exc), reason=getattr(exc, "reason", None)
+        ) from exc
     except AuthConfigurationError as exc:
         # Misconfiguration must never degrade into "allow"; surface it loudly.
         logger.error("[AUTH] Authentication is misconfigured: %s", exc)

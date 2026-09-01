@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { cn } from './utils';
 import { apiService } from './api';
@@ -26,9 +26,27 @@ const currentUser = computed(() => {
   }
 });
 
+const loggingOut = ref(false);
+
+/**
+ * 退出登录。
+ *
+ * 等待服务端吊销完成再跳转：`apiService.logout()` 内部无论成功失败都会清理
+ * 本地存储，因此这里总能跳到登录页。服务端未确认吊销时给出提示——沉默会让
+ * 用户以为令牌已经失效，而它可能仍然有效。
+ */
 async function handleLogout() {
-  apiService.logout();
-  await router.replace('/login');
+  if (loggingOut.value) return;
+  loggingOut.value = true;
+  try {
+    const { revoked } = await apiService.logout();
+    if (!revoked) {
+      console.warn('[auth] 服务端未确认令牌吊销，该令牌可能在到期前仍然有效');
+    }
+  } finally {
+    loggingOut.value = false;
+    await router.replace('/login');
+  }
 }
 
 const navItems = [

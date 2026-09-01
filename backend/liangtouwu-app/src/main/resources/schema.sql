@@ -59,6 +59,19 @@ CREATE TABLE IF NOT EXISTS alert (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
+-- 令牌吊销名单（见迁移 005）
+--
+-- 按 jti 记录被吊销的令牌，命中即拒绝。存 jti 而非令牌全文：全文本身就是凭证，
+-- 落库等于多存一份可重放的密钥。
+CREATE TABLE IF NOT EXISTS token_denylist (
+    jti VARCHAR(64) NOT NULL PRIMARY KEY COMMENT '令牌唯一标识 (JWT jti 声明)',
+    user_id VARCHAR(64) NOT NULL COMMENT '令牌所属账号，供审计追溯',
+    tenant_id VARCHAR(64) NOT NULL COMMENT '令牌所属租户',
+    reason VARCHAR(32) NOT NULL DEFAULT 'logout' COMMENT 'logout / admin_revoke / compromised',
+    revoked_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '吊销时刻',
+    expires_at TIMESTAMP NOT NULL COMMENT '原令牌到期时刻；过后本行可安全清理'
+);
+
 -- 摄像头表
 CREATE TABLE IF NOT EXISTS camera (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,

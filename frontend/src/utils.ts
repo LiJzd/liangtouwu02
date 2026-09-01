@@ -87,9 +87,20 @@ http.interceptors.response.use(
       response: error.response,
       request: error.request
     });
-    
+
+    return Promise.reject(extractHttpError(error));
+  }
+);
+
+/**
+ * 把一个 axios 失败归类为结构化错误，并执行该状态码对应的副作用。
+ *
+ * 从拦截器里提取出来是为了能直接测：401 与 503 的区别（是否结束会话）
+ * 只体现在副作用上，内联在拦截器里就只能靠端到端流程间接验证。
+ */
+export function extractHttpError(error: any): HttpErrorInfo {
     let message = '';
-    const status = error.response?.status;
+    const status = error?.response?.status;
 
     switch (status) {
       case 400:
@@ -118,6 +129,13 @@ http.interceptors.response.use(
       case 500:
         message = '系统服务响应异常';
         break;
+      case 503:
+        // 刻意不清除令牌。服务端在"无法确认登录状态"时返回 503（而不是 401）
+        // 正是为了区分这两种情况：凭证本身没问题，只是暂时校验不了。
+        // 若在这里也清掉令牌，一次几秒钟的后端抖动就会把所有在线用户踢到
+        // 登录页，而那个登录请求同样需要刚刚不可用的后端才能成功。
+        message = '服务暂时不可用，请稍后重试';
+        break;
       default:
         message = status ? `通讯链路异常 [${status}]` : '网络连接失败，请检查网络状态';
     }
@@ -125,13 +143,12 @@ http.interceptors.response.use(
     const structured: HttpErrorInfo = {
       status,
       message,
-      data: error.response?.data,
+      data: error?.response?.data,
       isNetworkError: !status,
     };
 
     console.error('HTTP Error:', structured);
-    return Promise.reject(structured);
-  }
-);
+    return structured;
+}
 
 export default http;

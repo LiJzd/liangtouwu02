@@ -122,7 +122,12 @@ describe('frontend auth wiring', () => {
 
   it('logout clears the token', async () => {
     vi.doMock('./utils', () => ({
-      default: { post: vi.fn(), get: vi.fn(), put: vi.fn(), delete: vi.fn() },
+      default: {
+        post: vi.fn().mockResolvedValue({ data: { data: { revoked: true } } }),
+        get: vi.fn(),
+        put: vi.fn(),
+        delete: vi.fn()
+      },
       AUTH_TOKEN_KEY: 'auth_token'
     }))
 
@@ -132,9 +137,59 @@ describe('frontend auth wiring', () => {
     const { apiService } = await import('./api')
     expect(apiService.isAuthenticated()).toBe(true)
 
-    apiService.logout()
+    await apiService.logout()
 
     expect(apiService.isAuthenticated()).toBe(false)
     expect(localStorage.getItem('user_info')).toBeNull()
+  })
+
+  it('logout asks the server to revoke the token, not just the browser copy', async () => {
+    const post = vi.fn().mockResolvedValue({ data: { data: { revoked: true } } })
+    vi.doMock('./utils', () => ({
+      default: { post, get: vi.fn(), put: vi.fn(), delete: vi.fn() },
+      AUTH_TOKEN_KEY: 'auth_token'
+    }))
+
+    localStorage.setItem('auth_token', 'a.b.c')
+
+    const { apiService } = await import('./api')
+    const result = await apiService.logout()
+
+    // 只清 localStorage 是不够的：此前被复制走的令牌副本在到期前仍然可用。
+    expect(post).toHaveBeenCalledWith('/auth/logout')
+    expect(result.revoked).toBe(true)
+  })
+
+  it('logout still clears local state when the server call fails', async () => {
+    const post = vi.fn().mockRejectedValue(new Error('network down'))
+    vi.doMock('./utils', () => ({
+      default: { post, get: vi.fn(), put: vi.fn(), delete: vi.fn() },
+      AUTH_TOKEN_KEY: 'auth_token'
+    }))
+
+    localStorage.setItem('auth_token', 'a.b.c')
+    localStorage.setItem('user_info', '{}')
+
+    const { apiService } = await import('./api')
+    const result = await apiService.logout()
+
+    // 网络失败也要退出本地会话，否则用户卡在"点了退出仍是登录态"。
+    expect(apiService.isAuthenticated()).toBe(false)
+    // 但不能谎称已吊销——服务端那一份可能还有效。
+    expect(result.revoked).toBe(false)
+  })
+
+  it('logout does not call the server when no token is held', async () => {
+    const post = vi.fn()
+    vi.doMock('./utils', () => ({
+      default: { post, get: vi.fn(), put: vi.fn(), delete: vi.fn() },
+      AUTH_TOKEN_KEY: 'auth_token'
+    }))
+
+    const { apiService } = await import('./api')
+    const result = await apiService.logout()
+
+    expect(post).not.toHaveBeenCalled()
+    expect(result.revoked).toBe(false)
   })
 })

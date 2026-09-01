@@ -176,8 +176,38 @@ public class SecurityConfig {
         return source;
     }
 
+    /**
+     * 吊销名单实现校验。
+     *
+     * <p>刻意放在 {@link #securityFilterChain(HttpSecurity)} 而不是构造期
+     * （{@link #validateConfiguration()} 所在的位置）：此时组件扫描早已完成，
+     * {@code JdbcTokenDenylist} 若存在必定可见。在构造期解析要依赖
+     * "配置类实例化晚于 Bean 定义注册"这一实现细节，能通过测试，
+     * 但不该把安全校验押在上面。
+     */
+    private void validateDenylistImplementation() {
+        TokenDenylist denylist = jwtAuthenticationFilter.denylist();
+
+        if (denylist instanceof InMemoryTokenDenylist) {
+            if (isProduction()) {
+                throw new AuthConfigurationException(
+                        "生产环境不可使用 InMemoryTokenDenylist：吊销记录不跨实例、不跨重启，"
+                        + "多实例部署下在一个实例退出登录，令牌在其余实例仍然可用；"
+                        + "进程重启后全部已吊销令牌重新生效。"
+                        + "请确保 liangtouwu-business 的 JdbcTokenDenylist 在扫描范围内，"
+                        + "且 token_denylist 表已由迁移 005 建好。");
+            }
+            log.warn("[AUTH] 吊销名单为进程内实现：退出登录仅对当前进程生效，重启后失效。"
+                    + "单实例开发可用，生产环境会拒绝启动。");
+        } else {
+            log.info("[SECURITY] 令牌吊销名单实现: {}", denylist.getClass().getSimpleName());
+        }
+    }
+
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+        validateDenylistImplementation();
+
         http
                 // 无状态 Token 认证，不使用 Cookie 会话，故 CSRF 防护不适用。
                 .csrf(AbstractHttpConfigurer::disable)

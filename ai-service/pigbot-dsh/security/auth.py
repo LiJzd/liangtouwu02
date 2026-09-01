@@ -262,6 +262,53 @@ def _bearer_from_headers(headers: Dict[str, str]) -> Optional[str]:
     return None
 
 
+def _reject_if_revoked(identity: "VerifiedIdentity", token: str) -> None:
+    """
+    Refuse a token that the issuing backend has revoked.
+
+    Deliberately *not* inside `verify_token`: that function is pure signature
+    and claim checking, used by the test suite and by token-minting round trips.
+    Putting a network call there would make every unit test that touches a
+    token depend on a running backend.
+
+    A missing `jti` cannot be revoked. That is a defect at the issuer -- both
+    this service and the Java backend always write one -- so it is logged
+    rather than passed over in silence.
+    """
+    if not identity.verified:
+        return
+
+    jti = identity.token_id
+    if not jti:
+        logger.warning(
+            "[AUTH] Token has no jti; revocation cannot be checked for user=%s",
+            identity.user_id,
+        )
+        return
+
+    from .token_denylist import TokenDenylistUnavailableError, get_token_denylist
+
+    try:
+        revoked = get_token_denylist().is_revoked(jti, token)
+    except TokenDenylistUnavailableError as exc:
+        # Refuse rather than assume. See the module docstring in
+        # token_denylist.py for why this direction is the safe one.
+        logger.error("[AUTH] Revocation status unknown, refusing request: %s", exc)
+        raise AuthenticationError(
+            "Cannot verify credential status, please retry",
+            reason="denylist_unavailable",
+        ) from exc
+
+    if revoked:
+        logger.info(
+            "[AUTH] Refused revoked token jti=%s user=%s tenant=%s",
+            jti,
+            identity.user_id,
+            identity.tenant_id,
+        )
+        raise AuthenticationError("Token has been revoked", reason="revoked")
+
+
 def authenticate_headers(headers: Dict[str, str]) -> VerifiedIdentity:
     """
     Resolve a VerifiedIdentity from inbound HTTP/SSE headers.
@@ -304,6 +351,7 @@ def authenticate_headers(headers: Dict[str, str]) -> VerifiedIdentity:
             "Missing 'Authorization: Bearer <token>' header", reason="missing_token"
         )
     identity = verify_token(token)
+    _reject_if_revoked(identity, token)
 
     # The channel is presentation metadata, not a privilege, so an explicit
     # header may refine it. Identity fields are never taken from headers.
