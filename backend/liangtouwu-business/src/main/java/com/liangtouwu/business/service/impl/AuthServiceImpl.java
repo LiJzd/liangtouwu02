@@ -5,6 +5,7 @@ import com.liangtouwu.business.service.AuthService;
 import com.liangtouwu.common.security.AuthProperties;
 import com.liangtouwu.common.security.AuthenticationException;
 import com.liangtouwu.common.security.Roles;
+import com.liangtouwu.common.security.VerifiedIdentity;
 import com.liangtouwu.common.util.JwtUtils;
 import com.liangtouwu.domain.auth.JwtResponse;
 import com.liangtouwu.domain.auth.LoginRequest;
@@ -12,6 +13,8 @@ import com.liangtouwu.domain.entity.SysUser;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+
+import java.time.Instant;
 
 /**
  * 认证服务实现
@@ -105,6 +108,72 @@ public class AuthServiceImpl implements AuthService {
                 .role(role)
                 .tenantId(tenantId)
                 .expiresIn(authProperties.getJwt().getExpirationSeconds())
+                // 刚登录，续期额度是满的。
+                .sessionExpiresIn(authProperties.getJwt().getMaxSessionSeconds())
+                .build();
+    }
+
+    @Override
+    public JwtResponse renew(VerifiedIdentity identity) {
+        if (identity == null) {
+            throw new AuthenticationException("续期需要已认证身份",
+                    AuthenticationException.REASON_MISSING_TOKEN);
+        }
+        if (!identity.isVerified()) {
+            // dev_insecure_headers 模式下的自述身份没有令牌，也就无从续期。
+            // 给它签发一枚真令牌等于把开发用的逃生舱变成签发入口。
+            throw new AuthenticationException("开发模式自述身份不可续期",
+                    AuthenticationException.REASON_INVALID_CLAIMS);
+        }
+
+        Long sessionStart = identity.getSessionStartedAtEpochSeconds();
+        if (sessionStart == null) {
+            // ses 与 iat 都缺失：无法判断这个会话已经存在多久，也就无法执行绝对
+            // 上限。放行等于把上限静默取消，因此拒绝，要求重新登录。
+            log.warn("[AUTH] 令牌缺少会话起点，拒绝续期 user={}", identity.getUserId());
+            throw new AuthenticationException("会话信息不完整，请重新登录",
+                    AuthenticationException.REASON_INVALID_CLAIMS);
+        }
+
+        long maxSessionSeconds = authProperties.getJwt().getMaxSessionSeconds();
+        long sessionAge = Instant.now().getEpochSecond() - sessionStart;
+        if (sessionAge >= maxSessionSeconds) {
+            log.info("[AUTH] 会话已达绝对上限，拒绝续期 user={} 已存续={}s 上限={}s",
+                    identity.getUserId(), sessionAge, maxSessionSeconds);
+            throw new AuthenticationException("登录已超过最长有效时间，请重新登录",
+                    AuthenticationException.REASON_EXPIRED);
+        }
+
+        // 重新读库，而不是复制旧令牌里的声明。
+        String username = identity.getUserId();
+        SysUser user = sysUserMapper.findByUsername(username);
+        if (user == null) {
+            log.warn("[AUTH] 续期被拒：账号已不存在 username={}", username);
+            throw new AuthenticationException("账号不存在，请重新登录",
+                    AuthenticationException.REASON_INVALID_CLAIMS);
+        }
+        if (!user.isActive()) {
+            log.warn("[AUTH] 续期被拒：账号已禁用 username={} status={}", username, user.getStatus());
+            throw new AuthenticationException("账号已被禁用，请联系管理员",
+                    AuthenticationException.REASON_INVALID_CLAIMS);
+        }
+
+        String tenantId = resolveTenantId(user);
+        String role = Roles.normalize(user.getRole());
+
+        String token = jwtUtils.renewToken(username, tenantId, role, null,
+                identity.getChannel(), sessionStart);
+
+        log.info("[AUTH] 令牌已续期 username={} tenant={} role={} 会话已存续={}s",
+                username, tenantId, role, sessionAge);
+
+        return JwtResponse.builder()
+                .token(token)
+                .username(username)
+                .role(role)
+                .tenantId(tenantId)
+                .expiresIn(authProperties.getJwt().getExpirationSeconds())
+                .sessionExpiresIn(maxSessionSeconds - sessionAge)
                 .build();
     }
 

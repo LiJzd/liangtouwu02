@@ -36,6 +36,7 @@ liangtouwu:
       secret: ${JWT_SECRET}
       issuer: ${JWT_ISSUER:liangtouwu-auth}
       expiration-seconds: ${JWT_EXPIRATION_SECONDS:7200}
+      max-session-seconds: ${JWT_MAX_SESSION_SECONDS:43200}
     cors:
       # 必须显式列出真实前端域名；留空会导致启动失败，不会回退到 localhost。
       allowed-origins: ${CORS_ALLOWED_ORIGINS}

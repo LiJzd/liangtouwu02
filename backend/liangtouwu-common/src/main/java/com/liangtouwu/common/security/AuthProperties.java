@@ -79,6 +79,21 @@ public class AuthProperties {
         private long expirationSeconds = 7200L;
 
         /**
+         * 会话绝对上限（秒），默认 12 小时。
+         *
+         * <p>续期是滑动的：每次 {@code POST /auth/refresh} 都签发一枚有效期重新
+         * 起算的令牌。若只有这一条规则，一个持续活跃的会话可以无限延长下去，
+         * 被盗令牌也就永久可用——攻击者只要不停续期即可。
+         *
+         * <p>因此另设一条以<b>首次登录</b>为起点的硬上限。超过它必须重新提供口令，
+         * 届时账号状态、角色与租户都会被重新读取。
+         *
+         * <p>取 12 小时是按现场作业估的：涵盖一整个白班，又不至于让一枚在班中
+         * 被复制走的令牌跨到第二天。
+         */
+        private long maxSessionSeconds = 43200L;
+
+        /**
          * 允许的时钟偏移（秒）。
          *
          * <p>Java 与 Python 服务可能部署在不同主机上，少量偏移容忍是必要的；
@@ -116,6 +131,14 @@ public class AuthProperties {
 
         public void setExpirationSeconds(long expirationSeconds) {
             this.expirationSeconds = expirationSeconds;
+        }
+
+        public long getMaxSessionSeconds() {
+            return maxSessionSeconds;
+        }
+
+        public void setMaxSessionSeconds(long maxSessionSeconds) {
+            this.maxSessionSeconds = maxSessionSeconds;
         }
 
         public long getClockSkewSeconds() {

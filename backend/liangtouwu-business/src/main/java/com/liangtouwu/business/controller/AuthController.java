@@ -58,6 +58,29 @@ public class AuthController {
     }
 
     /**
+     * 续期：用当前有效令牌换一枚有效期重新起算的令牌。
+     *
+     * <p>在此接口出现之前，令牌到期即被硬登出：一名技术员在猪舍连续作业两小时后
+     * 会毫无预警地失去登录状态，且丢掉当前未提交的操作。
+     *
+     * <p><b>本接口不在白名单内</b>，这一点是必需的：它要求请求已经持有一枚有效、
+     * 未吊销的令牌。若放开白名单，过期或已吊销的令牌就能换到新令牌，
+     * 退出登录与吊销名单会同时失效。
+     *
+     * <p>续期受会话绝对上限约束，超过后返回 401，由前端引导重新登录。
+     */
+    @PostMapping("/refresh")
+    public ApiResponse<JwtResponse> refresh() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        VerifiedIdentity identity =
+                authentication != null
+                        && authentication.getPrincipal() instanceof VerifiedIdentity current
+                        ? current
+                        : null;
+        return ApiResponse.success(authService.renew(identity));
+    }
+
+    /**
      * 退出登录：吊销当前请求所持的令牌。
      *
      * <p>在此接口出现之前，"退出登录"只是前端删掉 localStorage 里的令牌。

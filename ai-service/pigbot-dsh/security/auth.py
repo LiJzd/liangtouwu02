@@ -30,7 +30,7 @@ import logging
 import os
 import time
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Dict, List, Optional
 
 import jwt
@@ -76,6 +76,13 @@ class VerifiedIdentity:
     channel: str = "web"
     token_id: Optional[str] = None
     expires_at: Optional[float] = None
+
+    #: Session start (`ses` claim), epoch seconds. Distinct from `iat`, which
+    #: moves forward on every renewal; this stays pinned to the first login so
+    #: Java's `/auth/refresh` can enforce an absolute session cap. `None` for
+    #: tokens issued before the claim existed, and for dev-header identities.
+    session_started_at: Optional[float] = None
+
     verified: bool = True
     auth_mode: str = AUTH_MODE_JWT
 
@@ -145,6 +152,26 @@ def normalize_role(raw: Any) -> str:
     return "GUEST"
 
 
+def _resolve_session_start(claims: Dict[str, Any]) -> Optional[float]:
+    """
+    Read the `ses` claim, falling back to `iat`.
+
+    Tokens minted before this claim existed have no `ses`. Treating that as
+    "unknown" and refusing them would log out every active user the moment the
+    change deploys; falling back to `iat` yields exactly that token's own issue
+    time, which is the correct answer for a token that has never been renewed.
+    """
+    for key in ("ses", "iat"):
+        raw = claims.get(key)
+        if raw is None:
+            continue
+        try:
+            return float(raw)
+        except (TypeError, ValueError):
+            logger.warning("[AUTH] Token '%s' claim is not a timestamp: %r", key, raw)
+    return None
+
+
 def verify_token(token: str) -> VerifiedIdentity:
     """
     Cryptographically verify a JWT and project it into a VerifiedIdentity.
@@ -208,6 +235,7 @@ def verify_token(token: str) -> VerifiedIdentity:
         channel=str(claims.get("channel") or "web").strip().lower() or "web",
         token_id=claims.get("jti"),
         expires_at=float(claims["exp"]) if claims.get("exp") is not None else None,
+        session_started_at=_resolve_session_start(claims),
         verified=True,
         auth_mode=AUTH_MODE_JWT,
     )
@@ -221,6 +249,7 @@ def mint_token(
     channel: str = "web",
     ttl_seconds: int = 3600,
     secret: Optional[str] = None,
+    session_started_at: Optional[int] = None,
 ) -> str:
     """
     Issue a token using the same claim contract the Java service uses.
@@ -228,6 +257,13 @@ def mint_token(
     Intended for local development, integration tests, and service-to-service
     callers that legitimately hold the signing secret. Production user login
     is issued by the Spring Boot `/auth/login` endpoint.
+
+    :param session_started_at: epoch seconds of the original login, written as
+        `ses`. Defaults to now, which is right for a fresh login and for the
+        short-lived service-account tokens this module mints. Java's
+        `/auth/refresh` reads it to enforce an absolute session cap, and
+        deliberately carries the *original* value forward on each renewal --
+        resetting it would let a session extend forever.
     """
     now = int(time.time())
     payload: Dict[str, Any] = {
@@ -238,8 +274,11 @@ def mint_token(
         "channel": channel,
         "iat": now,
         "exp": now + int(ttl_seconds),
-        # Unique token id: required for audit correlation and for revocation /
-        # replay detection once a token denylist is introduced.
+        # Session start, distinct from `iat`: `iat` moves forward on every
+        # renewal, this one stays pinned to the first login.
+        "ses": now if session_started_at is None else int(session_started_at),
+        # Unique token id: audit correlation, and the key the revocation
+        # denylist is stored under (see token_denylist.py).
         "jti": uuid.uuid4().hex,
     }
     # `iss` is always emitted so tokens are attributable even when no explicit
@@ -357,15 +396,10 @@ def authenticate_headers(headers: Dict[str, str]) -> VerifiedIdentity:
     # header may refine it. Identity fields are never taken from headers.
     header_channel = str(lowered.get("x-channel") or "").strip().lower()
     if header_channel and header_channel != identity.channel:
-        identity = VerifiedIdentity(
-            user_id=identity.user_id,
-            tenant_id=identity.tenant_id,
-            role=identity.role,
-            permissions=identity.permissions,
-            channel=header_channel,
-            token_id=identity.token_id,
-            expires_at=identity.expires_at,
-            verified=True,
-            auth_mode=identity.auth_mode,
-        )
+        # dataclasses.replace copies every other field. Listing them by hand
+        # here means each new field has to be remembered in two places, and
+        # forgetting one silently drops it -- which for `session_started_at`
+        # would quietly disable the session cap for any request carrying an
+        # X-Channel header.
+        identity = replace(identity, channel=header_channel)
     return identity

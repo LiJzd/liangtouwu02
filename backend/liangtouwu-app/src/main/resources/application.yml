@@ -42,6 +42,10 @@ liangtouwu:
       audience: ${JWT_AUDIENCE:}
       expiration-seconds: ${JWT_EXPIRATION_SECONDS:7200}
       clock-skew-seconds: ${JWT_CLOCK_SKEW_SECONDS:30}
+      # 会话绝对上限：从首次登录起算，超过后 /auth/refresh 拒绝续期，
+      # 强制重新登录。滑动续期若没有这个上限，一枚被复制走的令牌只要持续
+      # 续期就成了永久凭证。默认 12 小时，覆盖一整个工作班次。
+      max-session-seconds: ${JWT_MAX_SESSION_SECONDS:43200}
     cors:
       # 逗号分隔。生产环境留空会导致启动失败，绝不回退到 localhost 列表。
       allowed-origins: ${CORS_ALLOWED_ORIGINS:}

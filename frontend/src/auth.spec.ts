@@ -192,4 +192,107 @@ describe('frontend auth wiring', () => {
     expect(post).not.toHaveBeenCalled()
     expect(result.revoked).toBe(false)
   })
+
+  // ------------------------------------------------------------------
+  // 续期
+  // ------------------------------------------------------------------
+
+  it('refresh replaces the stored token', async () => {
+    const post = vi.fn().mockResolvedValue({
+      data: {
+        code: 200,
+        data: {
+          token: 'renewed.token.signature',
+          username: 'farmer_zhang',
+          role: 'FARMER',
+          tenantId: 'tenant_jinhua_01',
+          sessionExpiresIn: 30000
+        }
+      }
+    })
+    vi.doMock('./utils', () => ({
+      default: { post, get: vi.fn(), put: vi.fn(), delete: vi.fn() },
+      AUTH_TOKEN_KEY: 'auth_token'
+    }))
+
+    localStorage.setItem('auth_token', 'old.token.signature')
+
+    const { apiService } = await import('./api')
+    const result = await apiService.refreshToken()
+
+    expect(post).toHaveBeenCalledWith('/auth/refresh')
+    expect(localStorage.getItem('auth_token')).toBe('renewed.token.signature')
+    expect(result?.sessionExpiresIn).toBe(30000)
+  })
+
+  it('refresh overwrites the cached role, so a demotion takes effect', async () => {
+    // 服务端续期时会重新读库。账号已从 ADMIN 降为 FARMER，若此处只换令牌
+    // 不换 user_info，界面会继续按 ADMIN 渲染菜单。
+    const post = vi.fn().mockResolvedValue({
+      data: {
+        code: 200,
+        data: {
+          token: 'renewed.token.signature',
+          username: 'was_admin',
+          role: 'FARMER',
+          tenantId: 'tenant_jinhua_01',
+          sessionExpiresIn: 30000
+        }
+      }
+    })
+    vi.doMock('./utils', () => ({
+      default: { post, get: vi.fn(), put: vi.fn(), delete: vi.fn() },
+      AUTH_TOKEN_KEY: 'auth_token'
+    }))
+
+    localStorage.setItem('auth_token', 'old.token.signature')
+    localStorage.setItem('user_info', JSON.stringify({ username: 'was_admin', role: 'ADMIN' }))
+
+    const { apiService } = await import('./api')
+    await apiService.refreshToken()
+
+    expect(JSON.parse(localStorage.getItem('user_info')!).role).toBe('FARMER')
+  })
+
+  it('refresh does not call the server when no token is held', async () => {
+    const post = vi.fn()
+    vi.doMock('./utils', () => ({
+      default: { post, get: vi.fn(), put: vi.fn(), delete: vi.fn() },
+      AUTH_TOKEN_KEY: 'auth_token'
+    }))
+
+    const { apiService } = await import('./api')
+
+    expect(await apiService.refreshToken()).toBeNull()
+    expect(post).not.toHaveBeenCalled()
+  })
+
+  it('refresh discards the new token when the user logged out mid-flight', async () => {
+    // 续期请求发出后用户点了退出：响应带回的令牌是吊销之前签发的，jti 与被
+    // 吊销的那个不同，因此仍然有效。写回去会让界面显示已登出而 localStorage
+    // 里躺着一枚可用凭证，下次打开页面被静默重新登录。
+    let resolveRefresh: (value: any) => void = () => {}
+    const post = vi.fn().mockImplementation(
+      () => new Promise((resolve) => { resolveRefresh = resolve })
+    )
+    vi.doMock('./utils', () => ({
+      default: { post, get: vi.fn(), put: vi.fn(), delete: vi.fn() },
+      AUTH_TOKEN_KEY: 'auth_token'
+    }))
+
+    localStorage.setItem('auth_token', 'old.token.signature')
+
+    const { apiService } = await import('./api')
+    const pending = apiService.refreshToken()
+
+    // 请求在途期间登出。
+    localStorage.removeItem('auth_token')
+
+    resolveRefresh({
+      data: { code: 200, data: { token: 'renewed.token.signature', sessionExpiresIn: 30000 } }
+    })
+
+    expect(await pending).toBeNull()
+    expect(localStorage.getItem('auth_token')).toBeNull()
+  })
 })

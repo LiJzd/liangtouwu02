@@ -468,6 +468,52 @@ export const apiService = {
         return { revoked };
     },
 
+    /**
+     * 续期：用当前令牌换一枚有效期重新起算的令牌。
+     *
+     * 成功后替换 localStorage 里的令牌。角色与租户一并覆盖——服务端续期时
+     * 会重新读库，账号被调岗或降权后新令牌里的声明会与旧的不同，此处若只换
+     * 令牌不换 user_info，界面会继续按旧角色渲染菜单。
+     *
+     * 失败不做任何本地清理：若是 401，拦截器已经清过并广播了失效事件；
+     * 若是 503 或网络故障，令牌本身还有效，清掉反而会把一次抖动升级成登出。
+     */
+    refreshToken: async (): Promise<{ token: string; sessionExpiresIn: number } | null> => {
+        if (!USE_REAL_API || !localStorage.getItem(AUTH_TOKEN_KEY)) {
+            return null;
+        }
+
+        const res = await http.post('/auth/refresh');
+        const payload = res.data?.data;
+        if (!payload?.token) {
+            return null;
+        }
+
+        // 请求发出后、响应回来前用户可能已经登出。此时不能把新令牌写回去：
+        // 它是吊销之前签发的，jti 与被吊销的那个不同，因此仍然有效——界面显示
+        // 已登出，localStorage 里却躺着一枚可用凭证，下次打开页面会被静默地
+        // 重新登录。这一枚就让它随到期自然失效。
+        if (!localStorage.getItem(AUTH_TOKEN_KEY)) {
+            console.info('[auth] 续期返回时会话已结束，丢弃新令牌');
+            return null;
+        }
+
+        localStorage.setItem(AUTH_TOKEN_KEY, payload.token);
+        if (payload.tenantId) {
+            localStorage.setItem('user_id', payload.tenantId);
+        }
+        localStorage.setItem('user_info', JSON.stringify({
+            username: payload.username,
+            role: payload.role,
+            tenantId: payload.tenantId,
+        }));
+
+        return {
+            token: payload.token,
+            sessionExpiresIn: Number(payload.sessionExpiresIn ?? 0),
+        };
+    },
+
     /** 当前是否持有令牌。仅用于界面路由判断，不能作为权限依据。 */
     isAuthenticated: (): boolean => Boolean(localStorage.getItem(AUTH_TOKEN_KEY)),
 

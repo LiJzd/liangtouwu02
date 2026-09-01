@@ -133,6 +133,22 @@ public class JwtUtils {
                                 String role,
                                 List<String> permissions,
                                 String channel) {
+        return generateToken(userId, tenantId, role, permissions, channel, null);
+    }
+
+    /**
+     * 签发令牌，可指定会话起点。
+     *
+     * @param sessionStartedAtEpochSeconds 会话起点（秒）。{@code null} 表示这是一次
+     *        全新登录，取当前时刻；续期时应传入原令牌的 {@code ses} 值，
+     *        另见 {@link #renewToken}。
+     */
+    public String generateToken(String userId,
+                                String tenantId,
+                                String role,
+                                List<String> permissions,
+                                String channel,
+                                Long sessionStartedAtEpochSeconds) {
         if (userId == null || userId.trim().isEmpty()) {
             throw new IllegalArgumentException("userId 不可为空：令牌必须可归属到具体用户");
         }
@@ -144,6 +160,9 @@ public class JwtUtils {
         long nowMillis = System.currentTimeMillis();
         Date issuedAt = new Date(nowMillis);
         Date expiration = new Date(nowMillis + jwt.getExpirationSeconds() * 1000L);
+        long sessionStart = sessionStartedAtEpochSeconds == null
+                ? nowMillis / 1000L
+                : sessionStartedAtEpochSeconds;
 
         // LinkedHashMap 保持声明顺序稳定，便于人工比对日志与令牌内容。
         Map<String, Object> claims = new LinkedHashMap<>();
@@ -151,6 +170,9 @@ public class JwtUtils {
         claims.put("role", Roles.normalize(role));
         claims.put("perms", permissions == null ? List.of() : List.copyOf(permissions));
         claims.put("channel", channel == null || channel.isBlank() ? "web" : channel.trim().toLowerCase());
+        // 会话起点。与 iat 不同：iat 每次续期都前移，ses 固定为首次登录时刻，
+        // 会话绝对上限就是拿它来判定的。
+        claims.put("ses", sessionStart);
 
         var builder = Jwts.builder()
                 .claims(claims)
@@ -172,6 +194,55 @@ public class JwtUtils {
     /** 便捷重载：无细粒度权限、来源渠道为 web。 */
     public String generateToken(String userId, String tenantId, String role) {
         return generateToken(userId, tenantId, role, null, "web");
+    }
+
+    /**
+     * 续期：沿用原会话起点重新签发。
+     *
+     * <p>关键在于 {@code sessionStartedAtEpochSeconds} 必须<b>透传</b>而非重置。
+     * 若每次续期都把它刷成当前时刻，会话绝对上限
+     * ({@link AuthProperties.Jwt#getMaxSessionSeconds()}) 就永远不会到达——
+     * 一个不断续期的会话可以无限延长，被复制走的令牌也就成了永久凭证。
+     * 这正是"滑动过期"最容易写错的地方，且写错之后表现完全正常。
+     *
+     * <p>角色与租户由调用方从数据库<b>重新读取</b>后传入，不从旧令牌复制：
+     * 否则一个被降权或禁用的账号仍会持有原权限直到会话上限。
+     */
+    public String renewToken(String userId,
+                             String tenantId,
+                             String role,
+                             List<String> permissions,
+                             String channel,
+                             long sessionStartedAtEpochSeconds) {
+        return generateToken(userId, tenantId, role, permissions, channel,
+                sessionStartedAtEpochSeconds);
+    }
+
+    /**
+     * 会话起点。
+     *
+     * <p>缺少 {@code ses} 声明时退回 {@code iat}：本次改动之前签发的令牌没有这个
+     * 声明，若把缺失当作"起点未知"而拒绝，所有在线用户会在部署瞬间被登出。
+     * 退回 {@code iat} 对旧令牌得到的正是它自己的签发时刻，语义正确。
+     *
+     * <p>两者都缺失时返回 {@code null}，由调用方决定——{@code AuthService} 会拒绝
+     * 续期，因为无法判断该会话已经存在多久。
+     */
+    private static Long resolveSessionStart(Claims claims) {
+        Object raw = claims.get("ses");
+        if (raw instanceof Number number) {
+            return number.longValue();
+        }
+        String text = trimToEmpty(asString(raw));
+        if (!text.isEmpty()) {
+            try {
+                return Long.parseLong(text);
+            } catch (NumberFormatException e) {
+                log.warn("[AUTH] 令牌 ses 声明不是时间戳: {}", text);
+            }
+        }
+        Date issuedAt = claims.getIssuedAt();
+        return issuedAt == null ? null : issuedAt.getTime() / 1000L;
     }
 
     // ------------------------------------------------------------------
@@ -253,6 +324,7 @@ public class JwtUtils {
                 .channel(defaultIfBlank(asString(claims.get("channel")), "web").toLowerCase())
                 .tokenId(claims.getId())
                 .expiresAtEpochSeconds(expiration.getTime() / 1000L)
+                .sessionStartedAtEpochSeconds(resolveSessionStart(claims))
                 .verified(true)
                 .build();
     }

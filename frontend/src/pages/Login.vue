@@ -16,6 +16,7 @@
 import { ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { apiService } from '../api';
+import { startSessionRenewal } from '../sessionRenewal';
 
 const router = useRouter();
 const route = useRoute();
@@ -38,6 +39,10 @@ async function handleSubmit() {
     const res = await apiService.login(username.value.trim(), password.value);
 
     if (res?.code === 200 && res?.data?.token) {
+      // 令牌到手才排续期。上一次登出已经把它停了，不在这里重启的话，
+      // 本次会话到期时用户会被无预警登出。
+      startSessionRenewal();
+
       // 登录前被拦下的目标页，登录后直接送回去。
       const redirect = typeof route.query.redirect === 'string'
         ? route.query.redirect

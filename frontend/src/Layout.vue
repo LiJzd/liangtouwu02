@@ -3,6 +3,7 @@ import { computed, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { cn } from './utils';
 import { apiService } from './api';
+import { stopSessionRenewal } from './sessionRenewal';
 import SimulationActionPopup from './components/SimulationActionPopup.vue';
 import { alertVoiceState } from './services/alertVoice';
 
@@ -38,6 +39,9 @@ const loggingOut = ref(false);
 async function handleLogout() {
   if (loggingOut.value) return;
   loggingOut.value = true;
+  // 先停续期再吊销。顺序反了的话，续期定时器可能在吊销与本地清理之间触发，
+  // 用刚被吊销的令牌去换新的，得到 401 并触发一次多余的失效跳转。
+  stopSessionRenewal();
   try {
     const { revoked } = await apiService.logout();
     if (!revoked) {
