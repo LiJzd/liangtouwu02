@@ -28,9 +28,11 @@ import static org.mockito.Mockito.when;
 /**
  * {@link JdbcTokenDenylist} 单元测试
  * =====================================
- * 重点不在"能不能查到记录"——那是 SQL 的事，由 {@code TokenDenylistPersistenceTest}
- * 用真实数据库覆盖。这里覆盖的是<b>故障方向</b>：存储出问题时，本类必须让请求
- * 被拒绝，而不是悄悄放行。
+ * 重点不在"能不能查到记录"——那是 SQL 的事，由 app 模块的
+ * {@code LogoutRevocationIntegrationTest}（按 jti 吊销）与
+ * {@code ForceLogoutIntegrationTest}（账号级截止点）在真实数据库上覆盖。
+ * 这里覆盖的是<b>故障方向</b>：存储出问题时，本类必须让请求被拒绝，
+ * 而不是悄悄放行。
  *
  * <p>这条断言值得单独存在，因为它要防的是一个非常容易被"顺手写出来"的实现：
  * {@code catch (Exception e) { log.warn(...); return false; }}。那样写测试照样能过，
