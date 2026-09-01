@@ -31,8 +31,19 @@ public class InMemoryTokenDenylist implements TokenDenylist {
     /** jti → 原令牌到期时刻。 */
     private final Map<String, Instant> revoked = new ConcurrentHashMap<>();
 
+    /** userId → 会话截止点，会话起点早于它的令牌一律拒绝。 */
+    private final Map<String, SessionCutoff> cutoffs = new ConcurrentHashMap<>();
+
+    /** 一条强制下线记录：截止点，以及本记录自身可被清理的时刻。 */
+    private record SessionCutoff(Instant notBefore, Instant expiresAt) {
+    }
+
     @Override
-    public boolean isRevoked(String jti) {
+    public boolean isRevoked(String jti, String userId, Long sessionStartedAt) {
+        return isJtiRevoked(jti) || isSessionCutOff(userId, sessionStartedAt);
+    }
+
+    private boolean isJtiRevoked(String jti) {
         if (jti == null || jti.isBlank()) {
             return false;
         }
@@ -46,6 +57,26 @@ public class InMemoryTokenDenylist implements TokenDenylist {
             return false;
         }
         return true;
+    }
+
+    private boolean isSessionCutOff(String userId, Long sessionStartedAt) {
+        if (userId == null || userId.isBlank()) {
+            return false;
+        }
+        SessionCutoff cutoff = cutoffs.get(userId);
+        if (cutoff == null) {
+            return false;
+        }
+        if (cutoff.expiresAt().isBefore(Instant.now())) {
+            cutoffs.remove(userId);
+            return false;
+        }
+        if (sessionStartedAt == null) {
+            // 无从判断这个会话是下线之前还是之后开始的。拒绝：放行会让一枚
+            // 没有 ses 声明的旧令牌绕过强制下线。
+            return true;
+        }
+        return sessionStartedAt < cutoff.notBefore().getEpochSecond();
     }
 
     @Override
@@ -66,15 +97,48 @@ public class InMemoryTokenDenylist implements TokenDenylist {
     }
 
     @Override
-    public int purgeExpired() {
-        Instant now = Instant.now();
-        int before = revoked.size();
-        revoked.entrySet().removeIf(entry -> entry.getValue().isBefore(now));
-        return before - revoked.size();
+    public void revokeUserSessions(String userId, String tenantId, Instant notBefore,
+                                   String reason, Instant expiresAt) {
+        if (userId == null || userId.isBlank()) {
+            log.warn("[AUTH] 收到无账号的强制下线请求 reason={}，无法下线", reason);
+            return;
+        }
+        Instant effectiveNotBefore = notBefore == null ? Instant.now() : notBefore;
+        Instant effectiveExpiry = expiresAt == null
+                ? effectiveNotBefore.plusSeconds(86400)
+                : expiresAt;
+
+        // merge 取更晚的截止点：与 revoke 的 putIfAbsent 相反。那里保留最早的
+        // 吊销时刻是为了审计；这里截止点是<b>生效范围</b>，往回退会让刚下线的
+        // 会话重新可用。
+        cutoffs.merge(
+                userId,
+                new SessionCutoff(effectiveNotBefore, effectiveExpiry),
+                (existing, incoming) -> incoming.notBefore().isAfter(existing.notBefore())
+                        ? incoming
+                        : existing);
+        purgeExpired();
+
+        log.info("[AUTH] 账号会话已强制下线 user={} tenant={} notBefore={} reason={}",
+                userId, tenantId, effectiveNotBefore, reason);
     }
 
-    /** 当前名单规模。仅供测试与诊断。 */
+    @Override
+    public int purgeExpired() {
+        Instant now = Instant.now();
+        int before = revoked.size() + cutoffs.size();
+        revoked.entrySet().removeIf(entry -> entry.getValue().isBefore(now));
+        cutoffs.entrySet().removeIf(entry -> entry.getValue().expiresAt().isBefore(now));
+        return before - revoked.size() - cutoffs.size();
+    }
+
+    /** 当前名单规模（吊销令牌数，不含下线记录）。仅供测试与诊断。 */
     public int size() {
         return revoked.size();
+    }
+
+    /** 当前生效的强制下线记录数。仅供测试与诊断。 */
+    public int cutoffCount() {
+        return cutoffs.size();
     }
 }

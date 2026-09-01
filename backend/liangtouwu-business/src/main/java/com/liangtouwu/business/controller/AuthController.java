@@ -4,6 +4,7 @@ import com.liangtouwu.business.service.AuthService;
 import com.liangtouwu.common.security.TokenDenylist;
 import com.liangtouwu.common.security.VerifiedIdentity;
 import com.liangtouwu.common.vo.ApiResponse;
+import com.liangtouwu.domain.auth.ForceLogoutRequest;
 import com.liangtouwu.domain.auth.JwtResponse;
 import com.liangtouwu.domain.auth.LoginRequest;
 import jakarta.validation.Valid;
@@ -135,6 +136,29 @@ public class AuthController {
         payload.put("revoked", true);
         payload.put("detail", "令牌已吊销，到期前不再被接受");
         return ApiResponse.success(payload);
+    }
+
+    /**
+     * 强制下线一个账号：其当前全部会话立即失效，且无法通过续期延续。
+     *
+     * <p>与 {@link #logout()} 的差别不只是"下线谁"。退出登录吊销的是一枚具体
+     * 令牌（按 jti）；本接口写入的是一条<b>账号级会话截止点</b>，凡会话起点早于
+     * 该时刻的令牌一律被拒——包括管理员并不知道 jti 的那些，以及对方此后用旧令牌
+     * 换来的新令牌。
+     *
+     * <p>受 ADMIN 保护（见 {@code SecurityConfig} 的匹配式），并在
+     * {@code AuthService} 内再校验一次角色与租户归属。
+     */
+    @PostMapping("/force-logout")
+    public ApiResponse<Map<String, Object>> forceLogout(
+            @RequestBody @Valid ForceLogoutRequest request) {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        VerifiedIdentity operator =
+                authentication != null
+                        && authentication.getPrincipal() instanceof VerifiedIdentity current
+                        ? current
+                        : null;
+        return ApiResponse.success(authService.forceLogout(operator, request.getUserId()));
     }
 
     /**

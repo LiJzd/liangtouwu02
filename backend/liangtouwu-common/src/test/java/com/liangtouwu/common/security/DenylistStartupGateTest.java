@@ -135,8 +135,18 @@ class DenylistStartupGateTest {
         }
 
         @Override
+        public boolean isRevoked(String jti, String userId, Long sessionStartedAt) {
+            return false;
+        }
+
+        @Override
         public void revoke(String jti, String userId, String tenantId, String reason,
                            Instant expiresAt) {
+        }
+
+        @Override
+        public void revokeUserSessions(String userId, String tenantId, Instant notBefore,
+                                       String reason, Instant expiresAt) {
         }
 
         @Override

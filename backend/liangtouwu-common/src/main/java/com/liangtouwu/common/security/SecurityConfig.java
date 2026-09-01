@@ -70,6 +70,20 @@ public class SecurityConfig {
             "/alerts/batch",
     };
 
+    /**
+     * 仅管理员可 POST 的路径。
+     *
+     * <p>与 {@link #ADMIN_ONLY_PATHS} 分开：那一组只对 DELETE 生效，因为
+     * {@code /alerts/batch} 的 GET（查询）本就允许普通角色。强制下线没有对应的
+     * 只读语义，只需拦住 POST。
+     *
+     * <p>{@code /auth/force-logout} 必须<b>在</b> {@code anyRequest().authenticated()}
+     * 之前匹配。否则它只会落到"已认证即可"那一条上，任何登录用户都能下线他人。
+     */
+    private static final String[] ADMIN_ONLY_POST_PATHS = {
+            "/auth/force-logout",
+    };
+
     private final AuthProperties authProperties;
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final JsonAuthenticationEntryPoint authenticationEntryPoint;
@@ -219,6 +233,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers(PUBLIC_PATHS).permitAll()
                         .requestMatchers(HttpMethod.DELETE, ADMIN_ONLY_PATHS).hasRole(Roles.ADMIN)
+                        .requestMatchers(HttpMethod.POST, ADMIN_ONLY_POST_PATHS).hasRole(Roles.ADMIN)
                         // 注入模拟告警会污染真实告警数据，限于管理员与技术员。
                         .requestMatchers("/alerts/simulate/**", "/alerts/simulate")
                             .hasAnyRole(Roles.ADMIN, Roles.TECHNICIAN)

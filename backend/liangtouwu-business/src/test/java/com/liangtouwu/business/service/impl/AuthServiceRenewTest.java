@@ -3,6 +3,7 @@ package com.liangtouwu.business.service.impl;
 import com.liangtouwu.business.mapper.SysUserMapper;
 import com.liangtouwu.common.security.AuthProperties;
 import com.liangtouwu.common.security.AuthenticationException;
+import com.liangtouwu.common.security.InMemoryTokenDenylist;
 import com.liangtouwu.common.security.Roles;
 import com.liangtouwu.common.security.VerifiedIdentity;
 import com.liangtouwu.common.util.JwtUtils;
@@ -62,7 +63,8 @@ class AuthServiceRenewTest {
         properties.getJwt().setMaxSessionSeconds(MAX_SESSION_SECONDS);
         jwtUtils = new JwtUtils(properties);
 
-        authService = new AuthServiceImpl(sysUserMapper, passwordEncoder, jwtUtils, properties);
+        authService = new AuthServiceImpl(sysUserMapper, passwordEncoder, jwtUtils, properties,
+                new InMemoryTokenDenylist());
     }
 
     private SysUser user(String username, String role, String tenantId, String status) {

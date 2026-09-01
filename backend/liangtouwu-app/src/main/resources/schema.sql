@@ -72,6 +72,20 @@ CREATE TABLE IF NOT EXISTS token_denylist (
     expires_at TIMESTAMP NOT NULL COMMENT '原令牌到期时刻；过后本行可安全清理'
 );
 
+-- 账号会话截止点表（见 migrations/006）
+--
+-- 与上表的分工：上表吊销"某一枚已知令牌"，本表下线"某个账号的全部会话"。
+-- 管理员并不知道对方持有哪些 jti，因此强制下线只能按账号做。
+CREATE TABLE IF NOT EXISTS user_session_cutoff (
+    user_id VARCHAR(64) NOT NULL PRIMARY KEY COMMENT '被下线的账号',
+    tenant_id VARCHAR(64) NOT NULL COMMENT '账号所属租户',
+    not_before BIGINT NOT NULL COMMENT '会话起点（ses）早于此 epoch 秒的令牌一律拒绝',
+    reason VARCHAR(32) NOT NULL DEFAULT 'admin_revoke' COMMENT 'admin_revoke / compromised',
+    operator_id VARCHAR(64) NULL COMMENT '执行下线的管理员账号',
+    revoked_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '下线时刻',
+    expires_at TIMESTAMP NOT NULL COMMENT '截止点 + 会话上限；过后本行可安全清理'
+);
+
 -- 摄像头表
 CREATE TABLE IF NOT EXISTS camera (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,

@@ -5,6 +5,7 @@ import com.liangtouwu.business.service.AuthService;
 import com.liangtouwu.common.security.AuthProperties;
 import com.liangtouwu.common.security.AuthenticationException;
 import com.liangtouwu.common.security.Roles;
+import com.liangtouwu.common.security.TokenDenylist;
 import com.liangtouwu.common.security.VerifiedIdentity;
 import com.liangtouwu.common.util.JwtUtils;
 import com.liangtouwu.domain.auth.JwtResponse;
@@ -15,6 +16,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 /**
  * 认证服务实现
@@ -53,15 +56,18 @@ public class AuthServiceImpl implements AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtUtils jwtUtils;
     private final AuthProperties authProperties;
+    private final TokenDenylist tokenDenylist;
 
     public AuthServiceImpl(SysUserMapper sysUserMapper,
                            PasswordEncoder passwordEncoder,
                            JwtUtils jwtUtils,
-                           AuthProperties authProperties) {
+                           AuthProperties authProperties,
+                           TokenDenylist tokenDenylist) {
         this.sysUserMapper = sysUserMapper;
         this.passwordEncoder = passwordEncoder;
         this.jwtUtils = jwtUtils;
         this.authProperties = authProperties;
+        this.tokenDenylist = tokenDenylist;
     }
 
     @Override
@@ -144,6 +150,22 @@ public class AuthServiceImpl implements AuthService {
                     AuthenticationException.REASON_EXPIRED);
         }
 
+        // 吊销检查在此处<b>再查一遍</b>，尽管过滤链对每个已认证请求都查过一次。
+        // 理由与 forceLogout 里重复校验角色相同：把安全性押在一条路由配置上太脆。
+        // 具体的失效方式是"把 /auth/renew 当成和 /auth/login 一样的公开端点"——
+        // 这个想法看着合理（续期就是换令牌嘛），一旦成立，被强制下线的账号就能
+        // 无限续期，截止点对任何还握着令牌的人都形同不存在。
+        //
+        // 存储不可用时让 TokenDenylistUnavailableException 直接上抛：既然无法判断
+        // 是否已被下线，就不能签发新令牌。不转成 401 是因为这不是凭证问题，
+        // 谎报成凭证错误会把排查引向错误方向。
+        if (tokenDenylist.isRevoked(identity.getTokenId(), identity.getUserId(), sessionStart)) {
+            log.warn("[AUTH] 续期被拒：令牌已吊销或账号已被强制下线 user={} jti={}",
+                    identity.getUserId(), identity.getTokenId());
+            throw new AuthenticationException("登录状态已失效，请重新登录",
+                    AuthenticationException.REASON_REVOKED);
+        }
+
         // 重新读库，而不是复制旧令牌里的声明。
         String username = identity.getUserId();
         SysUser user = sysUserMapper.findByUsername(username);
@@ -175,6 +197,73 @@ public class AuthServiceImpl implements AuthService {
                 .expiresIn(authProperties.getJwt().getExpirationSeconds())
                 .sessionExpiresIn(maxSessionSeconds - sessionAge)
                 .build();
+    }
+
+    @Override
+    public Map<String, Object> forceLogout(VerifiedIdentity operator, String targetUserId) {
+        if (operator == null) {
+            throw new AuthenticationException("强制下线需要已认证身份",
+                    AuthenticationException.REASON_MISSING_TOKEN);
+        }
+        if (!operator.isVerified()) {
+            // 自述身份不得执行下线：dev_insecure_headers 模式下任何人都能声称
+            // 自己是 ADMIN，据此下线他人等于把开发逃生舱变成攻击入口。
+            throw new AuthenticationException("开发模式自述身份不可执行强制下线",
+                    AuthenticationException.REASON_INVALID_CLAIMS);
+        }
+        // 角色在此处<b>再查一遍</b>，尽管过滤链已按 ADMIN 拦过一次。两层校验的
+        // 目的是让路由配置的疏漏（比如新增一条匹配式时顺序写错）不至于直接演变
+        // 成越权下线。
+        if (!Roles.ADMIN.equals(Roles.normalize(operator.getRole()))) {
+            log.warn("[AUTH] 拒绝非管理员的强制下线请求 operator={} role={} target={}",
+                    operator.getUserId(), operator.getRole(), targetUserId);
+            throw new AuthenticationException("仅管理员可执行强制下线",
+                    AuthenticationException.REASON_INVALID_CLAIMS);
+        }
+
+        String username = targetUserId == null ? "" : targetUserId.trim();
+        if (username.isEmpty()) {
+            throw new IllegalArgumentException("必须指定被下线的账号");
+        }
+
+        SysUser target = sysUserMapper.findByUsername(username);
+        if (target == null) {
+            // 如实告知不存在。这里没有枚举顾虑：调用方已经是通过验签的管理员，
+            // 而管理员本就能查询账号列表。
+            log.warn("[AUTH] 强制下线失败：账号不存在 operator={} target={}",
+                    operator.getUserId(), username);
+            throw new IllegalArgumentException("账号不存在：" + username);
+        }
+
+        String targetTenant = resolveTenantId(target);
+        String operatorTenant = operator.getTenantId() == null ? "" : operator.getTenantId().trim();
+        if (!targetTenant.equals(operatorTenant)) {
+            // 管理员是租户内的角色，不是全局超管。允许跨租户下线会让任一猪场的
+            // 管理员能停掉其他猪场的作业。
+            log.warn("[AUTH] 拒绝跨租户强制下线 operator={}@{} target={}@{}",
+                    operator.getUserId(), operatorTenant, username, targetTenant);
+            throw new IllegalArgumentException("不可下线其他猪场的账号");
+        }
+
+        Instant notBefore = Instant.now();
+        long maxSessionSeconds = authProperties.getJwt().getMaxSessionSeconds();
+        // 记录存活到"此刻开始的会话也已达绝对上限"为止。再往后任何会话起点早于
+        // notBefore 的令牌都已因自身 exp 失效，记录留着只会让表无界增长。
+        Instant expiresAt = notBefore.plusSeconds(maxSessionSeconds);
+
+        tokenDenylist.revokeUserSessions(username, targetTenant, notBefore,
+                TokenDenylist.REASON_ADMIN_REVOKE, expiresAt);
+
+        log.info("[AUTH] 管理员强制下线 operator={} target={} tenant={} 截止={}",
+                operator.getUserId(), username, targetTenant, notBefore.getEpochSecond());
+
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("userId", username);
+        payload.put("tenantId", targetTenant);
+        payload.put("cutoffAt", notBefore.getEpochSecond());
+        payload.put("operator", operator.getUserId());
+        payload.put("detail", "该账号当前全部会话已失效，且无法通过续期延续");
+        return payload;
     }
 
     /**

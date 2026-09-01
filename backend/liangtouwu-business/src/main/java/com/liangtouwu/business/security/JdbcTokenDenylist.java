@@ -3,9 +3,12 @@ package com.liangtouwu.business.security;
 import com.liangtouwu.business.mapper.TokenDenylistMapper;
 import com.liangtouwu.common.security.TokenDenylist;
 import com.liangtouwu.common.security.TokenDenylistUnavailableException;
+import com.liangtouwu.common.security.VerifiedIdentity;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessException;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
@@ -24,6 +27,12 @@ import java.time.Instant;
  *
  * <p>写入路径的取舍相反：{@link #revoke} 失败时<b>抛出</b>，让退出登录接口返回
  * 5xx。让它静默成功更糟——用户以为已经退出，令牌却仍然有效。
+ * {@link #revokeUserSessions} 同理。
+ *
+ * <h3>两张表，一次查询</h3>
+ * 按 jti 的吊销记录在 {@code token_denylist}，按账号的下线记录在
+ * {@code user_session_cutoff}。读路径合成一条 SQL：它在每个已认证请求上执行，
+ * 两次往返会直接加在每个接口的响应时间上。
  */
 @Component
 public class JdbcTokenDenylist implements TokenDenylist {
@@ -40,16 +49,24 @@ public class JdbcTokenDenylist implements TokenDenylist {
     }
 
     @Override
-    public boolean isRevoked(String jti) {
-        if (jti == null || jti.isBlank()) {
+    public boolean isRevoked(String jti, String userId, Long sessionStartedAt) {
+        boolean hasJti = jti != null && !jti.isBlank();
+        boolean hasUser = userId != null && !userId.isBlank();
+        if (!hasJti && !hasUser) {
+            // 两项检查都无从下手，不必往数据库跑一趟。
             return false;
         }
+
         try {
-            return mapper.countActive(jti) > 0;
+            return mapper.countActiveRevocations(
+                    hasJti ? jti : null,
+                    hasUser ? userId : null,
+                    sessionStartedAt) > 0;
         } catch (DataAccessException e) {
             // 见类注释：绝不降级为"未吊销"。
             throw new TokenDenylistUnavailableException(
-                    "查询令牌吊销名单失败，无法判定 jti=" + jti + " 是否已吊销", e);
+                    "查询令牌吊销状态失败，无法判定 jti=" + jti + " user=" + userId
+                            + " 是否已被吊销或强制下线", e);
         }
     }
 
@@ -77,11 +94,55 @@ public class JdbcTokenDenylist implements TokenDenylist {
     }
 
     @Override
+    public void revokeUserSessions(String userId, String tenantId, Instant notBefore,
+                                   String reason, Instant expiresAt) {
+        if (userId == null || userId.isBlank()) {
+            log.warn("[AUTH] 收到无账号的强制下线请求 reason={}，无法下线", reason);
+            return;
+        }
+        Instant effectiveNotBefore = notBefore == null ? Instant.now() : notBefore;
+        Instant effectiveExpiry = expiresAt == null
+                ? effectiveNotBefore.plusSeconds(FALLBACK_TTL_SECONDS)
+                : expiresAt;
+
+        try {
+            mapper.upsertSessionCutoff(userId, tenantId,
+                    effectiveNotBefore.getEpochSecond(),
+                    reason == null ? REASON_ADMIN_REVOKE : reason,
+                    operatorId(),
+                    effectiveExpiry);
+        } catch (DataAccessException e) {
+            // 与 revoke 同向：静默失败会让管理员以为账号已下线。
+            throw new TokenDenylistUnavailableException(
+                    "写入账号下线记录失败 user=" + userId + "，该账号的令牌仍然有效", e);
+        }
+
+        log.info("[AUTH] 账号会话已强制下线 user={} tenant={} notBefore={} reason={} 记录到期={}",
+                userId, tenantId, effectiveNotBefore, reason, effectiveExpiry);
+    }
+
+    /**
+     * 当前请求的操作者，写入审计列。
+     *
+     * <p>取自安全上下文而非调用方传参：传参的话，任何调用点都可以写一个别人的
+     * 账号进去，审计列就不再可信了。
+     */
+    private static String operatorId() {
+        Authentication authentication =
+                SecurityContextHolder.getContext().getAuthentication();
+        if (authentication != null
+                && authentication.getPrincipal() instanceof VerifiedIdentity identity) {
+            return identity.getUserId();
+        }
+        return null;
+    }
+
+    @Override
     public int purgeExpired() {
         try {
-            int removed = mapper.deleteExpired();
+            int removed = mapper.deleteExpired() + mapper.deleteExpiredCutoffs();
             if (removed > 0) {
-                log.info("[AUTH] 已清理过期吊销记录 {} 条，剩余生效记录 {} 条",
+                log.info("[AUTH] 已清理过期吊销与下线记录 {} 条，剩余生效吊销记录 {} 条",
                         removed, mapper.countAllActive());
             }
             return removed;

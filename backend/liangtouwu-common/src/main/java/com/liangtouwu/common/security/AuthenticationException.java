@@ -21,6 +21,14 @@ public class AuthenticationException extends RuntimeException {
     public static final String REASON_INVALID_TOKEN = "invalid_token";
     /** 必需声明缺失（sub / tid）。 */
     public static final String REASON_INVALID_CLAIMS = "invalid_claims";
+    /**
+     * 令牌本身有效，但已被吊销（退出登录）或所属账号已被管理员强制下线。
+     *
+     * <p>与 {@link #REASON_INVALID_CLAIMS} 分开：那是"这枚令牌不成立"，这里是
+     * "令牌成立但已被作废"。前者可能是伪造，后者是正常的管理动作，客户端应当
+     * 引导重新登录而非重试。</p>
+     */
+    public static final String REASON_REVOKED = "revoked";
 
     private final String reason;
 

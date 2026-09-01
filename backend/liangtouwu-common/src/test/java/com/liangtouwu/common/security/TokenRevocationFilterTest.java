@@ -215,9 +215,21 @@ class TokenRevocationFilterTest {
         }
 
         @Override
+        public boolean isRevoked(String jti, String userId, Long sessionStartedAt) {
+            // 该测试未使用账号级下线，退回单参数版本
+            return isRevoked(jti);
+        }
+
+        @Override
         public void revoke(String jti, String userId, String tenantId, String reason,
                            Instant expiresAt) {
             revoked.add(jti);
+        }
+
+        @Override
+        public void revokeUserSessions(String userId, String tenantId, Instant notBefore,
+                                       String reason, Instant expiresAt) {
+            // 本测试未覆盖账号级下线，留空即可
         }
 
         @Override

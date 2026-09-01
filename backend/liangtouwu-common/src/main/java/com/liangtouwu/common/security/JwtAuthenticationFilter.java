@@ -182,14 +182,18 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
         String jti = identity.getTokenId();
         if (jti == null || jti.isBlank()) {
-            // 无 jti 的令牌无法被吊销。这是签发侧的缺陷——本服务与 AI 服务都会
-            // 写入 jti，因此出现这条日志意味着令牌来自第三方签发者或旧版本。
-            log.warn("[AUTH] 令牌缺少 jti，无法检查吊销状态 user={} path={}",
+            // 无 jti 的令牌无法被逐枚吊销。这是签发侧的缺陷——本服务与 AI 服务
+            // 都会写入 jti，因此出现这条日志意味着令牌来自第三方签发者或旧版本。
+            //
+            // 但仍然继续查：账号级强制下线不依赖 jti，跳过整个检查会让一枚缺
+            // jti 的令牌连强制下线也绕过去。
+            log.warn("[AUTH] 令牌缺少 jti，无法按令牌吊销 user={} path={}",
                     identity.getUserId(), request.getRequestURI());
-            return false;
         }
 
-        if (denylist().isRevoked(jti)) {
+        // 三参数形式：按 jti 与按账号两项检查在实现里一次查完。
+        if (denylist().isRevoked(jti, identity.getUserId(),
+                identity.getSessionStartedAtEpochSeconds())) {
             log.info("[AUTH] 拒绝已吊销令牌 jti={} user={} tenant={} path={}",
                     jti, identity.getUserId(), identity.getTenantId(), request.getRequestURI());
             return true;
