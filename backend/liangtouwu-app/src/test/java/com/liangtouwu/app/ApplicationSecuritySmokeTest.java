@@ -64,7 +64,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class ApplicationSecuritySmokeTest {
 
     /** 种子账号明文口令，见 {@code data.sql}。 */
-    private static final String SEED_PASSWORD = "password";
+    private static final String ADMIN_PASSWORD = "7q5!XEn4M9O*mHwpbol#NfDR";
+    private static final String USER_PASSWORD = "p)^c64@.t-eM%/y=l51Y-]4V";
 
     @Autowired
     private MockMvc mockMvc;
@@ -82,9 +83,10 @@ class ApplicationSecuritySmokeTest {
      * 而这里要测的是"登录接口签发的令牌能被过滤链接受"这条完整链路。
      */
     private String loginAndGetToken(String username) throws Exception {
+        String password = "admin".equals(username) ? ADMIN_PASSWORD : USER_PASSWORD;
         MvcResult result = mockMvc.perform(post("/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"" + username + "\",\"password\":\"" + SEED_PASSWORD + "\"}"))
+                        .content("{\"username\":\"" + username + "\",\"password\":\"" + password + "\"}"))
                 .andExpect(status().isOk())
                 .andReturn();
 
@@ -158,7 +160,7 @@ class ApplicationSecuritySmokeTest {
     void seedAccountCanLogIn() throws Exception {
         MvcResult result = mockMvc.perform(post("/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"admin\",\"password\":\"" + SEED_PASSWORD + "\"}"))
+                        .content("{\"username\":\"admin\",\"password\":\"" + ADMIN_PASSWORD + "\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.username").value("admin"))
                 .andExpect(jsonPath("$.data.role").value("ADMIN"))
@@ -183,7 +185,7 @@ class ApplicationSecuritySmokeTest {
 
         MvcResult unknownUser = mockMvc.perform(post("/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"no_such_person\",\"password\":\"" + SEED_PASSWORD + "\"}"))
+                        .content("{\"username\":\"no_such_person\",\"password\":\"" + ADMIN_PASSWORD + "\"}"))
                 .andExpect(status().isUnauthorized())
                 .andReturn();
 

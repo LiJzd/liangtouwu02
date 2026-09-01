@@ -56,7 +56,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class LogoutRevocationIntegrationTest {
 
     /** 种子账号明文口令，见 {@code data.sql}。 */
-    private static final String SEED_PASSWORD = "password";
+    private static final String ADMIN_PASSWORD = "7q5!XEn4M9O*mHwpbol#NfDR";
+    private static final String USER_PASSWORD = "p)^c64@.t-eM%/y=l51Y-]4V";
 
     @Autowired
     private MockMvc mockMvc;
@@ -71,10 +72,11 @@ class LogoutRevocationIntegrationTest {
     private TokenDenylistMapper denylistMapper;
 
     private String login(String username) throws Exception {
+        String password = "admin".equals(username) ? ADMIN_PASSWORD : USER_PASSWORD;
         MvcResult result = mockMvc.perform(post("/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"" + username
-                                + "\",\"password\":\"" + SEED_PASSWORD + "\"}"))
+                                + "\",\"password\":\"" + password + "\"}"))
                 .andExpect(status().isOk())
                 .andReturn();
         JsonNode token = objectMapper.readTree(result.getResponse().getContentAsString())

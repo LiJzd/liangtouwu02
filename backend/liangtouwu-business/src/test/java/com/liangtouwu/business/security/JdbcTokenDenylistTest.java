@@ -54,14 +54,14 @@ class JdbcTokenDenylistTest {
     @Test
     @DisplayName("存在生效记录时判定为已吊销")
     void activeRecordMeansRevoked() {
-        when(mapper.countActive("jti_a")).thenReturn(1);
+        when(mapper.countActiveRevocations("jti_a", null, null)).thenReturn(1);
         assertTrue(denylist.isRevoked("jti_a"));
     }
 
     @Test
     @DisplayName("无记录时判定为未吊销")
     void noRecordMeansNotRevoked() {
-        when(mapper.countActive("jti_a")).thenReturn(0);
+        when(mapper.countActiveRevocations("jti_a", null, null)).thenReturn(0);
         assertFalse(denylist.isRevoked("jti_a"));
     }
 
@@ -70,13 +70,13 @@ class JdbcTokenDenylistTest {
     void blankJtiSkipsQuery() {
         assertFalse(denylist.isRevoked(null));
         assertFalse(denylist.isRevoked("  "));
-        verify(mapper, never()).countActive(anyString());
+        verify(mapper, never()).countActiveRevocations(anyString(), any(), any());
     }
 
     @Test
     @DisplayName("查询失败抛 TokenDenylistUnavailableException，绝不降级为未吊销")
     void queryFailureThrowsRatherThanReturningFalse() {
-        when(mapper.countActive("jti_a"))
+        when(mapper.countActiveRevocations("jti_a", null, null))
                 .thenThrow(new QueryTimeoutException("连接池耗尽"));
 
         TokenDenylistUnavailableException raised = assertThrows(
@@ -92,7 +92,7 @@ class JdbcTokenDenylistTest {
     @DisplayName("查询失败的异常保留原始 cause，便于定位是超时还是连接失败")
     void queryFailurePreservesCause() {
         RecoverableDataAccessException cause = new RecoverableDataAccessException("链路中断");
-        when(mapper.countActive("jti_a")).thenThrow(cause);
+        when(mapper.countActiveRevocations("jti_a", null, null)).thenThrow(cause);
 
         TokenDenylistUnavailableException raised = assertThrows(
                 TokenDenylistUnavailableException.class, () -> denylist.isRevoked("jti_a"));
