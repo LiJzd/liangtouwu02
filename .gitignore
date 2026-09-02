@@ -58,6 +58,8 @@ coverage.xml
 *.py,cover
 .hypothesis/
 .pytest_cache/
+pytest_out.txt
+*_out.txt
 
 # Jupyter Notebook
 .ipynb_checkpoints
