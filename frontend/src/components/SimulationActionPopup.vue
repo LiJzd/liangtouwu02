@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted, onBeforeUnmount } from 'vue';
+import { BrainCircuit, Fan, Settings2, Stethoscope, X } from 'lucide-vue-next';
 import { SIMULATION_ACTION_EVENT } from '../services/alertVoice';
 
 interface ActionDetail {
@@ -16,7 +17,7 @@ function handleAction(event: Event) {
   const data = (event as CustomEvent<ActionDetail>).detail;
   detail.value = data;
   isVisible.value = true;
-  
+
   if (timer) window.clearTimeout(timer);
   timer = window.setTimeout(() => {
     isVisible.value = false;
@@ -28,67 +29,59 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  if (timer) window.clearTimeout(timer);
   window.removeEventListener(SIMULATION_ACTION_EVENT, handleAction as EventListener);
 });
 </script>
 
 <template>
   <Transition
-    enter-active-class="transition duration-500 ease-out"
-    enter-from-class="transform translate-y-10 opacity-0 scale-95"
+    enter-active-class="transition duration-500 ease-apple-spring"
+    enter-from-class="transform -translate-y-6 opacity-0 scale-90"
     enter-to-class="transform translate-y-0 opacity-100 scale-100"
-    leave-active-class="transition duration-300 ease-in"
+    leave-active-class="transition duration-250 ease-in"
     leave-from-class="transform translate-y-0 opacity-100 scale-100"
-    leave-to-class="transform translate-y-4 opacity-0 scale-95"
+    leave-to-class="transform -translate-y-3 opacity-0 scale-95"
   >
-    <div v-if="isVisible && detail" class="fixed bottom-24 right-8 z-[100] w-80">
-      <div class="bg-emerald-950/80 backdrop-blur-xl border border-emerald-400/30 rounded-2xl p-4 shadow-2xl flex items-center gap-4 overflow-hidden relative">
-        <!-- 装饰性光效 -->
-        <div class="absolute -top-10 -right-10 w-24 h-24 bg-secondary/20 blur-3xl rounded-full"></div>
-        
-        <div class="relative">
-          <div class="w-12 h-12 bg-secondary/10 rounded-xl flex items-center justify-center border border-secondary/20">
-            <span v-if="detail" class="material-symbols-outlined text-secondary text-3xl animate-spin-slow">
-              {{ 
-                detail.icon === 'fan' ? 'mode_fan' : 
-                detail.icon === 'medical' ? 'medical_services' :
-                detail.icon === 'brain' ? 'psychology' :
-                'settings' 
-              }}
-            </span>
+    <div
+      v-if="isVisible && detail"
+      role="status"
+      aria-live="polite"
+      class="fixed top-20 left-1/2 -translate-x-1/2 z-[110] w-[92vw] max-w-md"
+    >
+      <!-- iPhone Dynamic Island 灵动岛黑曜石液态玻璃弹出舱 -->
+      <div class="apple-glass-dark !rounded-full pl-3 pr-4 py-2.5 flex items-center gap-3.5 apple-intelligence-ring">
+        <div class="relative shrink-0">
+          <div class="w-10 h-10 rounded-full bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center text-emerald-400">
+            <Fan v-if="detail.icon === 'fan'" class="w-5 h-5 animate-spin" />
+            <Stethoscope v-else-if="detail.icon === 'medical'" class="w-5 h-5" />
+            <BrainCircuit v-else-if="detail.icon === 'brain'" class="w-5 h-5" />
+            <Settings2 v-else class="w-5 h-5" />
           </div>
-          <!-- 动作点动画 -->
-          <div class="absolute -top-1 -right-1 w-3 h-3 bg-secondary rounded-full border-2 border-emerald-900 animate-ping"></div>
+          <span class="absolute top-0 right-0 w-2.5 h-2.5 rounded-full bg-[#34C759] ring-2 ring-[#0D131A]"></span>
         </div>
-        
-        <div class="flex-1">
-          <div class="flex items-center gap-2 mb-0.5">
-            <span class="text-[10px] font-bold text-secondary uppercase tracking-widest">AI 自动处置</span>
-            <div class="h-px flex-1 bg-secondary/20"></div>
+
+        <div class="flex-1 min-w-0">
+          <div class="flex items-center gap-2">
+            <span class="text-[10px] font-mono uppercase tracking-widest text-emerald-400 font-bold">
+              AI AUTO-DISPATCH
+            </span>
+            <span class="text-[11px] text-white/50 truncate">· {{ detail.target }}</span>
           </div>
-          <h3 class="text-white font-headline font-bold text-sm leading-tight">
+          <p class="text-xs sm:text-sm font-semibold text-white truncate mt-0.5">
             {{ detail.action }}
-          </h3>
-          <p class="text-emerald-300/60 text-[10px] font-medium mt-1 uppercase tracking-tight">
-            位置: {{ detail.target }}
           </p>
         </div>
 
-        <button @click="isVisible = false" class="text-white/20 hover:text-white transition-colors">
-          <span class="material-symbols-outlined text-sm">close</span>
+        <button
+          type="button"
+          aria-label="关闭通知"
+          class="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 text-white/70 hover:text-white flex items-center justify-center transition-colors shrink-0"
+          @click="isVisible = false"
+        >
+          <X class="w-3.5 h-3.5" />
         </button>
       </div>
     </div>
   </Transition>
 </template>
-
-<style scoped>
-.animate-spin-slow {
-  animation: spin 3s linear infinite;
-}
-
-@keyframes spin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
-</style>

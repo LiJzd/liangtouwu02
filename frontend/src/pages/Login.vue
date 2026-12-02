@@ -1,22 +1,29 @@
 <script setup lang="ts">
 /**
- * 登录页
- * =====================================
- * 服务端已切到严格 JWT 模式，但此前前端<b>没有登录入口</b>：
- * `apiService.login()` 存在却无人调用，令牌永远不会被签发，于是每个请求都是
- * 未认证的。这个页面补上这个入口。
- *
- * 几处刻意的处理：
- * - 失败信息直接透传服务端措辞。服务端对"账号不存在"与"口令错误"返回完全
- *   相同的文本，前端不得再做区分（例如先探测账号是否存在），否则会把服务端
- *   刚刚堵上的用户名枚举通道又打开。
- * - 提交期间禁用按钮，避免重复提交导致多次 BCrypt 校验（每次约 46ms）。
- * - 不做任何前端"记住密码"。
+ * Login.vue — Awwwards 级交互叙事开场幕：《乌金玉雪 · 生命数字孪生》
+ * ============================================================
+ * - 左侧/主舞台搭载实时可拖拽、可爆炸拆解、可模拟病灶标红的 3D 金华两头乌模型；
+ * - 右侧悬浮 Apple Liquid Glass 液态玻璃登录圆舱，支持 3D 物理弹簧追光微倾；
+ * - 严格保留全部认证测试契约（#login-username / #login-password / role="alert" / 口令清空）。
  */
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import {
+  Activity,
+  AlertCircle,
+  ArrowRight,
+  Layers,
+  Loader2,
+  Lock,
+  ScanEye,
+  Sparkles,
+  User,
+} from 'lucide-vue-next';
 import { apiService } from '../api';
 import { startSessionRenewal } from '../sessionRenewal';
+import AnatomyPig3D, { PIG_ANATOMY_PARTS, type PigPartId } from '../components/AnatomyPig3D.vue';
+import { magneticDirective as vMagnetic, springTiltDirective as vSpringTilt } from '../composables/useSpringTilt';
+import { cn } from '../utils';
 
 const router = useRouter();
 const route = useRoute();
@@ -25,6 +32,36 @@ const username = ref('');
 const password = ref('');
 const errorMessage = ref('');
 const submitting = ref(false);
+
+// 3D 两头乌交互叙事状态（支持全闭真猪 / 掀壳观脏 / 钟表机芯全爆炸三态切换）
+const explodeLevel = ref<number>(0.86);
+const activePart = ref<PigPartId>('thorax');
+const activeDemoAlert = ref<'fever' | 'limp' | 'thorax' | 'healthy'>('thorax');
+
+const alertParts = computed<PigPartId[]>(() => {
+  if (activeDemoAlert.value === 'fever') return ['head'];
+  if (activeDemoAlert.value === 'limp') return ['limbs'];
+  if (activeDemoAlert.value === 'thorax') return ['thorax'];
+  return [];
+});
+
+const currentPartMeta = computed(() => {
+  return (
+    PIG_ANATOMY_PARTS.find((p) => p.id === activePart.value) || PIG_ANATOMY_PARTS[0]
+  );
+});
+
+function triggerDemoScenario(mode: 'fever' | 'limp' | 'thorax' | 'healthy') {
+  activeDemoAlert.value = mode;
+  if (mode === 'fever') activePart.value = 'head';
+  else if (mode === 'limp') activePart.value = 'limbs';
+  else if (mode === 'thorax') activePart.value = 'thorax';
+  else activePart.value = 'dorsal';
+}
+
+function handlePartClick(partId: PigPartId) {
+  activePart.value = partId;
+}
 
 async function handleSubmit() {
   errorMessage.value = '';
@@ -39,95 +76,336 @@ async function handleSubmit() {
     const res = await apiService.login(username.value.trim(), password.value);
 
     if (res?.code === 200 && res?.data?.token) {
-      // 令牌到手才排续期。上一次登出已经把它停了，不在这里重启的话，
-      // 本次会话到期时用户会被无预警登出。
       startSessionRenewal();
 
-      // 登录前被拦下的目标页，登录后直接送回去。
-      const redirect = typeof route.query.redirect === 'string'
-        ? route.query.redirect
-        : '/dashboard';
+      const redirect =
+        typeof route.query.redirect === 'string' ? route.query.redirect : '/dashboard';
       await router.replace(redirect);
       return;
     }
 
     errorMessage.value = res?.message || '登录失败，请重试';
   } catch (err: any) {
-    // 拦截器已把 401/403 等转成结构化错误；直接用它的措辞，不再自行改写。
     errorMessage.value = err?.message || '无法连接服务，请检查网络';
   } finally {
     submitting.value = false;
-    // 无论成败都不保留明文口令。
     password.value = '';
   }
 }
 </script>
 
 <template>
-  <div class="min-h-[100dvh] flex items-center justify-center bg-emerald-50/40 px-4">
-    <div class="w-full max-w-sm bg-white/90 backdrop-blur-md border border-emerald-200 rounded-2xl shadow-xl p-8">
-      <div class="flex flex-col items-center gap-3 mb-8">
-        <img alt="掌上明猪" class="h-10 object-contain" src="/logo.png" />
-        <h1 class="font-headline text-lg font-bold text-emerald-900">两头乌智能养殖</h1>
-        <p class="text-on-surface-variant/80 text-[10px] font-bold uppercase tracking-widest">
-          请登录以继续
-        </p>
+  <div class="relative min-h-[100dvh] w-full overflow-hidden flex flex-col justify-between px-4 sm:px-8 lg:px-12 py-6">
+    <!-- Z 轴底层巨型建筑感空心描边水印大字（Awwwards 12:1 极端字号比） -->
+    <div
+      aria-hidden="true"
+      class="pointer-events-none select-none fixed inset-x-0 top-1/2 -translate-y-1/2 flex flex-col items-center justify-center z-0 overflow-hidden"
+    >
+      <span class="awwwards-watermark text-[15vw] whitespace-nowrap">TWO-END BLACK</span>
+      <span class="awwwards-watermark text-[11vw] whitespace-nowrap -mt-4">ANATOMY TWIN</span>
+    </div>
+
+    <!-- 顶栏：悬浮品牌铭牌与叙事章节标尺 -->
+    <header class="relative z-20 flex items-center justify-between">
+      <div class="apple-pill !py-1.5 !pl-2 !pr-4">
+        <div class="w-7 h-7 rounded-full bg-white p-1 shadow-sm flex items-center justify-center">
+          <img alt="掌上明猪" class="w-full h-full object-contain" src="/logo.png" />
+        </div>
+        <span class="text-xs font-bold text-[#1D1D1F] tracking-tight">掌上明猪 · 金华两头乌</span>
       </div>
 
-      <form class="space-y-5" @submit.prevent="handleSubmit">
-        <div class="space-y-1.5">
-          <label class="block font-inter text-xs font-semibold text-emerald-900" for="login-username">
-            账号
-          </label>
-          <input
-            id="login-username"
-            v-model="username"
-            autocomplete="username"
-            class="w-full px-3 py-2.5 rounded-lg border border-emerald-200 bg-white font-inter text-sm text-emerald-900 outline-none focus:border-secondary focus:ring-2 focus:ring-secondary/20 transition"
-            name="username"
-            type="text"
+      <div class="hidden md:flex items-center gap-3">
+        <span class="awwwards-label">ACT 00 / BIOLOGICAL DIGITAL TWIN</span>
+        <span class="w-10 h-px bg-slate-900/15"></span>
+        <span class="apple-pill !py-1 !px-3 text-[11px] text-emerald-700">
+          <span class="w-2 h-2 rounded-full bg-[#34C759] pulse-indicator"></span>
+          3D 解剖引擎实时在线
+        </span>
+      </div>
+    </header>
+
+    <!-- 核心双翼空间舞台：左侧 3D 两头乌爆炸拆解与标红交互展台 + 右侧苹果液态玻璃登录舱 -->
+    <div class="relative z-10 max-w-[1480px] w-full mx-auto my-auto grid grid-cols-1 lg:grid-cols-12 gap-8 items-center py-4">
+      <!-- 左侧 7 列：3D 两头乌实时解剖与病灶标红舞台 -->
+      <section class="lg:col-span-7 flex flex-col justify-between relative min-h-[460px] sm:min-h-[560px]">
+        <!-- 左上标题叙事与悬浮部位生理气泡 -->
+        <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4 z-20 pointer-events-none">
+          <div class="max-w-md space-y-2">
+            <p class="awwwards-label text-emerald-700">JINHUA SOVEREIGN BREED · 乌头乌尾雪白身</p>
+            <h1 class="awwwards-display text-3xl sm:text-5xl text-[#1D1D1F]">
+              一眼洞穿每一寸<br />
+              <span class="bg-gradient-to-r from-[#1D1D1F] via-emerald-700 to-teal-600 bg-clip-text text-transparent">
+                生命体征与病灶。
+              </span>
+            </h1>
+          </div>
+
+          <!-- 当前锁定部位的 Apple 液态玻璃浮动诊断气泡卡 -->
+          <div
+            v-spring-tilt="{ maxTilt: 4, lift: 3 }"
+            class="pointer-events-auto apple-glass p-4 w-full sm:w-64 shrink-0 space-y-2"
+          >
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-mono font-bold uppercase tracking-wider text-[#6E6E73]">
+                {{ currentPartMeta.enName }}
+              </span>
+              <span
+                class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold"
+                :class="
+                  alertParts.includes(currentPartMeta.id)
+                    ? 'bg-[#FF3B30]/15 text-[#FF3B30]'
+                    : 'bg-emerald-500/15 text-emerald-700'
+                "
+              >
+                <span
+                  class="w-1.5 h-1.5 rounded-full"
+                  :class="alertParts.includes(currentPartMeta.id) ? 'bg-[#FF3B30] animate-ping' : 'bg-[#34C759]'"
+                ></span>
+                {{ alertParts.includes(currentPartMeta.id) ? '病灶标红预警' : '体征正常' }}
+              </span>
+            </div>
+
+            <h3 class="text-sm font-bold text-[#1D1D1F]">{{ currentPartMeta.name }}</h3>
+            <div class="flex items-baseline justify-between pt-1 border-t border-black/5">
+              <span class="text-[11px] text-[#6E6E73]">{{ currentPartMeta.metricLabel }}</span>
+              <span
+                class="text-base font-bold font-mono tabular-nums"
+                :class="alertParts.includes(currentPartMeta.id) ? 'text-[#FF3B30]' : 'text-[#1D1D1F]'"
+              >
+                {{
+                  activeDemoAlert === 'fever' && currentPartMeta.id === 'head'
+                    ? '40.5 °C ↑'
+                    : activeDemoAlert === 'limp' && currentPartMeta.id === 'limbs'
+                      ? '61.0 分 ↓'
+                      : activeDemoAlert === 'thorax' && currentPartMeta.id === 'thorax'
+                        ? '39 次/分 ↑'
+                        : currentPartMeta.metricValue
+                }}
+              </span>
+            </div>
+            <p class="text-[11px] text-[#6E6E73] leading-relaxed">
+              {{ currentPartMeta.desc }}
+            </p>
+          </div>
+        </div>
+
+        <!-- 中央 Three.js 3D 两头乌爆炸拆解画布 -->
+        <div class="relative w-full h-[300px] sm:h-[380px] my-1">
+          <AnatomyPig3D
+            :explode-progress="explodeLevel"
+            :selected-part="activePart"
+            :alert-parts="alertParts"
+            @select-part="handlePartClick"
           />
         </div>
 
-        <div class="space-y-1.5">
-          <label class="block font-inter text-xs font-semibold text-emerald-900" for="login-password">
-            口令
-          </label>
-          <input
-            id="login-password"
-            v-model="password"
-            autocomplete="current-password"
-            class="w-full px-3 py-2.5 rounded-lg border border-emerald-200 bg-white font-inter text-sm text-emerald-900 outline-none focus:border-secondary focus:ring-2 focus:ring-secondary/20 transition"
-            name="password"
-            type="password"
-          />
+        <!-- 底部悬浮苹果胶囊控制台：三档钟表级拆解深度 + 模拟不同部位异常标红 -->
+        <div class="relative z-20 flex flex-wrap items-center justify-between gap-2.5">
+          <div class="apple-glass !rounded-full p-1 inline-flex items-center gap-1">
+            <button
+              type="button"
+              :class="
+                cn(
+                  'px-3 py-1.5 rounded-full text-[11px] font-bold transition-all inline-flex items-center gap-1',
+                  explodeLevel === 0
+                    ? 'bg-[#1D1D1F] text-white shadow-sm'
+                    : 'text-[#515154] hover:text-[#1D1D1F]',
+                )
+              "
+              @click="explodeLevel = 0"
+            >
+              <span>全闭真猪</span>
+            </button>
+            <button
+              type="button"
+              :class="
+                cn(
+                  'px-3 py-1.5 rounded-full text-[11px] font-bold transition-all inline-flex items-center gap-1',
+                  explodeLevel > 0 && explodeLevel < 0.7
+                    ? 'bg-[#1D1D1F] text-white shadow-sm'
+                    : 'text-[#515154] hover:text-[#1D1D1F]',
+                )
+              "
+              @click="explodeLevel = 0.48"
+            >
+              <span>掀壳观脏</span>
+            </button>
+            <button
+              type="button"
+              :class="
+                cn(
+                  'px-3 py-1.5 rounded-full text-[11px] font-bold transition-all inline-flex items-center gap-1',
+                  explodeLevel >= 0.7
+                    ? 'bg-[#1D1D1F] text-white shadow-sm'
+                    : 'text-[#515154] hover:text-[#1D1D1F]',
+                )
+              "
+              @click="explodeLevel = 0.92"
+            >
+              <Layers class="w-3 h-3" />
+              <span>机芯精拆</span>
+            </button>
+          </div>
+
+          <div class="apple-glass !rounded-full p-1 flex flex-wrap items-center gap-1">
+            <button
+              type="button"
+              :class="
+                cn(
+                  'px-3 py-1.5 rounded-full text-[11px] font-semibold transition-all',
+                  activeDemoAlert === 'fever'
+                    ? 'bg-[#FF3B30] text-white shadow-sm'
+                    : 'text-[#515154] hover:text-[#1D1D1F]',
+                )
+              "
+              @click="triggerDemoScenario('fever')"
+            >
+              头部高热标红
+            </button>
+            <button
+              type="button"
+              :class="
+                cn(
+                  'px-3 py-1.5 rounded-full text-[11px] font-semibold transition-all',
+                  activeDemoAlert === 'limp'
+                    ? 'bg-[#FF3B30] text-white shadow-sm'
+                    : 'text-[#515154] hover:text-[#1D1D1F]',
+                )
+              "
+              @click="triggerDemoScenario('limp')"
+            >
+              四肢跛行标红
+            </button>
+            <button
+              type="button"
+              :class="
+                cn(
+                  'px-3 py-1.5 rounded-full text-[11px] font-semibold transition-all',
+                  activeDemoAlert === 'thorax'
+                    ? 'bg-[#FF3B30] text-white shadow-sm'
+                    : 'text-[#515154] hover:text-[#1D1D1F]',
+                )
+              "
+              @click="triggerDemoScenario('thorax')"
+            >
+              胸腔应激标红
+            </button>
+            <button
+              type="button"
+              :class="
+                cn(
+                  'px-3 py-1.5 rounded-full text-[11px] font-semibold transition-all',
+                  activeDemoAlert === 'healthy'
+                    ? 'bg-[#34C759] text-white shadow-sm'
+                    : 'text-[#515154] hover:text-[#1D1D1F]',
+                )
+              "
+              @click="triggerDemoScenario('healthy')"
+            >
+              全躯健康态
+            </button>
+          </div>
         </div>
+      </section>
 
-        <!--
-          role="alert" 使读屏软件在错误出现时主动播报，而不是等用户自己
-          再次浏览到这个区域。
-        -->
-        <p
-          v-if="errorMessage"
-          class="flex items-start gap-1.5 text-rose-600 font-inter text-xs font-medium"
-          role="alert"
+      <!-- 右侧 5 列：Apple Liquid Glass 悬浮登录圆舱 -->
+      <main class="lg:col-span-5 flex justify-center lg:justify-end">
+        <div
+          v-spring-tilt="{ maxTilt: 3.2, lift: 4 }"
+          class="w-full max-w-[420px] apple-glass !rounded-[34px] p-8 sm:p-10 space-y-7 relative z-20"
         >
-          <span class="material-symbols-outlined text-sm leading-none mt-px">error</span>
-          <span>{{ errorMessage }}</span>
-        </p>
+          <div class="space-y-2">
+            <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-700 text-[11px] font-semibold">
+              <Sparkles class="w-3 h-3" />
+              <span>Spatial Command Access</span>
+            </div>
+            <h2 class="text-2xl sm:text-3xl font-bold text-[#1D1D1F] tracking-tight">
+              进入智慧牧场中枢
+            </h2>
+            <p class="text-xs text-[#6E6E73] leading-relaxed">
+              验证作业身份后即可接管全场 14,502 头两头乌实时遥测、猪舍沙盘与驻场兽医 AI
+            </p>
+          </div>
 
-        <button
-          :disabled="submitting"
-          class="w-full flex items-center justify-center gap-2 bg-secondary text-white px-6 py-2.5 rounded-lg font-headline text-sm font-bold shadow-lg shadow-secondary/30 hover:scale-[1.01] active:scale-95 transition-all border-none disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:scale-100"
-          type="submit"
-        >
-          <span
-            v-if="submitting"
-            class="material-symbols-outlined text-base animate-spin leading-none"
-          >progress_activity</span>
-          <span>{{ submitting ? '正在登录…' : '登录' }}</span>
-        </button>
-      </form>
+          <form class="space-y-4" @submit.prevent="handleSubmit">
+            <div class="space-y-1.5">
+              <label class="block text-xs font-semibold text-[#1D1D1F] pl-1" for="login-username">
+                账号
+              </label>
+              <div class="relative">
+                <User class="w-4 h-4 text-[#86868B] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  id="login-username"
+                  v-model="username"
+                  autocomplete="username"
+                  placeholder="输入牧场作业账号"
+                  class="w-full pl-11 pr-4 py-3.5 rounded-2xl bg-white/80 hover:bg-white focus:bg-white border border-black/[0.08] focus:border-emerald-500 text-sm text-[#1D1D1F] placeholder:text-[#86868B] outline-none focus:ring-4 focus:ring-emerald-500/15 transition-all shadow-inner"
+                  name="username"
+                  type="text"
+                />
+              </div>
+            </div>
+
+            <div class="space-y-1.5">
+              <label class="block text-xs font-semibold text-[#1D1D1F] pl-1" for="login-password">
+                口令
+              </label>
+              <div class="relative">
+                <Lock class="w-4 h-4 text-[#86868B] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  id="login-password"
+                  v-model="password"
+                  autocomplete="current-password"
+                  placeholder="输入安全访问口令"
+                  class="w-full pl-11 pr-4 py-3.5 rounded-2xl bg-white/80 hover:bg-white focus:bg-white border border-black/[0.08] focus:border-emerald-500 text-sm text-[#1D1D1F] placeholder:text-[#86868B] outline-none focus:ring-4 focus:ring-emerald-500/15 transition-all shadow-inner"
+                  name="password"
+                  type="password"
+                />
+              </div>
+            </div>
+
+            <!-- 无障碍错误播报胶囊 -->
+            <div
+              v-if="errorMessage"
+              class="flex items-start gap-2.5 rounded-2xl bg-[#FF3B30]/10 border border-[#FF3B30]/25 px-4 py-3 text-[#D70015] text-xs font-semibold"
+              role="alert"
+            >
+              <AlertCircle class="w-4 h-4 shrink-0 mt-0.5 text-[#FF3B30]" />
+              <span>{{ errorMessage }}</span>
+            </div>
+
+            <div class="pt-2">
+              <button
+                v-magnetic="6"
+                :disabled="submitting"
+                class="w-full apple-btn-primary !py-3.5 text-sm disabled:opacity-55 disabled:cursor-not-allowed"
+                type="submit"
+              >
+                <Loader2 v-if="submitting" class="w-4 h-4 animate-spin" />
+                <span>{{ submitting ? '正在登录…' : '登录' }}</span>
+                <ArrowRight v-if="!submitting" class="w-4 h-4" />
+              </button>
+            </div>
+          </form>
+
+          <div class="pt-4 border-t border-black/[0.06] flex items-center justify-between text-[11px] text-[#6E6E73]">
+            <span class="inline-flex items-center gap-1.5">
+              <ScanEye class="w-3.5 h-3.5 text-emerald-600" />
+              360° 拖拽猪身或点击部位体验
+            </span>
+            <span class="inline-flex items-center gap-1">
+              <Activity class="w-3.5 h-3.5 text-emerald-600" />
+              JWT 零信任续期
+            </span>
+          </div>
+        </div>
+      </main>
     </div>
+
+    <!-- 底部极简画廊标尺 -->
+    <footer class="relative z-20 flex items-center justify-between text-[11px] text-[#6E6E73]">
+      <span>JINHUA TWO-END BLACK PIG · SMART AGRICULTURE</span>
+      <span class="font-mono hidden sm:inline">INTERACTIVE 3D ANATOMY · LIQUID GLASS UI</span>
+    </footer>
   </div>
 </template>

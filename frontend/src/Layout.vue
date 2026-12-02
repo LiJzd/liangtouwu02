@@ -1,46 +1,85 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import {
+  Bell,
+  Bot,
+  FileText,
+  LayoutGrid,
+  LogOut,
+  Menu,
+  ShieldAlert,
+  Sliders,
+  Sparkles,
+  TrendingUp,
+  Video,
+  Volume2,
+  X,
+} from 'lucide-vue-next';
 import { cn } from './utils';
 import { apiService } from './api';
-import { stopSessionRenewal } from './sessionRenewal';
-import SimulationActionPopup from './components/SimulationActionPopup.vue';
-import { alertVoiceState } from './services/alertVoice';
+import { SESSION_EXPIRING_EVENT, stopSessionRenewal } from './sessionRenewal';
+import { alertVoiceState, setTTSMode } from './services/alertVoice';
 
 const router = useRouter();
 const route = useRoute();
 
-/**
- * 当前登录账号。
- *
- * 取自登录时保存的 user_info，仅用于界面展示。这些值来自服务端签发的
- * 响应体，但前端<b>不能</b>拿它们做权限判断——真正的裁决在服务端，
- * 改动 localStorage 影响不了任何一次鉴权。
- */
+const mobileMenuOpen = ref(false);
+const loggingOut = ref(false);
+const sessionExpiringMinutes = ref<number | null>(null);
+
 const currentUser = computed(() => {
   try {
     const raw = localStorage.getItem('user_info');
-    return raw ? JSON.parse(raw) as { username?: string; role?: string; tenantId?: string } : null;
+    return raw
+      ? (JSON.parse(raw) as { username?: string; role?: string; tenantId?: string })
+      : null;
   } catch {
-    // 存储内容被手工改坏时不应让整个布局崩掉。
     return null;
   }
 });
 
-const loggingOut = ref(false);
+const navItems = [
+  { id: 'dashboard', label: '空间总览', icon: LayoutGrid, path: '/dashboard' },
+  { id: 'monitor', label: '实况视窗', icon: Video, path: '/monitor' },
+  { id: 'growth-curve', label: '生长全息', icon: TrendingUp, path: '/growth-curve' },
+  { id: 'daily-briefing', label: '诊断特辑', icon: FileText, path: '/daily-briefing' },
+  { id: 'alerts', label: '病灶预警', icon: ShieldAlert, path: '/alerts' },
+  { id: 'remote-control', label: '猪舍沙盘', icon: Sliders, path: '/remote-control' },
+  { id: 'pig-bot', label: 'PigBOT', icon: Bot, path: '/pig-bot', ai: true },
+];
 
-/**
- * 退出登录。
- *
- * 等待服务端吊销完成再跳转：`apiService.logout()` 内部无论成功失败都会清理
- * 本地存储，因此这里总能跳到登录页。服务端未确认吊销时给出提示——沉默会让
- * 用户以为令牌已经失效，而它可能仍然有效。
- */
+const currentPath = computed(() => route.path);
+
+watch(
+  () => route.path,
+  () => {
+    mobileMenuOpen.value = false;
+  },
+);
+
+function isItemActive(path: string) {
+  return path === currentPath.value;
+}
+
+function handleNavigate(path: string) {
+  void router.push(path);
+}
+
+function toggleTTS() {
+  setTTSMode(!alertVoiceState.useBrowserTTS);
+}
+
+function handleSessionExpiring(event: Event) {
+  const seconds = (event as CustomEvent<{ secondsRemaining?: number }>).detail?.secondsRemaining;
+  if (typeof seconds === 'number' && seconds > 0) {
+    sessionExpiringMinutes.value = Math.max(1, Math.ceil(seconds / 60));
+  }
+}
+
 async function handleLogout() {
   if (loggingOut.value) return;
   loggingOut.value = true;
-  // 先停续期再吊销。顺序反了的话，续期定时器可能在吊销与本地清理之间触发，
-  // 用刚被吊销的令牌去换新的，得到 401 并触发一次多余的失效跳转。
   stopSessionRenewal();
   try {
     const { revoked } = await apiService.logout();
@@ -53,123 +92,192 @@ async function handleLogout() {
   }
 }
 
-const navItems = [
-  { id: 'dashboard', label: '总览看板', icon: 'dashboard', path: '/dashboard' },
-  { id: 'monitor', label: '视频监控', icon: 'videocam', path: '/monitor' },
-  { id: 'growth-curve', label: '生长曲线', icon: 'trending_up', path: '/growth-curve' },
-  { id: 'daily-briefing', label: '每日报告', icon: 'analytics', path: '/daily-briefing' },
-  { id: 'alerts', label: '告警中心', icon: 'warning', path: '/alerts' },
-  { id: 'remote-control', label: '远程控制', icon: 'settings_remote', path: '/remote-control' },
-  { id: 'pig-bot', label: '猪BOT助手', icon: 'smart_toy', path: '/pig-bot' },
-];
+onMounted(() => {
+  window.addEventListener(SESSION_EXPIRING_EVENT, handleSessionExpiring as EventListener);
+});
 
-const currentPath = computed(() => route.path);
-
-function isItemActive(item: { id: string; path: string }) {
-  return item.path === currentPath.value;
-}
-
-function handleNavigate(path: string) {
-  void router.push(path);
-}
+onBeforeUnmount(() => {
+  window.removeEventListener(SESSION_EXPIRING_EVENT, handleSessionExpiring as EventListener);
+});
 </script>
 
 <template>
-  <div class="flex flex-col min-h-[100dvh]">
-    <header class="fixed top-0 w-full z-50 bg-white/90 backdrop-blur-md flex justify-between items-center px-8 h-14 border-b border-emerald-200">
-      <div class="flex items-center gap-4">
-        <img alt="掌上明猪" class="h-8 object-contain" src="/logo.png"/>
-        <div class="h-5 w-[1px] bg-emerald-300"></div>
-        <h2 class="font-headline text-base font-bold text-emerald-900">两头乌智能养殖</h2>
-      </div>
-      <div class="hidden md:flex items-center gap-8">
-        <nav class="flex items-center gap-6 font-headline text-xs font-bold">
-          <router-link to="/dashboard" :class="currentPath === '/dashboard' ? 'text-secondary' : 'text-on-surface-variant hover:text-secondary transition-colors'">生猪遥测</router-link>
-          <router-link to="/monitor" :class="currentPath === '/monitor' ? 'text-secondary' : 'text-on-surface-variant hover:text-secondary transition-colors'">场域分析</router-link>
-          <router-link to="/alerts" :class="currentPath === '/alerts' ? 'text-secondary' : 'text-on-surface-variant hover:text-secondary transition-colors'">环境告警</router-link>
-        </nav>
-        <div class="flex items-center gap-4 border-l border-emerald-200 pl-6">
-          <span class="material-symbols-outlined text-on-surface-variant text-sm cursor-pointer hover:text-secondary">sensors</span>
-          <span class="material-symbols-outlined text-on-surface-variant text-sm cursor-pointer hover:text-secondary">notifications</span>
+  <div class="min-h-[100dvh] flex flex-col">
+    <!-- 顶部 Apple VisionOS 风格悬浮液态玻璃灵动岛导航舱 -->
+    <header class="sticky top-0 z-50 px-4 sm:px-6 pt-4 pb-2 pointer-events-none">
+      <div class="max-w-[1520px] mx-auto flex items-center justify-between gap-3">
+        <!-- 左岛：品牌圆章胶囊 -->
+        <button
+          type="button"
+          class="pointer-events-auto apple-glass !rounded-full pl-2.5 pr-4 py-1.5 flex items-center gap-2.5 hover:scale-[1.02] transition-transform"
+          @click="handleNavigate('/dashboard')"
+        >
+          <div class="w-8 h-8 rounded-full bg-white shadow-sm p-1 flex items-center justify-center shrink-0">
+            <img alt="掌上明猪" class="w-full h-full object-contain" src="/logo.png" />
+          </div>
+          <div class="text-left leading-tight">
+            <span class="text-xs font-bold text-[#1D1D1F] tracking-tight block">两头乌 · 掌上明猪</span>
+            <span class="text-[9px] font-mono text-[#6E6E73] uppercase tracking-widest block">
+              3D Digital Twin
+            </span>
+          </div>
+        </button>
 
-          <!-- 当前账号与退出。此前界面上完全没有账号信息，也没有退出入口。 -->
-          <div v-if="currentUser" class="flex items-center gap-3 border-l border-emerald-200 pl-4">
-            <div class="flex flex-col leading-tight">
-              <span class="font-inter text-[11px] font-semibold text-emerald-900">
-                {{ currentUser.username }}
-              </span>
-              <span class="text-on-surface-variant/70 text-[9px] font-bold uppercase tracking-wider">
-                {{ currentUser.role }}
-              </span>
+        <!-- 中央主岛：7 大模块胶囊轨道（桌面端） -->
+        <nav
+          aria-label="主导航"
+          class="pointer-events-auto hidden lg:flex items-center gap-1 apple-glass !rounded-full p-1.5"
+        >
+          <button
+            v-for="item in navItems"
+            :key="item.id"
+            type="button"
+            :class="
+              cn(
+                'relative flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold transition-all duration-300 ease-apple-spring',
+                isItemActive(item.path)
+                  ? item.ai
+                    ? 'bg-gradient-to-r from-emerald-600 to-teal-500 text-white shadow-md shadow-emerald-500/25'
+                    : 'bg-[#1D1D1F] text-white shadow-md shadow-black/15'
+                  : 'text-[#515154] hover:text-[#1D1D1F] hover:bg-white/65',
+              )
+            "
+            @click="handleNavigate(item.path)"
+          >
+            <Sparkles v-if="item.ai" class="w-3.5 h-3.5" />
+            <component :is="item.icon" v-else class="w-3.5 h-3.5" />
+            <span>{{ item.label }}</span>
+          </button>
+        </nav>
+
+        <!-- 右岛：实时链路状态、语音引擎、账户胶囊与移动端菜单开关 -->
+        <div class="pointer-events-auto apple-glass !rounded-full px-2.5 py-1.5 flex items-center gap-2">
+          <!-- SSE 链路呼吸胶囊 -->
+          <button
+            type="button"
+            class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/70 hover:bg-white text-[11px] font-medium text-[#1D1D1F] transition-colors"
+            title="点击切换语音合成引擎"
+            @click="toggleTTS"
+          >
+            <span
+              :class="[
+                'w-2 h-2 rounded-full',
+                alertVoiceState.connected ? 'bg-[#34C759] pulse-indicator' : 'bg-[#FF9F0A] animate-pulse',
+              ]"
+            ></span>
+            <Volume2 :class="['w-3 h-3', alertVoiceState.speaking ? 'text-emerald-600 animate-bounce' : 'text-[#6E6E73]']" />
+            <span class="hidden xl:inline">
+              {{ alertVoiceState.useBrowserTTS ? '原生语音' : '讯飞引擎' }}
+            </span>
+          </button>
+
+          <!-- 告警铃铛 -->
+          <button
+            type="button"
+            aria-label="查看环境告警"
+            class="relative w-8 h-8 rounded-full bg-white/70 hover:bg-white flex items-center justify-center text-[#1D1D1F] transition-colors"
+            @click="handleNavigate('/alerts')"
+          >
+            <Bell class="w-3.5 h-3.5" />
+            <span
+              v-if="alertVoiceState.pendingCount > 0"
+              class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#FF3B30]"
+            ></span>
+          </button>
+
+          <!-- 登录用户头像与退出 -->
+          <template v-if="currentUser">
+            <div class="hidden sm:flex items-center gap-2 pl-1 pr-1">
+              <div class="w-7 h-7 rounded-full bg-[#1D1D1F] text-white flex items-center justify-center text-[11px] font-bold uppercase">
+                {{ (currentUser.username || 'U').slice(0, 1) }}
+              </div>
+              <div class="hidden md:flex flex-col leading-none text-left">
+                <span class="text-[11px] font-bold text-[#1D1D1F]">{{ currentUser.username }}</span>
+                <span class="text-[9px] font-mono text-[#6E6E73] uppercase mt-0.5">
+                  {{ currentUser.role || 'ADMIN' }}
+                </span>
+              </div>
             </div>
+
             <button
               aria-label="退出登录"
-              class="material-symbols-outlined text-on-surface-variant text-sm cursor-pointer hover:text-rose-600 bg-transparent border-none p-0 transition-colors"
               title="退出登录"
+              type="button"
+              :disabled="loggingOut"
+              class="w-8 h-8 rounded-full bg-white/70 hover:bg-rose-50 text-[#515154] hover:text-[#FF3B30] flex items-center justify-center transition-colors disabled:opacity-50"
               @click="handleLogout"
-            >logout</button>
-          </div>
+            >
+              <LogOut class="w-3.5 h-3.5" />
+            </button>
+          </template>
+
+          <!-- 移动端菜单按钮 -->
+          <button
+            type="button"
+            aria-label="打开导航菜单"
+            class="lg:hidden w-8 h-8 rounded-full bg-[#1D1D1F] text-white flex items-center justify-center"
+            @click="mobileMenuOpen = !mobileMenuOpen"
+          >
+            <X v-if="mobileMenuOpen" class="w-4 h-4" />
+            <Menu v-else class="w-4 h-4" />
+          </button>
         </div>
       </div>
+
+      <!-- 会话即将到顶灵动提示胶囊 -->
+      <div v-if="sessionExpiringMinutes !== null" class="max-w-xl mx-auto mt-2 pointer-events-auto">
+        <div
+          role="status"
+          class="apple-glass !rounded-full px-5 py-2 flex items-center justify-between text-xs text-amber-900"
+        >
+          <span>会话将在约 {{ sessionExpiringMinutes }} 分钟后到达安全上限，建议择机重新登录</span>
+          <button
+            type="button"
+            class="font-bold text-amber-700 hover:underline ml-3 shrink-0"
+            @click="handleLogout"
+          >
+            重新登录
+          </button>
+        </div>
+      </div>
+
+      <!-- 移动端悬浮液态玻璃抽屉 -->
+      <Transition
+        enter-active-class="transition duration-300 ease-apple-spring"
+        enter-from-class="opacity-0 -translate-y-3 scale-95"
+        enter-to-class="opacity-100 translate-y-0 scale-100"
+        leave-active-class="transition duration-200 ease-in"
+        leave-from-class="opacity-100"
+        leave-to-class="opacity-0 -translate-y-2 scale-95"
+      >
+        <div
+          v-if="mobileMenuOpen"
+          class="lg:hidden mt-3 pointer-events-auto apple-glass p-3 grid grid-cols-2 gap-2 max-w-md ml-auto"
+        >
+          <button
+            v-for="item in navItems"
+            :key="item.id"
+            type="button"
+            :class="
+              cn(
+                'flex items-center gap-2 px-3.5 py-2.5 rounded-2xl text-xs font-semibold transition-all text-left',
+                isItemActive(item.path)
+                  ? 'bg-[#1D1D1F] text-white shadow-sm'
+                  : 'bg-white/60 text-[#1D1D1F] hover:bg-white',
+              )
+            "
+            @click="handleNavigate(item.path)"
+          >
+            <component :is="item.icon" class="w-4 h-4 shrink-0" />
+            <span>{{ item.label }}</span>
+          </button>
+        </div>
+      </Transition>
     </header>
 
-    <aside class="fixed left-0 h-full w-60 border-r border-emerald-200 bg-white/80 backdrop-blur-xl flex flex-col pt-24 pb-8 px-4 z-40 hidden md:flex">
-      <div class="mb-6 px-2">
-        <h2 class="font-headline text-emerald-900 font-bold text-base">扇区监控</h2>
-        <p class="text-on-surface-variant/80 text-[9px] font-bold uppercase tracking-widest">活跃数据流: 1,248</p>
-      </div>
-      
-      <nav class="flex-1 space-y-1">
-        <template v-for="item in navItems" :key="item.id">
-          <button
-            @click="handleNavigate(item.path)"
-            :class="cn(
-              'w-full flex items-center gap-3 px-3 py-2 font-inter text-sm transition-all duration-300 text-left outline-none',
-              isItemActive(item) 
-                ? 'text-secondary bg-emerald-100/50 border-r-2 border-secondary font-semibold' 
-                : 'text-on-surface-variant hover:text-secondary hover:bg-emerald-50 font-medium'
-            )"
-          >
-            <span class="material-symbols-outlined text-lg">{{ item.icon }}</span>
-            <span class="flex-1">{{ item.label }}</span>
-          </button>
-        </template>
-      </nav>
-      
-      <!-- SSE 状态指示器 -->
-      <div class="px-3 py-2 mb-2">
-        <div class="flex items-center gap-2 px-2 py-1.5 rounded-lg bg-emerald-50/50 border border-emerald-100">
-          <div :class="['w-1.5 h-1.5 rounded-full', alertVoiceState.connected ? 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.4)]' : 'bg-rose-500 animate-pulse']"></div>
-          <span class="text-[10px] font-bold uppercase tracking-wider" :class="alertVoiceState.connected ? 'text-emerald-700' : 'text-rose-600'">
-            {{ alertVoiceState.connected ? '实时链路正常' : '正在建立链路...' }}
-          </span>
-        </div>
-      </div>
-      
-      <div class="mt-auto space-y-1">
-          <a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant/80 hover:text-secondary font-inter text-xs font-medium" href="#">
-            <span class="material-symbols-outlined text-sm">memory</span>
-            <span>系统诊断</span>
-          </a>
-          <a class="flex items-center gap-3 px-3 py-2 text-on-surface-variant/80 hover:text-secondary font-inter text-xs font-medium" href="#">
-            <span class="material-symbols-outlined text-sm">admin_panel_settings</span>
-            <span>后台管理</span>
-          </a>
-        </div>
-    </aside>
-
-    <main class="md:pl-60 pt-14 flex-1 w-full bg-transparent mx-auto relative z-10 transition-all duration-500">
+    <!-- 主内容叙事画卷 -->
+    <main class="flex-1 w-full max-w-[1520px] mx-auto px-4 sm:px-6 lg:px-8 pt-3 pb-12">
       <router-view />
     </main>
-
-    <div class="fixed bottom-8 right-8 z-50">
-      <button class="group flex items-center gap-3 bg-secondary text-white px-6 py-4 rounded-full font-headline font-bold shadow-2xl shadow-secondary/40 hover:scale-105 active:scale-95 transition-all border-none">
-        <span class="material-symbols-outlined">add</span>
-        <span class="max-w-0 overflow-hidden group-hover:max-w-xs transition-all duration-500 whitespace-nowrap">上报异常项</span>
-      </button>
-    </div>
-
-    <!-- AI 自动处置弹窗 -->
-    <SimulationActionPopup />
   </div>
 </template>

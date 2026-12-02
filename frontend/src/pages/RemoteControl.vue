@@ -1,265 +1,534 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, onUnmounted, ref } from 'vue';
+import {
+  CheckCircle2,
+  Clock,
+  Droplets,
+  Eye,
+  Fan,
+  Lightbulb,
+  Minus,
+  Plus,
+  RefreshCw,
+  RotateCcw,
+  Thermometer,
+  Utensils,
+  Video,
+  Zap,
+} from 'lucide-vue-next';
+import SmartBarn3DStage from '../components/SmartBarn3DStage.vue';
+import { cn } from '../utils';
 
 // 喂食系统状态
 const feedingStatus = ref({
-    active: false,
-    nextTime: '12:00',
-    progress: 0,
-    amount: 2.5, // kg
-    history: [
-        { time: '06:00', amount: '2.5kg', status: '完成' },
-        { time: '09:00', amount: '1.2kg', status: '完成' },
-    ]
+  active: false,
+  nextTime: '12:00',
+  progress: 0,
+  amount: 2.5,
+  history: [
+    { time: '06:00', amount: '2.5kg', status: '完成' },
+    { time: '09:00', amount: '1.2kg', status: '完成' },
+  ],
 });
 
 // 给水系统状态
 const wateringStatus = ref({
-    active: true,
-    pressure: 0.35, // MPa
-    dailyUsage: 42.8, // m³
-    flowRate: 1.2, // L/min
+  active: true,
+  pressure: 0.35,
+  dailyUsage: 42.8,
+  flowRate: 1.2,
 });
 
-// 设备控制列表
-const devices = ref([
-    { id: 'fan-1', name: '01栋主风扇', type: 'fan', state: true, value: 65, icon: 'mode_fan' },
-    { id: 'light-1', name: '保育舍照明', type: 'light', state: false, value: 0, icon: 'lightbulb' },
-    { id: 'temp-1', name: '恒温空调系统', type: 'temp', state: true, value: 24, icon: 'thermostat' },
-    { id: 'camera-ptz', name: '云台摄像机', type: 'camera', state: true, value: null, icon: 'videocam' },
-]);
+interface ControlDevice {
+  id: string;
+  name: string;
+  zone: string;
+  type: 'fan' | 'light' | 'temp' | 'camera';
+  state: boolean;
+  value: number | null;
+}
+
+const DEFAULT_DEVICES: ControlDevice[] = [
+  { id: 'fan-1', name: '01栋主风扇', zone: '负压新风涡轮', type: 'fan', state: true, value: 65 },
+  { id: 'light-1', name: '保育舍照明', zone: '生物节律暖光', type: 'light', state: false, value: 0 },
+  { id: 'temp-1', name: '恒温空调系统', zone: '全域微气候', type: 'temp', state: true, value: 24 },
+  { id: 'camera-ptz', name: '云台摄像机', zone: 'AI 双目追踪', type: 'camera', state: true, value: null },
+];
+
+const devices = ref<ControlDevice[]>(DEFAULT_DEVICES.map((d) => ({ ...d })));
+const roofOpen = ref(true);
+const alertPenIndex = ref<number | null>(0);
+const resetToast = ref(false);
+
+const fanDevice = computed(() => devices.value.find((d) => d.type === 'fan'));
+const lightDevice = computed(() => devices.value.find((d) => d.type === 'light'));
+const tempDevice = computed(() => devices.value.find((d) => d.type === 'temp'));
+
+let feedingTimer: ReturnType<typeof setInterval> | null = null;
+let resetToastTimer: ReturnType<typeof setTimeout> | null = null;
 
 function toggleFeeding() {
-    feedingStatus.value.active = !feedingStatus.value.active;
-    if (feedingStatus.value.active) {
-        // 模拟进度
-        let p = 0;
-        const interval = setInterval(() => {
-            p += 5;
-            feedingStatus.value.progress = p;
-            if (p >= 100) {
-                clearInterval(interval);
-                setTimeout(() => {
-                    feedingStatus.value.active = false;
-                    feedingStatus.value.progress = 0;
-                }, 1000);
-            }
-        }, 100);
+  if (feedingStatus.value.active) return;
+  feedingStatus.value.active = true;
+  feedingStatus.value.progress = 0;
+
+  let p = 0;
+  feedingTimer = setInterval(() => {
+    p += 5;
+    feedingStatus.value.progress = p;
+    if (p >= 100) {
+      if (feedingTimer) {
+        clearInterval(feedingTimer);
+        feedingTimer = null;
+      }
+      const nowStr = new Date().toLocaleTimeString('zh-CN', {
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      });
+      feedingStatus.value.history.unshift({
+        time: nowStr,
+        amount: `${feedingStatus.value.amount}kg`,
+        status: '完成',
+      });
+      setTimeout(() => {
+        feedingStatus.value.active = false;
+        feedingStatus.value.progress = 0;
+      }, 800);
     }
+  }, 100);
 }
 
 function toggleDevice(id: string) {
-    const device = devices.value.find(d => d.id === id);
-    if (device) device.state = !device.state;
+  const device = devices.value.find((d) => d.id === id);
+  if (!device) return;
+  device.state = !device.state;
+  if (device.type === 'light') {
+    device.value = device.state ? 85 : 0;
+  }
 }
+
+function adjustDeviceValue(device: ControlDevice, delta: number) {
+  if (device.value === null) return;
+  if (device.type === 'temp') {
+    device.value = Math.min(32, Math.max(16, device.value + delta));
+  } else {
+    device.value = Math.min(100, Math.max(0, device.value + delta * 5));
+    if (device.value > 0 && !device.state) device.state = true;
+  }
+}
+
+function resetAllDevices() {
+  devices.value = DEFAULT_DEVICES.map((d) => ({ ...d }));
+  wateringStatus.value.active = true;
+  roofOpen.value = true;
+  resetToast.value = true;
+  if (resetToastTimer) clearTimeout(resetToastTimer);
+  resetToastTimer = setTimeout(() => {
+    resetToast.value = false;
+  }, 2500);
+}
+
+onUnmounted(() => {
+  if (feedingTimer) clearInterval(feedingTimer);
+  if (resetToastTimer) clearTimeout(resetToastTimer);
+});
 </script>
 
 <template>
-  <div class="pb-12 min-h-screen">
-    <!-- Hero Header Section -->
-    <section class="relative w-full h-[180px] flex items-center justify-center overflow-hidden border-b border-emerald-200 bg-emerald-200/30">
-      <div class="absolute inset-0 z-0 flex justify-center items-center opacity-30 pointer-events-none">
-        <div class="w-[600px] h-[600px] bg-emerald-300 blur-[100px] rounded-full"></div>
+  <div class="space-y-7 pb-8">
+    <!-- 顶部叙事头 -->
+    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+      <div>
+        <span class="awwwards-label text-emerald-700 block mb-1">
+          ISOMETRIC 3D BARN DIORAMA · APPLE CONTROL CENTER
+        </span>
+        <h1 class="awwwards-display text-3xl sm:text-4xl text-[#1D1D1F]">
+          3D 智慧猪舍沙盘与远程智控
+        </h1>
       </div>
-      <div class="relative z-10 flex flex-col items-center px-4 text-center mt-6">
-        <span class="text-primary font-headline font-bold tracking-[0.4em] text-[10px] mb-2 uppercase">REMOTE CONTROL</span>
-        <h1 class="text-3xl md:text-4xl font-headline font-bold text-emerald-950 tracking-tight">远程控制与自动化中心</h1>
+
+      <div class="flex flex-wrap items-center gap-2.5">
+        <span
+          v-if="resetToast"
+          class="apple-pill !text-emerald-700"
+        >
+          <CheckCircle2 class="w-3.5 h-3.5" />
+          已恢复全部设备标准预设
+        </span>
+
+        <button
+          v-magnetic="6"
+          type="button"
+          class="apple-pill cursor-pointer"
+          @click="resetAllDevices"
+        >
+          <RotateCcw class="w-3.5 h-3.5" />
+          <span>一键重置所有设备</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- =========================================================
+         3D 可掀顶透视智慧猪舍沙盘舞台（与下方全部开关/滑块实时物理联动！）
+         ========================================================= -->
+    <section class="apple-glass !rounded-[34px] p-5 sm:p-6 relative overflow-hidden">
+      <div class="relative z-20 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            :class="
+              cn(
+                'apple-pill cursor-pointer !py-1.5',
+                roofOpen ? '!bg-[#1D1D1F] !text-white' : '',
+              )
+            "
+            @click="roofOpen = !roofOpen"
+          >
+            <Eye class="w-3.5 h-3.5" />
+            <span>{{ roofOpen ? '已掀开玻璃屋顶（内部透视）' : '掀开猪舍屋顶透视内部' }}</span>
+          </button>
+
+          <button
+            type="button"
+            :class="
+              cn(
+                'apple-pill cursor-pointer !py-1.5',
+                alertPenIndex !== null ? '!bg-[#FF3B30] !text-white' : '',
+              )
+            "
+            @click="alertPenIndex = alertPenIndex === null ? 0 : null"
+          >
+            <span>{{ alertPenIndex !== null ? '01栏发热区域标红中' : '模拟栏位异常标红' }}</span>
+          </button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-[#6E6E73]">
+          <span class="apple-pill !py-1 !px-3">
+            风机：{{ fanDevice?.state ? `${fanDevice.value}% 抽风` : '待机' }}
+          </span>
+          <span class="apple-pill !py-1 !px-3">
+            照明：{{ lightDevice?.state ? '暖光开启' : '关闭' }}
+          </span>
+          <span class="apple-pill !py-1 !px-3 tabular-nums">
+            环控：{{ tempDevice?.value }}°C
+          </span>
+        </div>
+      </div>
+
+      <!-- Three.js 3D 猪舍实时联动沙盘 -->
+      <div class="w-full h-[300px] sm:h-[360px] my-1">
+        <SmartBarn3DStage
+          :roof-open="roofOpen"
+          :feeding-active="feedingStatus.active"
+          :water-active="wateringStatus.active"
+          :fan-active="Boolean(fanDevice?.state)"
+          :fan-power="fanDevice?.value ?? 65"
+          :light-active="Boolean(lightDevice?.state)"
+          :temp-value="tempDevice?.value ?? 24"
+          :alert-pen-index="alertPenIndex"
+        />
       </div>
     </section>
 
-    <!-- Content wrap -->
-    <div class="max-w-7xl mx-auto space-y-8 px-6 pt-8">
-      
-      <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        <!-- 自动喂食控制 -->
-        <div class="lg:col-span-2 space-y-6">
-          <div class="bg-white/95 p-8 rounded-xl border border-emerald-200 shadow-sm flex flex-col h-full hover:shadow-md transition-all">
-            <div class="flex justify-between items-start mb-8">
-              <div>
-                <div class="flex items-center gap-2 mb-1">
-                  <span class="material-symbols-outlined text-primary text-xl">restaurant</span>
-                  <h3 class="text-xl font-headline font-bold text-emerald-950">自动喂食系统</h3>
-                </div>
-                <p class="text-[10px] font-bold text-emerald-800/80 uppercase tracking-wider">智能精准投喂控制单元</p>
-              </div>
-              <div :class="`px-3 py-1 rounded-full text-[10px] font-bold border ${feedingStatus.active ? 'bg-emerald-100 text-secondary border-emerald-200' : 'bg-slate-100 text-slate-500 border-slate-200'}`">
-                {{ feedingStatus.active ? '投喂中' : '待机中' }}
-              </div>
+    <!-- =========================================================
+         iOS Control Center 风格：自动喂食舱 + 恒压供水舱
+         ========================================================= -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <!-- 自动喂食系统 -->
+      <section v-spring-tilt="{ maxTilt: 2.2, lift: 3 }" class="lg:col-span-7 apple-glass p-6 sm:p-7 flex flex-col justify-between">
+        <div class="flex items-start justify-between gap-4 pb-5 border-b border-black/[0.06]">
+          <div class="flex items-center gap-3.5">
+            <div class="w-11 h-11 rounded-2xl bg-[#FF9F0A]/15 text-[#FF9F0A] flex items-center justify-center shrink-0">
+              <Utensils class="w-5 h-5" />
             </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mb-8">
-              <div class="space-y-6">
-                <div>
-                  <label class="text-[10px] font-bold text-emerald-900 uppercase tracking-widest block mb-4">投喂计划详情</label>
-                  <div class="space-y-3">
-                    <div class="flex justify-between items-center py-2 border-b border-emerald-100">
-                      <span class="text-xs text-on-surface-variant font-medium">下次自动投喂</span>
-                      <span class="text-xs font-bold text-emerald-950 font-headline">{{ feedingStatus.nextTime }}</span>
-                    </div>
-                    <div class="flex justify-between items-center py-2 border-b border-emerald-100">
-                      <span class="text-xs text-on-surface-variant font-medium">标准投喂量</span>
-                      <span class="text-xs font-bold text-emerald-950 font-headline">{{ feedingStatus.amount }} kg/头</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div v-if="feedingStatus.active">
-                  <div class="flex justify-between items-end mb-2">
-                    <span class="text-[10px] font-bold text-secondary uppercase">当前进度</span>
-                    <span class="text-xs font-bold text-secondary">{{ feedingStatus.progress }}%</span>
-                  </div>
-                  <div class="w-full h-2 bg-emerald-100 rounded-full overflow-hidden">
-                    <div class="h-full bg-secondary transition-all duration-300" :style="`width: ${feedingStatus.progress}%`"></div>
-                  </div>
-                </div>
-
-                <button 
-                  @click="toggleFeeding"
-                  :disabled="feedingStatus.active"
-                  class="w-full py-4 bg-emerald-950 text-white rounded-xl font-headline font-bold text-sm hover:bg-emerald-900 active:scale-[0.98] transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  <span class="material-symbols-outlined text-lg">{{ feedingStatus.active ? 'sync' : 'bolt' }}</span>
-                  {{ feedingStatus.active ? '正在执行投喂操作...' : '立即启动手动投喂' }}
-                </button>
-              </div>
-
-              <div class="bg-emerald-50/50 rounded-xl p-6 border border-emerald-100">
-                <h4 class="text-[10px] font-bold text-emerald-900 uppercase tracking-widest mb-4">今日投喂历史</h4>
-                <div class="space-y-4">
-                  <div v-for="(log, i) in feedingStatus.history" :key="i" class="flex items-center gap-4">
-                    <div class="w-2 h-2 rounded-full bg-secondary"></div>
-                    <div class="flex-1">
-                      <div class="flex justify-between">
-                        <span class="text-xs font-bold text-emerald-950 font-headline">{{ log.time }}</span>
-                        <span class="text-[10px] font-bold text-secondary">{{ log.status }}</span>
-                      </div>
-                      <p class="text-[10px] text-on-surface-variant font-medium">完成配额：{{ log.amount }}</p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- 自动喂水控制 -->
-        <div class="space-y-6">
-          <div class="bg-white/95 p-8 rounded-xl border border-emerald-200 shadow-sm flex flex-col h-full hover:shadow-md transition-all">
-            <div class="flex justify-between items-start mb-8">
-              <div>
-                <div class="flex items-center gap-2 mb-1">
-                  <span class="material-symbols-outlined text-primary text-xl">water_drop</span>
-                  <h3 class="text-xl font-headline font-bold text-emerald-950">自动供水中心</h3>
-                </div>
-                <p class="text-[10px] font-bold text-emerald-800/80 uppercase tracking-wider">场内饮用水资源调度</p>
-              </div>
-              <div class="w-3 h-3 rounded-full bg-secondary pulse-indicator"></div>
-            </div>
-
-            <div class="flex-1 space-y-8">
-              <div class="grid grid-cols-2 gap-4">
-                <div class="p-4 bg-emerald-50 rounded-lg border border-emerald-100">
-                  <p class="text-[9px] font-bold text-emerald-900 uppercase mb-1">当前水压</p>
-                  <p class="text-xl font-headline font-bold text-emerald-950">{{ wateringStatus.pressure }} <span class="text-[10px] font-normal">MPa</span></p>
-                </div>
-                <div class="p-4 bg-emerald-50 rounded-lg border border-emerald-100">
-                  <p class="text-[9px] font-bold text-emerald-900 uppercase mb-1">实时流速</p>
-                  <p class="text-xl font-headline font-bold text-emerald-950">{{ wateringStatus.flowRate }} <span class="text-[10px] font-normal">L/min</span></p>
-                </div>
-              </div>
-
-              <div>
-                <div class="flex justify-between items-center mb-4">
-                  <label class="text-[10px] font-bold text-emerald-900 uppercase tracking-widest">供水控制开关</label>
-                  <div @click="wateringStatus.active = !wateringStatus.active" :class="`w-10 h-5 rounded-full relative cursor-pointer transition-colors duration-300 ${wateringStatus.active ? 'bg-secondary' : 'bg-slate-300'}`">
-                    <div :class="`absolute top-1 left-1 w-3 h-3 bg-white rounded-full transition-transform duration-300 ${wateringStatus.active ? 'translate-x-5' : ''}`"></div>
-                  </div>
-                </div>
-                <p class="text-xs text-on-surface-variant leading-relaxed">主供水管道当前处于 <span :class="wateringStatus.active ? 'text-secondary font-bold' : 'text-slate-500 font-bold'">{{ wateringStatus.active ? '开启' : '关闭' }}</span> 状态。自动稳压系统已就绪。</p>
-              </div>
-
-              <div class="pt-6 border-t border-emerald-100">
-                <div class="flex justify-between items-end mb-2">
-                    <span class="text-[10px] font-bold text-emerald-900 uppercase">今日累积消耗情况</span>
-                    <span class="text-xs font-bold text-emerald-950 font-headline">{{ wateringStatus.dailyUsage }} m³</span>
-                </div>
-                <div class="h-10 w-full mt-1">
-                   <svg class="w-full h-full opacity-60 chart-line" viewBox="0 0 100 30" preserveAspectRatio="none">
-                     <path d="M 0,25 Q 15,20 30,22 T 50,15 T 75,18 T 100,20" fill="none" stroke="#059669" stroke-linecap="round" stroke-width="2.5"></path>
-                   </svg>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- 远程设备列表 -->
-      <section>
-        <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
-          <div>
-            <span class="text-primary font-headline font-bold tracking-widest text-[10px] uppercase">EQUIPMENT CLOUD</span>
-            <h2 class="text-xl font-headline font-bold text-emerald-950 mt-1">云端设备集群控制</h2>
-          </div>
-          <div class="flex items-center gap-2">
-            <button class="px-4 py-1.5 bg-emerald-100 text-secondary text-[10px] font-bold rounded-full border border-emerald-200">一键重置所有设备</button>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-          <div v-for="device in devices" :key="device.id" class="bg-white/95 p-6 rounded-xl border border-emerald-200 shadow-sm hover:-translate-y-1 transition duration-300 group">
-            <div class="flex justify-between items-start mb-6">
-              <div :class="`w-10 h-10 rounded-lg flex items-center justify-center transition-colors ${device.state ? 'bg-emerald-100 text-secondary' : 'bg-slate-100 text-slate-400'}`">
-                <span class="material-symbols-outlined text-2xl" :class="device.state && device.type === 'fan' ? 'animate-spin-slow' : ''">{{ device.icon }}</span>
-              </div>
-              <div @click="toggleDevice(device.id)" :class="`w-10 h-5 rounded-full relative cursor-pointer transition-colors duration-300 ${device.state ? 'bg-secondary' : 'bg-slate-300'}`">
-                <div :class="`absolute top-1 left-1 w-3 h-3 bg-white rounded-full transition-transform duration-300 ${device.state ? 'translate-x-5' : ''}`"></div>
-              </div>
-            </div>
-
             <div>
-              <h4 class="text-sm font-bold text-emerald-950 mb-1">{{ device.name }}</h4>
-              <p class="text-[10px] text-on-surface-variant/70 font-bold uppercase tracking-widest">{{ device.state ? '运行中' : '离线/已关闭' }}</p>
+              <h2 class="text-lg font-bold text-[#1D1D1F]">自动喂食系统</h2>
+              <p class="text-xs text-[#6E6E73]">智能精准下料管线 · 联动上方 3D 琥珀饲喂管</p>
+            </div>
+          </div>
+
+          <span
+            class="px-3 py-1 rounded-full text-xs font-bold"
+            :class="
+              feedingStatus.active
+                ? 'bg-[#34C759]/15 text-emerald-700'
+                : 'bg-black/[0.05] text-[#6E6E73]'
+            "
+          >
+            {{ feedingStatus.active ? '投喂中' : '待机中' }}
+          </span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-6 pt-5">
+          <div class="md:col-span-7 flex flex-col justify-between space-y-4">
+            <div class="grid grid-cols-2 gap-3">
+              <div class="rounded-2xl bg-white/75 p-4 border border-white">
+                <span class="text-[11px] text-[#6E6E73] flex items-center gap-1">
+                  <Clock class="w-3.5 h-3.5" /> 下次自动投喂
+                </span>
+                <p class="text-2xl font-bold text-[#1D1D1F] mt-1 tabular-nums">
+                  {{ feedingStatus.nextTime }}
+                </p>
+              </div>
+              <div class="rounded-2xl bg-white/75 p-4 border border-white">
+                <span class="text-[11px] text-[#6E6E73] flex items-center gap-1">
+                  <Utensils class="w-3.5 h-3.5" /> 标准投喂量
+                </span>
+                <p class="text-2xl font-bold text-[#1D1D1F] mt-1 tabular-nums">
+                  {{ feedingStatus.amount }} <small class="text-xs font-medium text-[#6E6E73]">kg/头</small>
+                </p>
+              </div>
             </div>
 
-            <div v-if="device.value !== null" class="mt-6">
-              <div class="flex justify-between text-[10px] font-bold text-emerald-800 mb-2">
-                <span>{{ device.type === 'temp' ? '设定温度' : '功率输出' }}</span>
-                <span>{{ device.value }}{{ device.type === 'temp' ? '°C' : '%' }}</span>
+            <div v-if="feedingStatus.active" class="rounded-2xl bg-emerald-500/10 p-3.5 space-y-2">
+              <div class="flex justify-between text-xs font-bold text-emerald-800">
+                <span>管线精准下料进度</span>
+                <span class="font-mono tabular-nums">{{ feedingStatus.progress }}%</span>
               </div>
-              <div class="w-full h-1 bg-emerald-50 rounded-full overflow-hidden">
-                <div class="h-full bg-secondary transition-all" :style="`width: ${device.type === 'temp' ? (device.value / 40) * 100 : device.value}%`"></div>
+              <div class="w-full h-2 bg-white/80 rounded-full overflow-hidden">
+                <div
+                  class="h-full bg-gradient-to-r from-emerald-500 to-[#34C759] rounded-full transition-all duration-150"
+                  :style="{ width: `${feedingStatus.progress}%` }"
+                ></div>
               </div>
             </div>
-            
-            <div v-else class="mt-6 h-[26px] flex items-center text-[10px] font-bold text-secondary">
-               <span class="material-symbols-outlined text-xs mr-1">check_circle</span> 链路连接正常
+
+            <button
+              v-magnetic="6"
+              type="button"
+              :disabled="feedingStatus.active"
+              class="w-full apple-btn-primary !py-3.5 disabled:opacity-55"
+              @click="toggleFeeding"
+            >
+              <RefreshCw v-if="feedingStatus.active" class="w-4 h-4 animate-spin" />
+              <Zap v-else class="w-4 h-4 text-[#FF9F0A]" />
+              <span>{{ feedingStatus.active ? '正在执行投喂操作…' : '立即启动手动投喂' }}</span>
+            </button>
+          </div>
+
+          <div class="md:col-span-5 rounded-2xl bg-white/65 border border-white p-4 flex flex-col">
+            <h3 class="text-xs font-bold text-[#6E6E73] mb-3">今日投喂历史</h3>
+            <div class="space-y-2 overflow-y-auto max-h-44 custom-scrollbar">
+              <div
+                v-for="(log, i) in feedingStatus.history"
+                :key="i"
+                class="flex items-center justify-between rounded-xl bg-white/90 px-3.5 py-2.5 shadow-sm"
+              >
+                <div>
+                  <p class="text-xs font-bold text-[#1D1D1F] tabular-nums">{{ log.time }}</p>
+                  <p class="text-[11px] text-[#6E6E73]">完成配额：{{ log.amount }}</p>
+                </div>
+                <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/12 text-emerald-700 text-[11px] font-bold">
+                  {{ log.status }}
+                </span>
+              </div>
             </div>
           </div>
         </div>
       </section>
 
+      <!-- 自动供水中心 -->
+      <section v-spring-tilt="{ maxTilt: 2.5, lift: 3 }" class="lg:col-span-5 apple-glass p-6 sm:p-7 flex flex-col justify-between">
+        <div>
+          <div class="flex items-start justify-between gap-4 pb-5 border-b border-black/[0.06]">
+            <div class="flex items-center gap-3.5">
+              <div class="w-11 h-11 rounded-2xl bg-[#32ADE6]/15 text-[#0071E3] flex items-center justify-center shrink-0">
+                <Droplets class="w-5 h-5" />
+              </div>
+              <div>
+                <h2 class="text-lg font-bold text-[#1D1D1F]">自动供水中心</h2>
+                <p class="text-xs text-[#6E6E73]">联动 3D 沙盘蓝色恒压饮水管网</p>
+              </div>
+            </div>
+            <span
+              :class="[
+                'w-3 h-3 rounded-full mt-2',
+                wateringStatus.active ? 'bg-[#34C759] pulse-indicator' : 'bg-slate-300',
+              ]"
+            ></span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 mt-5">
+            <div class="rounded-2xl bg-white/75 p-4 border border-white">
+              <p class="text-[11px] text-[#6E6E73]">当前水压</p>
+              <p class="text-2xl font-bold text-[#1D1D1F] mt-1 tabular-nums">
+                {{ wateringStatus.pressure }} <small class="text-xs font-normal text-[#6E6E73]">MPa</small>
+              </p>
+            </div>
+            <div class="rounded-2xl bg-white/75 p-4 border border-white">
+              <p class="text-[11px] text-[#6E6E73]">实时流速</p>
+              <p class="text-2xl font-bold text-[#1D1D1F] mt-1 tabular-nums">
+                {{ wateringStatus.flowRate }} <small class="text-xs font-normal text-[#6E6E73]">L/min</small>
+              </p>
+            </div>
+          </div>
+
+          <!-- iOS 原生手感饱满胶囊开关 -->
+          <div class="mt-4 rounded-2xl bg-white/75 border border-white p-4 flex items-center justify-between">
+            <div>
+              <p class="text-xs font-bold text-[#1D1D1F]">供水总阀控制开关</p>
+              <p class="text-[11px] text-[#6E6E73] mt-0.5">
+                当前处于 <strong :class="wateringStatus.active ? 'text-emerald-700' : 'text-[#6E6E73]'">{{ wateringStatus.active ? '开启稳压' : '关闭截断' }}</strong> 状态
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              :aria-checked="wateringStatus.active"
+              aria-label="供水控制开关"
+              :class="
+                cn(
+                  'w-12 h-7 rounded-full relative transition-colors duration-300 ease-apple-spring shrink-0',
+                  wateringStatus.active ? 'bg-[#34C759]' : 'bg-black/15',
+                )
+              "
+              @click="wateringStatus.active = !wateringStatus.active"
+            >
+              <span
+                :class="
+                  cn(
+                    'absolute top-0.5 left-0.5 w-6 h-6 bg-white rounded-full shadow-md transition-transform duration-300 ease-apple-spring',
+                    wateringStatus.active ? 'translate-x-5' : 'translate-x-0',
+                  )
+                "
+              ></span>
+            </button>
+          </div>
+        </div>
+
+        <div class="pt-4 mt-4 border-t border-black/[0.06]">
+          <div class="flex justify-between text-xs mb-1.5">
+            <span class="text-[#6E6E73] font-medium">今日累积饮水消耗</span>
+            <span class="font-bold text-[#1D1D1F] tabular-nums">{{ wateringStatus.dailyUsage }} m³</span>
+          </div>
+          <div class="h-8 w-full">
+            <svg class="w-full h-full chart-line" viewBox="0 0 100 30" preserveAspectRatio="none">
+              <path d="M 0,24 Q 15,19 30,21 T 50,14 T 75,17 T 100,18" fill="none" stroke="#0071E3" stroke-linecap="round" stroke-width="2.5"></path>
+            </svg>
+          </div>
+        </div>
+      </section>
     </div>
+
+    <!-- =========================================================
+         云端设备集群 Apple HomeKit 风格液态玻璃控制瓷砖
+         ========================================================= -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+      <div
+        v-for="device in devices"
+        :key="device.id"
+        v-spring-tilt
+        class="apple-glass p-6 flex flex-col justify-between"
+      >
+        <div>
+          <div class="flex items-start justify-between mb-5">
+            <div
+              :class="
+                cn(
+                  'w-11 h-11 rounded-2xl flex items-center justify-center transition-colors',
+                  device.state
+                    ? 'bg-[#1D1D1F] text-white shadow-md'
+                    : 'bg-black/[0.05] text-[#86868B]',
+                )
+              "
+            >
+              <Fan v-if="device.type === 'fan'" :class="['w-5 h-5', device.state ? 'animate-spin-slow' : '']" />
+              <Lightbulb v-else-if="device.type === 'light'" class="w-5 h-5" />
+              <Thermometer v-else-if="device.type === 'temp'" class="w-5 h-5" />
+              <Video v-else class="w-5 h-5" />
+            </div>
+
+            <button
+              type="button"
+              role="switch"
+              :aria-checked="device.state"
+              :aria-label="`切换 ${device.name}`"
+              :class="
+                cn(
+                  'w-12 h-7 rounded-full relative transition-colors duration-300 ease-apple-spring',
+                  device.state ? 'bg-[#34C759]' : 'bg-black/15',
+                )
+              "
+              @click="toggleDevice(device.id)"
+            >
+              <span
+                :class="
+                  cn(
+                    'absolute top-0.5 left-0.5 w-6 h-6 bg-white rounded-full shadow-md transition-transform duration-300 ease-apple-spring',
+                    device.state ? 'translate-x-5' : 'translate-x-0',
+                  )
+                "
+              ></span>
+            </button>
+          </div>
+
+          <h3 class="text-base font-bold text-[#1D1D1F]">{{ device.name }}</h3>
+          <p class="text-xs text-[#6E6E73] mt-0.5">
+            {{ device.zone }} ·
+            <strong :class="device.state ? 'text-emerald-700' : 'text-[#86868B]'">
+              {{ device.state ? '运行中' : '已关闭' }}
+            </strong>
+          </p>
+        </div>
+
+        <div v-if="device.value !== null" class="mt-5 pt-4 border-t border-black/[0.06] space-y-2.5">
+          <div class="flex items-center justify-between text-xs">
+            <span class="text-[#6E6E73] font-medium">
+              {{ device.type === 'temp' ? '设定温度' : '输出功率' }}
+            </span>
+            <div class="flex items-center gap-1.5">
+              <button
+                type="button"
+                aria-label="调低"
+                class="w-6 h-6 rounded-full bg-white hover:bg-slate-100 shadow-sm flex items-center justify-center text-[#1D1D1F]"
+                @click="adjustDeviceValue(device, -1)"
+              >
+                <Minus class="w-3 h-3" />
+              </button>
+              <span class="font-mono font-bold text-[#1D1D1F] w-11 text-center tabular-nums">
+                {{ device.value }}{{ device.type === 'temp' ? '°C' : '%' }}
+              </span>
+              <button
+                type="button"
+                aria-label="调高"
+                class="w-6 h-6 rounded-full bg-white hover:bg-slate-100 shadow-sm flex items-center justify-center text-[#1D1D1F]"
+                @click="adjustDeviceValue(device, 1)"
+              >
+                <Plus class="w-3 h-3" />
+              </button>
+            </div>
+          </div>
+
+          <div class="w-full h-2 bg-black/[0.06] rounded-full overflow-hidden">
+            <div
+              :class="cn('h-full rounded-full transition-all', device.state ? 'bg-[#1D1D1F]' : 'bg-slate-300')"
+              :style="{ width: `${device.type === 'temp' ? Math.min(100, (device.value / 40) * 100) : device.value}%` }"
+            ></div>
+          </div>
+        </div>
+
+        <div v-else class="mt-5 pt-4 border-t border-black/[0.06] flex items-center justify-between text-xs">
+          <span class="text-[#6E6E73]">双目视觉云台</span>
+          <span class="inline-flex items-center gap-1 font-bold text-emerald-700">
+            <CheckCircle2 class="w-3.5 h-3.5" /> 链路正常
+          </span>
+        </div>
+      </div>
+    </section>
   </div>
 </template>
 
 <style scoped>
-.pulse-indicator {
-  box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.4);
-  animation: pulse 2s infinite;
-}
-
-@keyframes pulse {
-  0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
-  70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
-  100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
-}
-
 @keyframes spin-slow {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
 }
 .animate-spin-slow {
-  animation: spin-slow 3s linear infinite;
+  animation: spin-slow 2.6s linear infinite;
 }
 </style>

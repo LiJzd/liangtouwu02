@@ -2,40 +2,340 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --glass-border: rgba(255, 255, 255, 0.72);
+  --glass-highlight: rgba(255, 255, 255, 0.94);
+  --glass-shadow: 0 24px 54px -14px rgba(15, 23, 42, 0.08), 0 4px 16px -3px rgba(15, 23, 42, 0.04);
+  --glass-shadow-hover: 0 32px 68px -14px rgba(15, 23, 42, 0.13), 0 8px 24px -4px rgba(5, 150, 105, 0.08);
+}
+
 @layer base {
+  html {
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    scroll-behavior: smooth;
+  }
+
   body {
-    @apply bg-background text-on-background font-body selection:bg-secondary selection:text-white data-screen-bg min-h-screen text-slate-800;
+    @apply bg-[#F2F5F8] text-[#1D1D1F] font-sans selection:bg-emerald-500/20 selection:text-emerald-900 min-h-screen overflow-x-hidden;
+  }
+}
+
+@layer components {
+  /* =========================================================
+   * Apple Liquid Glass · 苹果液态玻璃卡片体系
+   * 多层镜面高光边缘 + 柔和弥散层叠阴影 + 动态指针追光斑
+   * ========================================================= */
+  .apple-glass {
+    position: relative;
+    background: linear-gradient(
+      145deg,
+      rgba(255, 255, 255, 0.82) 0%,
+      rgba(255, 255, 255, 0.56) 100%
+    );
+    backdrop-filter: saturate(180%) blur(22px);
+    -webkit-backdrop-filter: saturate(180%) blur(22px);
+    border-radius: 26px;
+    box-shadow:
+      inset 0 1.5px 0.5px var(--glass-highlight),
+      inset 0 0 0 1px var(--glass-border),
+      var(--glass-shadow);
+    transition:
+      box-shadow 0.45s var(--ease-spring),
+      background-color 0.45s var(--ease-spring);
+  }
+
+  .apple-glass::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background: radial-gradient(
+      460px circle at var(--mx, 50%) var(--my, -20%),
+      rgba(255, 255, 255, 0.65),
+      transparent 55%
+    );
+    opacity: var(--glare-opacity, 0);
+    transition: opacity 0.35s ease;
+    z-index: 1;
+  }
+
+  .apple-glass:hover {
+    box-shadow:
+      inset 0 1.5px 1px #ffffff,
+      inset 0 0 0 1px rgba(255, 255, 255, 0.88),
+      var(--glass-shadow-hover);
+  }
+
+  /* 高频长列表专用轻量光学玻璃：零 backdrop-filter，保证 100+ 卡片 120fps 满帧滚动 */
+  .apple-glass-lite {
+    position: relative;
+    background: linear-gradient(
+      150deg,
+      rgba(255, 255, 255, 0.96) 0%,
+      rgba(246, 250, 253, 0.92) 100%
+    );
+    border-radius: 24px;
+    box-shadow:
+      inset 0 1.5px 0 #ffffff,
+      inset 0 0 0 1px rgba(226, 232, 240, 0.85),
+      0 14px 34px -10px rgba(15, 23, 42, 0.06),
+      0 2px 8px -2px rgba(15, 23, 42, 0.03);
+    transition:
+      transform 0.4s var(--ease-spring),
+      box-shadow 0.4s var(--ease-spring);
+  }
+
+  .apple-glass-lite:hover {
+    transform: translateY(-4px) scale(1.008);
+    box-shadow:
+      inset 0 1.5px 0 #ffffff,
+      inset 0 0 0 1px rgba(16, 185, 129, 0.35),
+      0 24px 48px -12px rgba(15, 23, 42, 0.1),
+      0 6px 16px -4px rgba(16, 185, 129, 0.08);
+  }
+
+  /* 深空黑曜石液态玻璃舱（3D 舞台 / 空间监视器 / 推理黑匣子） */
+  .apple-glass-dark {
+    position: relative;
+    background: linear-gradient(
+      155deg,
+      rgba(17, 24, 34, 0.88) 0%,
+      rgba(8, 12, 18, 0.94) 100%
+    );
+    border-radius: 28px;
+    box-shadow:
+      inset 0 1px 0.5px rgba(255, 255, 255, 0.22),
+      inset 0 0 0 1px rgba(255, 255, 255, 0.08),
+      0 30px 70px -16px rgba(7, 11, 16, 0.45);
+    color: #f5f7fa;
+  }
+
+  /* 苹果灵动胶囊气泡（Pill Bubble） */
+  .apple-pill {
+    @apply inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold;
+    background: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.92) 0%,
+      rgba(248, 250, 252, 0.78) 100%
+    );
+    box-shadow:
+      inset 0 1px 0 #ffffff,
+      inset 0 0 0 1px rgba(15, 23, 42, 0.07),
+      0 4px 12px -2px rgba(15, 23, 42, 0.06);
+    transition: all 0.32s var(--ease-spring);
+  }
+
+  .apple-pill:hover {
+    transform: translateY(-1px);
+    box-shadow:
+      inset 0 1px 0 #ffffff,
+      inset 0 0 0 1px rgba(15, 23, 42, 0.12),
+      0 8px 20px -4px rgba(15, 23, 42, 0.1);
+  }
+
+  /* 苹果主行动黑曜石胶囊按钮 */
+  .apple-btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-semibold text-white;
+    background: linear-gradient(180deg, #2C2C2E 0%, #141416 100%);
+    box-shadow:
+      inset 0 1px 0.5px rgba(255, 255, 255, 0.28),
+      0 10px 24px -6px rgba(0, 0, 0, 0.32),
+      0 2px 6px rgba(0, 0, 0, 0.14);
+    transition:
+      transform 0.32s var(--ease-spring),
+      box-shadow 0.32s var(--ease-spring),
+      opacity 0.2s ease;
+  }
+
+  .apple-btn-primary:hover:not(:disabled) {
+    transform: translateY(-1.5px) scale(1.015);
+    box-shadow:
+      inset 0 1px 0.5px rgba(255, 255, 255, 0.38),
+      0 16px 32px -6px rgba(0, 0, 0, 0.38),
+      0 4px 10px rgba(0, 0, 0, 0.16);
+  }
+
+  .apple-btn-primary:active:not(:disabled) {
+    transform: scale(0.975);
+  }
+
+  /* 翡翠生命绿胶囊主按钮 */
+  .apple-btn-emerald {
+    @apply inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-semibold text-white;
+    background: linear-gradient(180deg, #10B981 0%, #059669 100%);
+    box-shadow:
+      inset 0 1px 0.5px rgba(255, 255, 255, 0.42),
+      0 12px 28px -6px rgba(5, 150, 105, 0.4),
+      0 2px 6px rgba(5, 150, 105, 0.2);
+    transition:
+      transform 0.32s var(--ease-spring),
+      box-shadow 0.32s var(--ease-spring);
+  }
+
+  .apple-btn-emerald:hover:not(:disabled) {
+    transform: translateY(-1.5px) scale(1.015);
+    box-shadow:
+      inset 0 1px 0.5px rgba(255, 255, 255, 0.55),
+      0 18px 36px -6px rgba(5, 150, 105, 0.48);
+  }
+
+  /* Apple Intelligence 虹彩呼吸边框 */
+  .apple-intelligence-ring {
+    position: relative;
+  }
+
+  .apple-intelligence-ring::after {
+    content: "";
+    position: absolute;
+    inset: -1.5px;
+    border-radius: inherit;
+    padding: 1.5px;
+    background: linear-gradient(
+      125deg,
+      rgba(52, 211, 153, 0.75),
+      rgba(50, 173, 230, 0.75),
+      rgba(129, 140, 248, 0.65),
+      rgba(255, 159, 10, 0.65),
+      rgba(52, 211, 153, 0.75)
+    );
+    background-size: 260% 260%;
+    animation: aiShimmer 7s ease infinite;
+    -webkit-mask:
+      linear-gradient(#fff 0 0) content-box,
+      linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+  }
+
+  /* Awwwards 建筑感巨型展示排版与空心描边水印 */
+  .awwwards-display {
+    font-family: "SF Pro Display", "Inter", "PingFang SC", sans-serif;
+    letter-spacing: -0.04em;
+    line-height: 0.96;
+    font-weight: 800;
+  }
+
+  .awwwards-watermark {
+    font-family: "SF Pro Display", "Inter", sans-serif;
+    font-weight: 900;
+    letter-spacing: -0.05em;
+    line-height: 0.88;
+    color: transparent;
+    -webkit-text-stroke: 1.25px rgba(15, 23, 42, 0.08);
+    user-select: none;
+    pointer-events: none;
+  }
+
+  .awwwards-watermark-dark {
+    font-family: "SF Pro Display", "Inter", sans-serif;
+    font-weight: 900;
+    letter-spacing: -0.05em;
+    line-height: 0.88;
+    color: transparent;
+    -webkit-text-stroke: 1.25px rgba(255, 255, 255, 0.11);
+    user-select: none;
+    pointer-events: none;
+  }
+
+  .awwwards-label {
+    @apply text-[10px] font-mono uppercase tracking-[0.24em] text-[#6E6E73] font-semibold;
   }
 }
 
 @layer utilities {
-  .material-symbols-outlined {
-    font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
   }
-  
+
+  .perf-card-item {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 210px;
+  }
+
+  .perf-table-row {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 60px;
+  }
+
   .pulse-indicator {
-    box-shadow: 0 0 0 0 rgba(5, 150, 105, 0.4);
-    animation: pulse 2s infinite;
+    box-shadow: 0 0 0 0 rgba(52, 199, 89, 0.55);
+    animation: statusPulse 2.2s infinite;
   }
-  
-  @keyframes pulse {
-    0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(5, 150, 105, 0.7); }
-    70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(5, 150, 105, 0); }
-    100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(5, 150, 105, 0); }
+
+  @keyframes statusPulse {
+    0% {
+      transform: scale(0.95);
+      box-shadow: 0 0 0 0 rgba(52, 199, 89, 0.7);
+    }
+    70% {
+      transform: scale(1);
+      box-shadow: 0 0 0 7px rgba(52, 199, 89, 0);
+    }
+    100% {
+      transform: scale(0.95);
+      box-shadow: 0 0 0 0 rgba(52, 199, 89, 0);
+    }
   }
-  
-  .data-screen-bg {
-    background: linear-gradient(135deg, #dcfce7 0%, #f0fdf4 100%);
+
+  @keyframes aiShimmer {
+    0% {
+      background-position: 0% 50%;
+    }
+    50% {
+      background-position: 100% 50%;
+    }
+    100% {
+      background-position: 0% 50%;
+    }
   }
-  
+
   .chart-line {
-    /* If manually animated SVG curves */
     stroke-dasharray: 1000;
     stroke-dashoffset: 1000;
-    animation: dash 3s linear forwards;
+    animation: dashDraw 2.2s var(--ease-expo) forwards;
   }
-  
-  @keyframes dash {
-    to { stroke-dashoffset: 0; }
+
+  @keyframes dashDraw {
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+
+  .custom-scrollbar::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  .custom-scrollbar::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .custom-scrollbar::-webkit-scrollbar-thumb {
+    background: rgba(15, 23, 42, 0.14);
+    border-radius: 9999px;
+  }
+
+  .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+    background: rgba(15, 23, 42, 0.28);
+  }
+
+  .custom-scrollbar-dark::-webkit-scrollbar {
+    width: 5px;
+    height: 5px;
+  }
+
+  .custom-scrollbar-dark::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .custom-scrollbar-dark::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.2);
+    border-radius: 9999px;
   }
 }

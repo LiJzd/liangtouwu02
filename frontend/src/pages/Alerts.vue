@@ -1,20 +1,35 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
+import {
+  AlertOctagon,
+  AlertTriangle,
+  Check,
+  Filter,
+  Info,
+  Layers,
+  RefreshCw,
+  Search,
+  ShieldAlert,
+  Trash2,
+  XCircle,
+} from 'lucide-vue-next';
 import { apiService, type Alert } from '../api';
 import { ALERT_RECEIVED_EVENT } from '../services/alertVoice';
+import AnatomyPig3D, { PIG_ANATOMY_PARTS, type PigPartId } from '../components/AnatomyPig3D.vue';
 import { cn } from '../utils';
 
 const ALL_OPTION = '全部';
-const riskLevels = [ALL_OPTION, 'Low', 'Medium', 'High', 'Critical'];
+const riskLevels = [ALL_OPTION, 'Critical', 'High', 'Medium', 'Low'] as const;
 
 const filters = reactive({
   search: '',
-  risk: ALL_OPTION,
+  risk: ALL_OPTION as string,
   area: ALL_OPTION,
 });
 
 const searchInputText = ref('');
-let searchTimeout: any = null;
+let searchTimeout: ReturnType<typeof setTimeout> | null = null;
+
 watch(searchInputText, (val) => {
   if (searchTimeout) clearTimeout(searchTimeout);
   searchTimeout = setTimeout(() => {
@@ -25,16 +40,73 @@ watch(searchInputText, (val) => {
 const allAlerts = ref<Alert[]>([]);
 const loading = ref(false);
 const selectedIds = ref<(number | string)[]>([]);
+const focusedAlert = ref<Alert | null>(null);
+const inspectorExploded = ref(true);
+
+/**
+ * 将告警异常类型自动映射到 3D 两头乌解剖部位标红！
+ */
+function mapAlertToPigPart(alert: Alert | null): PigPartId {
+  if (!alert) return 'head';
+  const text = `${alert.type} ${alert.message || ''}`;
+  if (text.includes('跛') || text.includes('伤') || text.includes('步态') || text.includes('腿') || text.includes('蹄')) {
+    return 'limbs';
+  }
+  if (text.includes('攻击') || text.includes('咬') || text.includes('尾')) {
+    return 'caudal';
+  }
+  if (text.includes('进食') || text.includes('采食') || text.includes('饮水') || text.includes('腹')) {
+    return 'abdomen';
+  }
+  if (text.includes('活跃') || text.includes('氨') || text.includes('呼吸') || text.includes('环境')) {
+    return 'thorax';
+  }
+  return 'head';
+}
+
+const activeMappedPart = computed<PigPartId>(() => {
+  const target = focusedAlert.value || filteredAlerts.value[0] || null;
+  return mapAlertToPigPart(target);
+});
+
+const activeMappedAlert = computed<Alert | null>(() => {
+  return focusedAlert.value || filteredAlerts.value[0] || null;
+});
+
+const mappedPartMeta = computed(() => {
+  return PIG_ANATOMY_PARTS.find((p) => p.id === activeMappedPart.value) || PIG_ANATOMY_PARTS[0];
+});
+
+const availableAreas = computed(() => {
+  const uniqueAreas = Array.from(new Set(allAlerts.value.map((alert) => alert.area).filter(Boolean)));
+  return [ALL_OPTION, ...uniqueAreas];
+});
+
+const filteredAlerts = computed(() => {
+  return allAlerts.value.filter((alert) => {
+    const keyword = filters.search.trim().toLowerCase();
+    const matchSearch =
+      !keyword ||
+      alert.pigId.toLowerCase().includes(keyword) ||
+      alert.type.toLowerCase().includes(keyword);
+    const matchRisk = filters.risk === ALL_OPTION || alert.risk === filters.risk;
+    const matchArea = filters.area === ALL_OPTION || alert.area === filters.area;
+    return matchSearch && matchRisk && matchArea;
+  });
+});
 
 const isAllSelected = computed(() => {
-  return filteredAlerts.value.length > 0 && selectedIds.value.length === filteredAlerts.value.length;
+  return (
+    filteredAlerts.value.length > 0 &&
+    filteredAlerts.value.every((a) => selectedIds.value.includes(a.id))
+  );
 });
 
 function toggleSelectAll() {
   if (isAllSelected.value) {
     selectedIds.value = [];
   } else {
-    selectedIds.value = filteredAlerts.value.map(a => a.id);
+    selectedIds.value = filteredAlerts.value.map((a) => a.id);
   }
 }
 
@@ -46,23 +118,6 @@ function toggleSelect(id: number | string) {
     selectedIds.value.push(id);
   }
 }
-
-const availableAreas = computed(() => {
-  const uniqueAreas = Array.from(new Set(allAlerts.value.map((alert) => alert.area).filter(Boolean)));
-  return [ALL_OPTION, ...uniqueAreas];
-});
-
-const filteredAlerts = computed(() => {
-  return allAlerts.value.filter((alert) => {
-    const keyword = filters.search.trim().toLowerCase();
-    const matchSearch = !keyword
-      || alert.pigId.toLowerCase().includes(keyword)
-      || alert.type.toLowerCase().includes(keyword);
-    const matchRisk = filters.risk === ALL_OPTION || alert.risk === filters.risk;
-    const matchArea = filters.area === ALL_OPTION || alert.area === filters.area;
-    return matchSearch && matchRisk && matchArea;
-  });
-});
 
 const summaryStats = computed(() => ({
   total: allAlerts.value.length,
@@ -77,8 +132,7 @@ async function loadAlerts() {
   try {
     const response = await apiService.getAlerts();
     const payload = Array.isArray(response?.data) ? response.data : [];
-    
-    // === 补偿由于后端或API过滤规则导致丢失的模拟报警事件 ===
+
     const rawCache = window.sessionStorage.getItem('liangtouwu-pigbot-alert-cache');
     const cachedSimulatedAlerts: Alert[] = [];
     if (rawCache) {
@@ -87,8 +141,6 @@ async function loadAlerts() {
         if (Array.isArray(parsed)) {
           parsed.forEach((item: any) => {
             if (item && item.alert) {
-              // 为了确保所有通过接口实触发的告警（即便是未显式包含“模拟”字样）
-              // 都能在通过刷新或页面加载时恢复，我们放宽限制，将所有缓存事件均纳入补偿
               cachedSimulatedAlerts.push(item.alert);
             }
           });
@@ -106,7 +158,12 @@ async function loadAlerts() {
       }
     });
 
-    allAlerts.value = Array.from(mergedMap.values()).sort((left, right) => Number(right.id) - Number(left.id));
+    allAlerts.value = Array.from(mergedMap.values()).sort(
+      (left, right) => Number(right.id) - Number(left.id),
+    );
+    if (allAlerts.value.length > 0 && !focusedAlert.value) {
+      focusedAlert.value = allAlerts.value[0];
+    }
   } catch (error) {
     console.error('Failed to load alerts:', error);
   } finally {
@@ -116,14 +173,12 @@ async function loadAlerts() {
 
 function handleRealtimeAlert(event: Event) {
   const incoming = (event as CustomEvent<Alert>).detail;
-  console.log('[AlertsPage] 实时监听到告警事件推送:', incoming);
-  if (!incoming) {
-    return;
-  }
+  if (!incoming) return;
 
   const nextAlerts = allAlerts.value.filter((alert) => alert.id !== incoming.id);
   nextAlerts.unshift(incoming);
   allAlerts.value = nextAlerts.sort((left, right) => Number(right.id) - Number(left.id));
+  focusedAlert.value = incoming;
 }
 
 function getRiskLabel(risk: string) {
@@ -131,11 +186,11 @@ function getRiskLabel(risk: string) {
     case 'Critical':
       return '紧急';
     case 'High':
-      return '高';
+      return '高风险';
     case 'Medium':
-      return '中';
+      return '中风险';
     case 'Low':
-      return '低';
+      return '低风险';
     default:
       return risk;
   }
@@ -145,12 +200,15 @@ async function onDeleteAlert(id: number | string) {
   if (!window.confirm('确定要删除这条告警记录吗？此操作不可撤销。')) {
     return;
   }
-  
+
   try {
     const res = await apiService.deleteAlert(id);
     if (res.code === 200) {
-      allAlerts.value = allAlerts.value.filter(a => a.id !== id);
-      selectedIds.value = selectedIds.value.filter(sid => sid !== id);
+      allAlerts.value = allAlerts.value.filter((a) => a.id !== id);
+      selectedIds.value = selectedIds.value.filter((sid) => sid !== id);
+      if (focusedAlert.value?.id === id) {
+        focusedAlert.value = allAlerts.value[0] || null;
+      }
     } else {
       alert(res.message || '删除失败');
     }
@@ -170,8 +228,9 @@ async function onBatchDelete() {
     const res = await apiService.deleteAlertsBatch(selectedIds.value);
     if (res.code === 200) {
       const idsToRemove = new Set(selectedIds.value);
-      allAlerts.value = allAlerts.value.filter(a => !idsToRemove.has(a.id));
+      allAlerts.value = allAlerts.value.filter((a) => !idsToRemove.has(a.id));
       selectedIds.value = [];
+      focusedAlert.value = allAlerts.value[0] || null;
     } else {
       alert(res.message || '批量删除失败');
     }
@@ -191,6 +250,7 @@ async function onClearAll() {
     if (res.code === 200) {
       allAlerts.value = [];
       selectedIds.value = [];
+      focusedAlert.value = null;
     } else {
       alert(res.message || '清空失败');
     }
@@ -200,220 +260,396 @@ async function onClearAll() {
   }
 }
 
-
 onMounted(() => {
   void loadAlerts();
-  // 主要告警监听
   window.addEventListener(ALERT_RECEIVED_EVENT, handleRealtimeAlert as EventListener);
 });
 
 onBeforeUnmount(() => {
+  if (searchTimeout) clearTimeout(searchTimeout);
   window.removeEventListener(ALERT_RECEIVED_EVENT, handleRealtimeAlert as EventListener);
 });
 </script>
 
 <template>
-  <div class="space-y-6 flex flex-col h-full overflow-hidden">
-    <!-- 顶部状态卡片 -->
-    <div class="grid grid-cols-1 gap-6 md:grid-cols-5">
-      <div class="bg-white/95 p-5 rounded-2xl border border-emerald-200 shadow-sm flex flex-col justify-between hover:-translate-y-1 transition duration-300">
-        <span class="text-[10px] font-bold text-emerald-900/60 uppercase tracking-widest">全部告警</span>
-        <span class="text-4xl font-headline font-bold text-emerald-950 mt-2">{{ summaryStats.total }}</span>
+  <div class="space-y-6 pb-8">
+    <!-- 顶部标题 -->
+    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+      <div>
+        <span class="awwwards-label text-[#FF3B30] block mb-1">
+          3D PATHOLOGY PINPOINT & RISK GOVERNANCE
+        </span>
+        <h1 class="awwwards-display text-3xl sm:text-4xl text-[#1D1D1F]">
+          病灶标红预警与治理中心
+        </h1>
       </div>
-      <div class="bg-red-50/90 p-5 rounded-2xl border border-red-200 shadow-sm flex flex-col justify-between hover:-translate-y-1 transition duration-300">
-        <span class="text-[10px] font-bold text-red-600 uppercase tracking-widest">紧急</span>
-        <span class="text-4xl font-headline font-bold text-red-700 mt-2">{{ summaryStats.critical }}</span>
-      </div>
-      <div class="bg-orange-50/90 p-5 rounded-2xl border border-orange-200 shadow-sm flex flex-col justify-between hover:-translate-y-1 transition duration-300">
-        <span class="text-[10px] font-bold text-orange-600 uppercase tracking-widest">高风险</span>
-        <span class="text-4xl font-headline font-bold text-orange-700 mt-2">{{ summaryStats.high }}</span>
-      </div>
-      <div class="bg-amber-50/90 p-5 rounded-2xl border border-amber-200 shadow-sm flex flex-col justify-between hover:-translate-y-1 transition duration-300">
-        <span class="text-[10px] font-bold text-amber-600 uppercase tracking-widest">中风险</span>
-        <span class="text-4xl font-headline font-bold text-amber-700 mt-2">{{ summaryStats.medium }}</span>
-      </div>
-      <div class="bg-blue-50/90 p-5 rounded-2xl border border-blue-200 shadow-sm flex flex-col justify-between hover:-translate-y-1 transition duration-300">
-        <span class="text-[10px] font-bold text-blue-600 uppercase tracking-widest">低风险</span>
-        <span class="text-4xl font-headline font-bold text-blue-800 mt-2">{{ summaryStats.low }}</span>
-      </div>
+
+      <span class="apple-pill text-[#6E6E73]">
+        点击任意告警行即可在右侧 3D 两头乌模型上定位标红病灶
+      </span>
     </div>
 
-    <!-- 列表主体 -->
-    <div class="bg-white/90 rounded-2xl border border-emerald-200 shadow-sm flex flex-col flex-1 min-h-[500px]">
-      
-      <!-- 控制栏 -->
-      <div class="p-4 border-b border-emerald-100 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:flex-1">
-          <div class="relative w-full lg:w-64 group">
-            <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-lg text-emerald-900/40 group-focus-within:text-secondary transition-colors">search</span>
-            <input
-              v-model="searchInputText"
-              type="text"
-              placeholder="搜索猪只 ID 或类型"
-              class="w-full pl-10 pr-4 py-2 border border-emerald-200 rounded-xl focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary font-inter text-sm placeholder-emerald-900/30 bg-white/50 transition-all"
-            />
+    <!-- 顶部 5 维苹果液态玻璃风险气泡卡 -->
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+      <button
+        v-spring-tilt="{ maxTilt: 3, lift: 3 }"
+        type="button"
+        :class="
+          cn(
+            'apple-glass p-5 text-left transition-all',
+            filters.risk === ALL_OPTION ? 'ring-2 ring-[#1D1D1F]' : '',
+          )
+        "
+        @click="filters.risk = ALL_OPTION"
+      >
+        <span class="text-xs font-semibold text-[#6E6E73] block">全部告警</span>
+        <span class="awwwards-display text-4xl text-[#1D1D1F] mt-2 block tabular-nums">
+          {{ summaryStats.total }}
+        </span>
+      </button>
+
+      <button
+        v-spring-tilt="{ maxTilt: 3, lift: 3 }"
+        type="button"
+        :class="
+          cn(
+            'apple-glass p-5 text-left transition-all',
+            filters.risk === 'Critical' ? 'ring-2 ring-[#FF3B30]' : '',
+          )
+        "
+        @click="filters.risk = 'Critical'"
+      >
+        <span class="text-xs font-bold text-[#FF3B30] block">紧急</span>
+        <span class="awwwards-display text-4xl text-[#FF3B30] mt-2 block tabular-nums">
+          {{ summaryStats.critical }}
+        </span>
+      </button>
+
+      <button
+        v-spring-tilt="{ maxTilt: 3, lift: 3 }"
+        type="button"
+        :class="
+          cn(
+            'apple-glass p-5 text-left transition-all',
+            filters.risk === 'High' ? 'ring-2 ring-[#FF9F0A]' : '',
+          )
+        "
+        @click="filters.risk = 'High'"
+      >
+        <span class="text-xs font-bold text-[#FF9F0A] block">高风险</span>
+        <span class="awwwards-display text-4xl text-[#FF9F0A] mt-2 block tabular-nums">
+          {{ summaryStats.high }}
+        </span>
+      </button>
+
+      <button
+        v-spring-tilt="{ maxTilt: 3, lift: 3 }"
+        type="button"
+        :class="
+          cn(
+            'apple-glass p-5 text-left transition-all',
+            filters.risk === 'Medium' ? 'ring-2 ring-amber-500' : '',
+          )
+        "
+        @click="filters.risk = 'Medium'"
+      >
+        <span class="text-xs font-bold text-amber-600 block">中风险</span>
+        <span class="awwwards-display text-4xl text-amber-600 mt-2 block tabular-nums">
+          {{ summaryStats.medium }}
+        </span>
+      </button>
+
+      <button
+        v-spring-tilt="{ maxTilt: 3, lift: 3 }"
+        type="button"
+        :class="
+          cn(
+            'apple-glass p-5 text-left transition-all col-span-2 sm:col-span-1',
+            filters.risk === 'Low' ? 'ring-2 ring-[#0071E3]' : '',
+          )
+        "
+        @click="filters.risk = 'Low'"
+      >
+        <span class="text-xs font-bold text-[#0071E3] block">低风险</span>
+        <span class="awwwards-display text-4xl text-[#0071E3] mt-2 block tabular-nums">
+          {{ summaryStats.low }}
+        </span>
+      </button>
+    </div>
+
+    <!-- 主体双翼：左侧告警治理舱 (8列) + 右侧 3D 两头乌病灶标红实时定位仪 (4列) -->
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+      <!-- 左侧告警表格舱 -->
+      <div class="xl:col-span-8 apple-glass !rounded-[30px] flex flex-col overflow-hidden min-h-[480px]">
+        <!-- 控制栏 -->
+        <div class="p-4 sm:p-5 border-b border-black/[0.06] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2.5 flex-1">
+            <div class="relative w-full sm:w-56">
+              <Search class="w-4 h-4 text-[#86868B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                v-model="searchInputText"
+                type="search"
+                placeholder="搜索耳标 ID 或异常类型…"
+                class="w-full pl-9 pr-3 py-2 rounded-full bg-white/80 focus:bg-white border border-black/[0.06] focus:border-emerald-500 text-xs text-[#1D1D1F] outline-none transition"
+              />
+            </div>
+
+            <div class="relative">
+              <Filter class="w-3.5 h-3.5 text-[#86868B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <select
+                v-model="filters.area"
+                aria-label="按区域筛选"
+                class="pl-8 pr-6 py-2 rounded-full bg-white/80 border border-black/[0.06] text-xs font-semibold text-[#1D1D1F] cursor-pointer outline-none"
+              >
+                <option v-for="area in availableAreas" :key="area" :value="area">{{ area }}</option>
+              </select>
+            </div>
+
+            <div class="inline-flex flex-wrap bg-black/[0.05] p-1 rounded-full">
+              <button
+                v-for="level in riskLevels"
+                :key="level"
+                type="button"
+                :class="
+                  cn(
+                    'px-3 py-1 text-[11px] font-semibold rounded-full transition-all',
+                    filters.risk === level
+                      ? 'bg-white text-[#1D1D1F] shadow-sm'
+                      : 'text-[#6E6E73] hover:text-[#1D1D1F]',
+                  )
+                "
+                @click="filters.risk = level"
+              >
+                {{ getRiskLabel(level) }}
+              </button>
+            </div>
           </div>
 
-          <div class="hidden h-6 w-px bg-emerald-200 lg:block"></div>
-
-          <div class="flex items-center space-x-2 relative">
-            <span class="material-symbols-outlined text-lg text-emerald-900/60 absolute left-3 pointer-events-none">filter_alt</span>
-            <select
-              v-model="filters.area"
-              class="pl-9 pr-8 py-2 border border-emerald-200 rounded-xl bg-white/50 text-emerald-900 text-sm font-semibold appearance-none cursor-pointer focus:outline-none focus:border-secondary"
-            >
-              <option v-for="area in availableAreas" :key="area" :value="area">{{ area }}</option>
-            </select>
-            <span class="material-symbols-outlined absolute right-3 pointer-events-none text-emerald-900/40">expand_more</span>
-          </div>
-
-          <div class="flex gap-1 bg-emerald-50/80 p-1 rounded-xl border border-emerald-100">
+          <div class="flex items-center gap-2 self-end lg:self-auto">
             <button
-              v-for="level in riskLevels"
-              :key="level"
-              @click="filters.risk = level"
-              :class="cn(
-                'px-4 py-1.5 text-xs font-bold uppercase tracking-wider rounded-lg transition-all',
-                filters.risk === level
-                  ? 'bg-white text-secondary shadow-sm'
-                  : 'text-emerald-900/60 hover:text-emerald-900 hover:bg-emerald-100/50'
-              )"
+              v-if="selectedIds.length > 0"
+              type="button"
+              class="apple-pill !bg-[#FF3B30] !text-white cursor-pointer tabular-nums"
+              @click="onBatchDelete"
             >
-              {{ level }}
+              <Trash2 class="w-3.5 h-3.5" />
+              <span>批量删除 ({{ selectedIds.length }})</span>
+            </button>
+
+            <button
+              type="button"
+              :disabled="allAlerts.length === 0"
+              class="apple-pill cursor-pointer disabled:opacity-40"
+              @click="onClearAll"
+            >
+              <XCircle class="w-3.5 h-3.5" />
+              <span>清空列表</span>
+            </button>
+
+            <button
+              type="button"
+              aria-label="刷新"
+              class="w-9 h-9 rounded-full bg-white/80 hover:bg-white shadow-sm flex items-center justify-center text-[#1D1D1F]"
+              @click="loadAlerts"
+            >
+              <RefreshCw :class="['w-4 h-4', loading && 'animate-spin']" />
             </button>
           </div>
         </div>
 
-        <div class="flex items-center space-x-2">
-
-          <button
-            v-if="selectedIds.length > 0"
-            @click="onBatchDelete"
-            class="flex items-center gap-1.5 px-4 py-2 bg-red-50 text-red-600 border border-red-200 rounded-xl hover:bg-red-100 transition-all text-xs font-bold"
-          >
-            <span class="material-symbols-outlined text-[18px]">delete_sweep</span>
-            批量删除 ({{ selectedIds.length }})
-          </button>
-          
-          <button
-            @click="onClearAll"
-            class="flex items-center gap-1.5 px-4 py-2 bg-white text-emerald-900/60 border border-emerald-200 rounded-xl hover:text-red-600 hover:border-red-200 transition-all text-xs font-bold"
-          >
-            <span class="material-symbols-outlined text-[18px]">clear_all</span>
-            清空列表
-          </button>
-
-          <div class="w-px h-6 bg-emerald-100 mx-1"></div>
-
-          <button
-            class="flex items-center justify-center w-10 h-10 rounded-xl bg-white border border-emerald-200 text-emerald-900/60 hover:text-secondary hover:border-secondary transition-all"
-            title="刷新"
-            @click="loadAlerts"
-          >
-            <span :class="cn('material-symbols-outlined text-[20px]', loading && 'animate-spin')">refresh</span>
-          </button>
-        </div>
-      </div>
-
-      <!-- 表格区 -->
-      <div class="flex-1 overflow-auto rounded-b-2xl">
-        <table class="w-full text-left border-collapse min-w-[800px]">
-          <thead class="bg-surface-container-highest sticky top-0 z-10 text-emerald-900 border-b border-emerald-200">
-            <tr>
-              <th class="px-6 py-4 w-12">
-                <div 
-                  @click="toggleSelectAll"
-                  class="w-5 h-5 rounded border-2 border-emerald-200 flex items-center justify-center cursor-pointer transition-colors"
-                  :class="isAllSelected ? 'bg-secondary border-secondary' : 'bg-white'"
-                >
-                  <span v-if="isAllSelected" class="material-symbols-outlined text-white text-[16px]">check</span>
-                </div>
-              </th>
-              <th class="px-6 py-4 text-[10px] font-bold uppercase tracking-widest">告警编号</th>
-              <th class="px-6 py-4 text-[10px] font-bold uppercase tracking-widest">猪只 ID</th>
-              <th class="px-6 py-4 text-[10px] font-bold uppercase tracking-widest">区域</th>
-              <th class="px-6 py-4 text-[10px] font-bold uppercase tracking-widest">异常类型</th>
-              <th class="px-6 py-4 text-[10px] font-bold uppercase tracking-widest">风险等级</th>
-              <th class="px-6 py-4 text-[10px] font-bold uppercase tracking-widest">时间</th>
-              <th class="px-6 py-4 text-[10px] font-bold uppercase tracking-widest text-right">操作</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-emerald-100/50">
-            <tr v-if="loading && filteredAlerts.length === 0">
-              <td colspan="7" class="p-16 text-center text-emerald-900/40 text-xs font-bold uppercase tracking-widest">
-                LOADING_ALERTS
-              </td>
-            </tr>
-            <tr v-else-if="filteredAlerts.length === 0">
-              <td colspan="7" class="p-16 text-center text-emerald-900/40 text-xs font-bold uppercase tracking-widest">
-                NO_ALERT_MATCHED
-              </td>
-            </tr>
-            <template v-for="alert in filteredAlerts" :key="alert.id">
-              <tr 
-                class="hover:bg-emerald-50/50 transition-colors cursor-pointer border-b-0 group"
-                :class="selectedIds.includes(alert.id) && 'bg-emerald-50/80'"
-              >
-                <td class="px-6 py-4" @click.stop="toggleSelect(alert.id)">
-                  <div 
-                    class="w-5 h-5 rounded border-2 border-emerald-200 flex items-center justify-center cursor-pointer transition-colors"
-                    :class="selectedIds.includes(alert.id) ? 'bg-secondary border-secondary' : 'bg-white group-hover:border-secondary/50'"
+        <!-- 表格 -->
+        <div class="flex-1 overflow-x-auto custom-scrollbar">
+          <table class="w-full text-left border-collapse min-w-[700px]">
+            <thead class="text-[#6E6E73] border-b border-black/[0.06] bg-white/40">
+              <tr>
+                <th class="px-5 py-3.5 w-12">
+                  <button
+                    type="button"
+                    role="checkbox"
+                    :aria-checked="isAllSelected"
+                    aria-label="全选"
+                    :class="
+                      cn(
+                        'w-4 h-4 rounded-md border flex items-center justify-center transition-colors',
+                        isAllSelected ? 'bg-[#1D1D1F] border-[#1D1D1F] text-white' : 'bg-white border-black/20',
+                      )
+                    "
+                    @click="toggleSelectAll"
                   >
-                    <span v-if="selectedIds.includes(alert.id)" class="material-symbols-outlined text-white text-[16px]">check</span>
-                  </div>
-                </td>
-                <td class="px-6 py-4 text-xs text-emerald-900/40 font-headline italic">#{{ String(alert.id).padStart(4, '0') }}</td>
-                <td class="px-6 py-4 font-bold text-emerald-950 text-sm tracking-tight font-headline">
-                  <div class="flex items-center"><span class="w-1.5 h-1.5 rounded-full bg-secondary mr-2"></span>{{ alert.pigId }}</div>
-                </td>
-                <td class="px-6 py-4 text-emerald-900/80 text-xs font-bold">{{ alert.area }}</td>
-                <td class="px-6 py-4 text-xs font-bold text-emerald-950 tracking-tight">{{ alert.type }}</td>
-                <td class="px-6 py-4 text-xs font-bold tracking-tight">
-                  <div
-                    :class="cn(
-                      'inline-flex items-center px-2.5 py-1 text-[10px] font-black uppercase tracking-widest rounded-full',
-                      alert.risk === 'Critical' ? 'bg-red-100 text-red-700 border border-red-200' :
-                        alert.risk === 'High' ? 'bg-orange-100 text-orange-700 border border-orange-200' :
-                          alert.risk === 'Medium' ? 'bg-amber-100 text-amber-700 border border-amber-200' :
-                            'bg-blue-100 text-blue-700 border border-blue-200'
-                    )"
-                  >
-                    <span v-if="alert.risk === 'Critical'" class="material-symbols-outlined text-[12px] mr-1">error</span>
-                    {{ getRiskLabel(alert.risk) }}
-                  </div>
-                </td>
-                <td class="px-6 py-4 text-emerald-900/60 text-[10px] font-mono">{{ alert.timestamp }}</td>
-                <td class="px-6 py-4 text-right">
-                  <button 
-                    @click.stop="onDeleteAlert(alert.id)"
-                    class="p-2 text-emerald-900/40 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all opacity-40 group-hover:opacity-100"
-                    title="删除告警"
-                  >
-                    <span class="material-symbols-outlined text-[18px]">delete</span>
+                    <Check v-if="isAllSelected" class="w-3 h-3" />
                   </button>
+                </th>
+                <th class="px-3 py-3.5 text-xs font-semibold">编号</th>
+                <th class="px-3 py-3.5 text-xs font-semibold">猪只 ID</th>
+                <th class="px-3 py-3.5 text-xs font-semibold">区域</th>
+                <th class="px-3 py-3.5 text-xs font-semibold">异常类型</th>
+                <th class="px-3 py-3.5 text-xs font-semibold">风险等级</th>
+                <th class="px-3 py-3.5 text-xs font-semibold">触发时间</th>
+                <th class="px-5 py-3.5 text-xs font-semibold text-right">操作</th>
+              </tr>
+            </thead>
+
+            <tbody class="divide-y divide-black/[0.04]">
+              <tr v-if="loading && filteredAlerts.length === 0">
+                <td colspan="8" class="py-20 text-center text-xs font-semibold text-[#6E6E73]">
+                  正在同步告警记录…
                 </td>
               </tr>
-              <tr v-if="alert.message" class="bg-surface-bright/50">
-                <td colspan="7" class="px-6 py-4 border-t border-emerald-50 text-xs text-emerald-900/80 leading-relaxed font-inter">
-                  <div class="flex items-start">
-                    <span class="material-symbols-outlined text-[16px] text-emerald-900/40 mr-2 shrink-0">info</span>
-                    <span class="flex-1">{{ alert.message }}</span>
-                  </div>
+
+              <tr v-else-if="filteredAlerts.length === 0">
+                <td colspan="8" class="py-20 text-center">
+                  <ShieldAlert class="w-9 h-9 text-[#86868B] mx-auto mb-2 opacity-50" />
+                  <p class="text-sm font-bold text-[#1D1D1F]">当前无匹配的异常记录</p>
                 </td>
               </tr>
-            </template>
-          </tbody>
-        </table>
+
+              <template v-for="alert in filteredAlerts" :key="alert.id">
+                <tr
+                  :class="
+                    cn(
+                      'perf-table-row transition-colors cursor-pointer group',
+                      activeMappedAlert?.id === alert.id
+                        ? 'bg-[#FF3B30]/[0.07]'
+                        : 'hover:bg-white/60',
+                    )
+                  "
+                  @click="focusedAlert = alert"
+                >
+                  <td class="px-5 py-3.5" @click.stop="toggleSelect(alert.id)">
+                    <button
+                      type="button"
+                      role="checkbox"
+                      :aria-checked="selectedIds.includes(alert.id)"
+                      :class="
+                        cn(
+                          'w-4 h-4 rounded-md border flex items-center justify-center transition-colors',
+                          selectedIds.includes(alert.id)
+                            ? 'bg-[#1D1D1F] border-[#1D1D1F] text-white'
+                            : 'bg-white border-black/20',
+                        )
+                      "
+                    >
+                      <Check v-if="selectedIds.includes(alert.id)" class="w-3 h-3" />
+                    </button>
+                  </td>
+
+                  <td class="px-3 py-3.5 text-xs font-mono text-[#86868B] tabular-nums">
+                    #{{ String(alert.id).padStart(4, '0') }}
+                  </td>
+
+                  <td class="px-3 py-3.5 text-sm font-bold text-[#1D1D1F] font-mono">
+                    {{ alert.pigId }}
+                  </td>
+
+                  <td class="px-3 py-3.5 text-xs font-medium text-[#515154]">
+                    {{ alert.area }}
+                  </td>
+
+                  <td class="px-3 py-3.5 text-xs font-bold text-[#1D1D1F]">
+                    {{ alert.type }}
+                  </td>
+
+                  <td class="px-3 py-3.5">
+                    <span
+                      :class="
+                        cn(
+                          'inline-flex items-center gap-1 px-2.5 py-0.5 text-[11px] font-bold rounded-full',
+                          alert.risk === 'Critical'
+                            ? 'bg-[#FF3B30] text-white'
+                            : alert.risk === 'High'
+                              ? 'bg-[#FF9F0A]/15 text-amber-800'
+                              : alert.risk === 'Medium'
+                                ? 'bg-amber-500/15 text-amber-700'
+                                : 'bg-[#0071E3]/12 text-[#0071E3]',
+                        )
+                      "
+                    >
+                      <AlertOctagon v-if="alert.risk === 'Critical'" class="w-3 h-3" />
+                      <AlertTriangle v-else-if="alert.risk === 'High'" class="w-3 h-3" />
+                      <span>{{ getRiskLabel(alert.risk) }}</span>
+                    </span>
+                  </td>
+
+                  <td class="px-3 py-3.5 text-xs font-mono text-[#6E6E73] tabular-nums">
+                    {{ alert.timestamp }}
+                  </td>
+
+                  <td class="px-5 py-3.5 text-right" @click.stop>
+                    <button
+                      type="button"
+                      aria-label="删除告警"
+                      class="w-7 h-7 rounded-full hover:bg-[#FF3B30]/12 text-[#86868B] hover:text-[#FF3B30] inline-flex items-center justify-center transition-colors"
+                      @click="onDeleteAlert(alert.id)"
+                    >
+                      <Trash2 class="w-3.5 h-3.5" />
+                    </button>
+                  </td>
+                </tr>
+
+                <tr v-if="alert.message" class="bg-white/40">
+                  <td colspan="8" class="px-5 py-2.5 text-xs text-[#515154]">
+                    <div class="flex items-start gap-2 pl-7">
+                      <Info class="w-3.5 h-3.5 text-[#86868B] shrink-0 mt-0.5" />
+                      <span>{{ alert.message }}</span>
+                    </div>
+                  </td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="px-5 py-3 border-t border-black/[0.06] flex items-center justify-between text-xs text-[#6E6E73]">
+          <span>实时语音播报队列已就绪</span>
+          <span class="font-mono font-bold text-[#1D1D1F] tabular-nums">TOTAL: {{ filteredAlerts.length }}</span>
+        </div>
       </div>
 
-      <!-- 底部统计栏 -->
-      <div class="px-6 py-3 border-t border-emerald-200 bg-surface-container-low rounded-b-2xl flex flex-col gap-2 text-[10px] text-emerald-900/60 font-bold uppercase tracking-widest sm:flex-row sm:items-center sm:justify-between">
-        <div class="flex items-center">
-          <span class="material-symbols-outlined text-[14px] mr-2">wifi_tethering</span>
-          {{ loading ? '告警列表同步中' : '系统监控中 - 实时告警已接入自动播报' }}
+      <!-- 右侧 4 列：3D 两头乌病灶标红实时定位仪 -->
+      <aside class="xl:col-span-4 apple-glass !rounded-[30px] p-5 space-y-4 sticky top-24">
+        <div class="flex items-center justify-between">
+          <div>
+            <span class="awwwards-label text-[#FF3B30] block">3D LESION LOCATOR</span>
+            <h2 class="text-base font-bold text-[#1D1D1F] mt-0.5">
+              {{ activeMappedAlert ? `${activeMappedAlert.pigId} · 病灶空间锁定` : '全躯健康待命' }}
+            </h2>
+          </div>
+
+          <button
+            type="button"
+            class="apple-pill !py-1 !px-3 text-[11px] cursor-pointer"
+            @click="inspectorExploded = !inspectorExploded"
+          >
+            <Layers class="w-3 h-3" />
+            <span>{{ inspectorExploded ? '复原' : '拆解' }}</span>
+          </button>
         </div>
-        <div class="font-headline tracking-widest">TOTAL: {{ filteredAlerts.length }} ALERTS</div>
-      </div>
+
+        <div class="w-full h-64 rounded-2xl bg-white/45 border border-white overflow-hidden">
+          <AnatomyPig3D
+            compact
+            :exploded="inspectorExploded"
+            :selected-part="activeMappedAlert ? activeMappedPart : null"
+            :alert-parts="activeMappedAlert ? [activeMappedPart] : []"
+          />
+        </div>
+
+        <div v-if="activeMappedAlert" class="rounded-2xl bg-white/80 p-4 border border-white space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-[#FF3B30] flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-[#FF3B30] animate-ping"></span>
+              标红部位：{{ mappedPartMeta.name }}
+            </span>
+            <span class="text-[11px] font-mono text-[#6E6E73]">{{ activeMappedAlert.area }}</span>
+          </div>
+          <p class="text-xs font-semibold text-[#1D1D1F]">
+            触发事件：{{ activeMappedAlert.type }}
+          </p>
+          <p class="text-[11px] text-[#6E6E73] leading-relaxed">
+            {{ mappedPartMeta.desc }}
+          </p>
+        </div>
+      </aside>
     </div>
   </div>
 </template>

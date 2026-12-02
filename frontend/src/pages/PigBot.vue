@@ -1,7 +1,28 @@
 <script setup lang="ts">
-import { ref, onMounted, onBeforeUnmount, nextTick } from 'vue';
+import { computed, ref, onMounted, onBeforeUnmount, nextTick } from 'vue';
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
+import {
+  AlertTriangle,
+  ArrowUp,
+  Bot,
+  BrainCircuit,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Eye,
+  ImagePlus,
+  Layers,
+  Loader2,
+  Mic,
+  MicOff,
+  RotateCcw,
+  Sparkles,
+  Terminal,
+  Volume2,
+  Wrench,
+  X,
+} from 'lucide-vue-next';
 import { apiService, type Alert } from '../api';
 import {
   ALERT_RECEIVED_EVENT,
@@ -9,45 +30,73 @@ import {
   consumePendingPigBotAlerts,
   markPigBotAlertAsConsumed,
 } from '../services/alertVoice';
+import AnatomyPig3D, { type PigPartId } from '../components/AnatomyPig3D.vue';
+import { cn } from '../utils';
 
 interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
   content: string;
-  image?: string; // base64
-  audio?: boolean; // 是否包含语音
+  image?: string;
+  audio?: boolean;
   timestamp: string;
   isTyping?: boolean;
 }
 
-const messages = ref<ChatMessage[]>([]);
-const inputMessage = ref('');
-const isSending = ref(false);
-
-// 思维链日志状态
 interface TraceLog {
   id: string;
   type: 'thought' | 'action' | 'observation' | 'final_answer' | 'error' | 'connected';
-  agent?: string;      // 智能体名称
-  status?: string;     // 当前状态 (思索中, 工作中, 等待中)
+  agent?: string | null;
+  status?: string | null;
   content: string;
   timestamp: string;
   title?: string;
-  isFolded: boolean;   // 是否折叠详情
+  isFolded: boolean;
   raw?: any;
 }
+
+const QUICK_PROMPTS: { text: string; part: PigPartId }[] = [
+  { text: 'PIG-001 耳温持续 40.5°C 高热该如何处置？', part: 'head' },
+  { text: '排查二号舍生猪呼吸急促与氨气应激方案', part: 'thorax' },
+  { text: '生猪后肢行走步态跛行的兽医鉴别诊断', part: 'limbs' },
+  { text: '两头乌育肥期采食下降与料肉比优化建议', part: 'abdomen' },
+];
+
+const messages = ref<ChatMessage[]>([]);
+const inputMessage = ref('');
+const isSending = ref(false);
+const avatarFailed = ref(false);
+
+const sideMode = ref<'anatomy' | 'trace'>('anatomy');
+const modelExploded = ref(true);
+const modelPart = ref<PigPartId>('head');
+const modelAlertParts = ref<PigPartId[]>([]);
+
 const traceLogs = ref<TraceLog[]>([]);
-const showTracePanel = ref(false);
 let traceCleanup: (() => void) | null = null;
+
 const chatContainer = ref<HTMLElement | null>(null);
+const traceScrollContainer = ref<HTMLElement | null>(null);
 const fileInput = ref<HTMLInputElement | null>(null);
+
 const pendingImage = ref<string | null>(null);
 const isRecording = ref(false);
 const pendingAudioBlob = ref<Blob | null>(null);
 const audioPreviewUrl = ref<string | null>(null);
+
 let mediaRecorder: MediaRecorder | null = null;
 let audioChunks: Blob[] = [];
 const handledAlertKeys = new Set<string>();
+
+function inferPartFromText(text: string): PigPartId | null {
+  if (/高热|发热|体温|耳/.test(text)) return 'head';
+  if (/呼吸|咳嗽|氨气|喘|胸/.test(text)) return 'thorax';
+  if (/跛|腿|蹄|步态|伤/.test(text)) return 'limbs';
+  if (/采食|进食|饮水|料肉比|腹|消化/.test(text)) return 'abdomen';
+  if (/攻击|咬尾|臀|火腿/.test(text)) return 'caudal';
+  if (/背膘|体重|出栏|生长/.test(text)) return 'dorsal';
+  return null;
+}
 
 const removePendingImage = () => {
   pendingImage.value = null;
@@ -61,9 +110,8 @@ const removePendingAudio = () => {
   }
 };
 
-const formatClockTime = () => (
-  new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
-);
+const formatClockTime = () =>
+  new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false });
 
 const getRiskLabel = (risk: Alert['risk']) => {
   switch (risk) {
@@ -81,16 +129,19 @@ const getRiskLabel = (risk: Alert['risk']) => {
 };
 
 const buildAlertChatContent = (alert: Alert) => {
-  const announcement = alert.message?.trim()
-    || `猪只 ${alert.pigId} 在 ${alert.area} 区域出现 ${alert.type}，风险等级 ${getRiskLabel(alert.risk)}。`;
+  const announcement =
+    alert.message?.trim() ||
+    `猪只 **${alert.pigId}** 在 **${alert.area}** 区域出现 **${alert.type}**，风险等级 **${getRiskLabel(alert.risk)}**。`;
 
   return [
-    '收到一条新的报警通知，我已经同步到聊天界面：',
+    '🚨 **现场实时病灶预警已同步：**',
+    '',
     announcement,
     '',
-    `报警编号：#${String(alert.id).padStart(4, '0')}`,
-    `报警时间：${alert.timestamp}`,
-    '如果你需要，我可以继续帮你分析这条报警。'
+    `- 报警编号：\`#${String(alert.id).padStart(4, '0')}\``,
+    `- 触发时间：${alert.timestamp}`,
+    '',
+    '右侧 3D 解剖模特已同步标红对应部位，您可以直接向我询问处置预案。',
   ].join('\n');
 };
 
@@ -100,20 +151,22 @@ const appendAlertMessage = (alert: Alert, cacheKey = buildPigBotAlertCacheKey(al
   }
 
   handledAlertKeys.add(cacheKey);
+  const detected = inferPartFromText(`${alert.type} ${alert.message || ''}`) || 'head';
+  modelPart.value = detected;
+  modelAlertParts.value = [detected];
+
   messages.value.push({
     id: `alert_${cacheKey}`,
     role: 'assistant',
     content: buildAlertChatContent(alert),
-    timestamp: formatClockTime()
+    timestamp: formatClockTime(),
   });
   return true;
 };
 
 const handleRealtimeAlert = (event: Event) => {
   const incoming = (event as CustomEvent<Alert>).detail;
-  if (!incoming) {
-    return;
-  }
+  if (!incoming) return;
 
   const alertKey = buildPigBotAlertCacheKey(incoming);
   if (appendAlertMessage(incoming, alertKey)) {
@@ -122,14 +175,27 @@ const handleRealtimeAlert = (event: Event) => {
   }
 };
 
-// 初始化欢迎语
+const initWelcomeMessage = () => {
+  messages.value = [
+    {
+      id: Date.now().toString(),
+      role: 'assistant',
+      content:
+        '您好！我是两头乌数字牧场的空间智能专家 **PigBOT**。\n您可以**点击右侧 3D 两头乌任意解剖部位提问**，或直接发送文字、体态照片与语音消息进行多模态会诊。',
+      timestamp: formatClockTime(),
+    },
+  ];
+};
+
+const resetConversation = () => {
+  if (isSending.value) return;
+  traceLogs.value = [];
+  modelAlertParts.value = [];
+  initWelcomeMessage();
+};
+
 onMounted(() => {
-  messages.value.push({
-    id: Date.now().toString(),
-    role: 'assistant',
-    content: '你好呀！我是两头乌数字牧场的 PigBOT 专属智能助理 🐽。\n任何生猪健康分析、体态辨识问题，都可以发送图片向我咨询！',
-    timestamp: formatClockTime()
-  });
+  initWelcomeMessage();
   window.addEventListener(ALERT_RECEIVED_EVENT, handleRealtimeAlert as EventListener);
 
   let appendedCachedAlert = false;
@@ -153,7 +219,6 @@ onBeforeUnmount(() => {
 
 const renderMarkdown = (content: string) => {
   if (!content) return '';
-  // 同步解析 Markdown
   return DOMPurify.sanitize(marked.parse(content, { breaks: true, gfm: true }) as string);
 };
 
@@ -164,9 +229,37 @@ const scrollToBottom = async () => {
   }
 };
 
-const handleSendText = () => {
-  handleSend();
+const applyQuickPrompt = (item: { text: string; part: PigPartId }) => {
+  if (isSending.value) return;
+  modelPart.value = item.part;
+  modelAlertParts.value = [item.part];
+  inputMessage.value = item.text;
+  void handleSend();
 };
+
+const handle3DPartAsk = (partId: PigPartId) => {
+  modelPart.value = partId;
+  const partMapText: Record<PigPartId, string> = {
+    head: '请帮我检查生猪颅脑与耳温监测区的常见高热病因及处置建议',
+    thorax: '请分析生猪胸腔心肺呼吸急促与舍内氨气的关联防治方案',
+    dorsal: '请评估金华两头乌背膘厚度与出栏增重曲线的饲喂优化策略',
+    abdomen: '请排查生猪腹腔消化代谢与采食频率下降的可能原因',
+    limbs: '请给出针对生猪四肢蹄部跛行与关节损伤的现场护理指南',
+    caudal: '请分析生猪尾臀应激、咬尾与异常攻击行为的干预措施',
+  };
+  inputMessage.value = partMapText[partId];
+};
+
+const handleKeydown = (e: KeyboardEvent) => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    void handleSend();
+  }
+};
+
+const canSend = computed(() => {
+  return Boolean((inputMessage.value.trim() || pendingImage.value || pendingAudioBlob.value) && !isSending.value);
+});
 
 const handleSend = async () => {
   const text = inputMessage.value.trim();
@@ -174,19 +267,24 @@ const handleSend = async () => {
   const audioToUpload = pendingAudioBlob.value;
 
   if (!text && !imageToUpload && !audioToUpload) return;
-  
   if (isSending.value) return;
 
+  const inferred = inferPartFromText(text);
+  if (inferred) {
+    modelPart.value = inferred;
+    modelAlertParts.value = [inferred];
+  }
+
   const newUserMsgId = Date.now().toString();
-  const timeStr = new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+  const timeStr = formatClockTime();
 
   messages.value.push({
     id: newUserMsgId,
     role: 'user',
-    content: text || (audioToUpload ? '[语音消息]' : ''),
+    content: text || (audioToUpload ? '[多模态语音问诊]' : '[生猪体态照片查验]'),
     image: imageToUpload || undefined,
     audio: !!audioToUpload,
-    timestamp: timeStr
+    timestamp: timeStr,
   });
 
   inputMessage.value = '';
@@ -201,88 +299,91 @@ const handleSend = async () => {
     role: 'assistant',
     content: '',
     timestamp: timeStr,
-    isTyping: true
+    isTyping: true,
   });
   await scrollToBottom();
 
-  // 1. 初始化思维链追踪
   const traceId = `tr_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
   traceLogs.value = [];
-  showTracePanel.value = true;
-  
+  sideMode.value = 'trace';
+
   if (traceCleanup) traceCleanup();
-  const currentCleanup = await apiService.streamAgentTrace(traceId, (event) => {
+  const currentCleanup = await apiService.streamAgentTrace(traceId, (rawEvent: any) => {
     const logId = `log_${Date.now()}_${Math.random()}`;
-    const timestamp = new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-    
+    const timestamp = new Date().toLocaleTimeString('zh-CN', {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false,
+    });
+
     let content = '';
     let title = '';
-    
-    if (event.type === 'action') {
-      content = `正在调用工具: ${event.data.tool}\n参数: ${event.data.input}`;
-      title = event.data.thought || '执行行动';
-    } else if (event.type === 'observation') {
-      content = typeof event.data.output === 'string' ? event.data.output : JSON.stringify(event.data.output);
-      title = '观察结果';
-    } else if (event.type === 'final_answer') {
-      content = event.data.answer;
-      title = '得出结论';
-      
-      // 最终答案同步到聊天框（如果还没同步完整）
-      const assistantMsg = messages.value.find(m => m.id === typingMsgId);
+
+    if (rawEvent.type === 'action') {
+      content = `调用工具: ${rawEvent.data?.tool}\n参数: ${rawEvent.data?.input}`;
+      title = rawEvent.data?.thought || '调用专业工具';
+    } else if (rawEvent.type === 'observation') {
+      content =
+        typeof rawEvent.data?.output === 'string'
+          ? rawEvent.data.output
+          : JSON.stringify(rawEvent.data?.output);
+      title = '观测返回结果';
+    } else if (rawEvent.type === 'final_answer') {
+      content = rawEvent.data?.answer || '';
+      title = '得出专家结论';
+
+      const assistantMsg = messages.value.find((m) => m.id === typingMsgId);
       if (assistantMsg) {
         assistantMsg.isTyping = false;
         assistantMsg.content = content;
       }
-    } else if (event.type === 'final_answer_chunk') {
-      // 🚀 核心逻辑：流式更新聊天气泡
-      const assistantMsg = messages.value.find(m => m.id === typingMsgId);
+    } else if (rawEvent.type === 'final_answer_chunk') {
+      const assistantMsg = messages.value.find((m) => m.id === typingMsgId);
       if (assistantMsg) {
         assistantMsg.isTyping = false;
-        assistantMsg.content += event.data.text;
-        scrollToBottom();
+        assistantMsg.content += rawEvent.data?.text || '';
+        void scrollToBottom();
       }
-      return; // 不需要推送到右侧追踪面板
-    } else if (event.type === 'connected') {
-      content = '已连接到 AI 推理引擎，正在进行意图路由...';
+      return;
+    } else if (rawEvent.type === 'connected') {
+      content = '已建立多智能体协调通道，正在识别问诊意图…';
       title = '链路就绪';
-    } else if (event.type === 'error') {
-      content = event.data.message;
+    } else if (rawEvent.type === 'error') {
+      content = rawEvent.data?.message || '推理异常';
       title = '推理异常';
-    } else if (event.type === 'thought') {
-      content = event.data.content;
-      title = '思考过程';
-    } else if (event.type === 'heartbeat') {
-      return; // 忽略心跳包，不推送到 UI
+    } else if (rawEvent.type === 'thought') {
+      content = rawEvent.data?.content || '';
+      title = '深度思考';
+    } else if (rawEvent.type === 'heartbeat') {
+      return;
     }
 
-    if (content || event.type === 'action') {
-      // 状态清理：若当前事件有 Agent，则清除该 Agent 之前的活跃状态标识
-      if (event.agent) {
-        traceLogs.value.forEach(log => {
-          if (log.agent && log.agent.toUpperCase() === event.agent.toUpperCase()) {
+    if (content || rawEvent.type === 'action') {
+      if (rawEvent.agent) {
+        traceLogs.value.forEach((log) => {
+          if (log.agent && log.agent.toUpperCase() === String(rawEvent.agent).toUpperCase()) {
             log.status = null;
           }
         });
       }
 
-      // 核心变更：不再合并 Thought，直接推入新节点以形成完整的推理链
       traceLogs.value.push({
         id: logId,
-        type: event.type as any,
-        agent: event.agent,
-        status: event.status,
-        content: content,
-        raw: event.data || {},
-        title: title,
+        type: rawEvent.type,
+        agent: rawEvent.agent,
+        status: rawEvent.status,
+        content,
+        raw: rawEvent.data || {},
+        title,
         isFolded: true,
-        timestamp
+        timestamp,
       });
 
-      // 自动滚动
       nextTick(() => {
-        const panel = document.querySelector('.custom-scrollbar');
-        if (panel) panel.scrollTop = panel.scrollHeight;
+        if (traceScrollContainer.value) {
+          traceScrollContainer.value.scrollTop = traceScrollContainer.value.scrollHeight;
+        }
       });
     }
   });
@@ -290,52 +391,43 @@ const handleSend = async () => {
 
   try {
     const apiMessages = messages.value
-      .filter(m => !m.isTyping)
-      .map(m => ({
+      .filter((m) => !m.isTyping)
+      .map((m) => ({
         role: m.role,
-        content: m.content
+        content: m.content,
       }));
-      
+
     const recentMessages = apiMessages.slice(-10);
     const urlsToSends = imageToUpload ? [imageToUpload] : [];
 
-    // 将 trace_id 放入 metadata 中
-    const response = await apiService.chatWithPigBot(
-      recentMessages, 
-      urlsToSends, 
-      audioToUpload,
-      { trace_id: traceId }
-    );
-    
-    // 检查是否已经由流式输出了内容
-    const assistantMsg = messages.value.find(m => m.id === typingMsgId);
+    const response = await apiService.chatWithPigBot(recentMessages, urlsToSends, audioToUpload, {
+      trace_id: traceId,
+    });
+
+    const assistantMsg = messages.value.find((m) => m.id === typingMsgId);
     if (assistantMsg) {
       assistantMsg.isTyping = false;
-      // 如果流式内容为空（例如非流式兜底），则使用响应回复
       if (!assistantMsg.content) {
-        assistantMsg.content = response.reply || '分析完毕。';
+        assistantMsg.content = response.reply || response.content || '分析完毕。';
       }
-      // 更新图片结果（如果有）
       if (response.image) {
         assistantMsg.image = `data:image/png;base64,${response.image}`;
       }
     }
   } catch (error: any) {
     console.error('Chat Error:', error);
-    messages.value = messages.value.filter(m => m.id !== typingMsgId);
+    messages.value = messages.value.filter((m) => m.id !== typingMsgId);
     messages.value.push({
       id: Date.now().toString(),
       role: 'assistant',
-      content: `由于网络波动，连接中枢服务失败 (${error.message})。请稍后重试。`,
-      timestamp: new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
+      content: `通讯波动，暂时无法连接智能体中枢（${error.message}），请稍后重试。`,
+      timestamp: formatClockTime(),
     });
   } finally {
     isSending.value = false;
-    // 延迟关闭 trace 链接，等待最后的消息送达
     setTimeout(() => {
       if (currentCleanup) {
         currentCleanup();
-        // 只有当全局追踪变量仍然指向当前连接时才置空
         if (traceCleanup === currentCleanup) {
           traceCleanup = null;
         }
@@ -355,12 +447,10 @@ const handleFileChange = (e: Event) => {
 
   const reader = new FileReader();
   reader.onload = (event) => {
-    const base64String = event.target?.result as string;
-    pendingImage.value = base64String;
+    pendingImage.value = event.target?.result as string;
   };
   reader.readAsDataURL(file);
-  
-  
+
   if (fileInput.value) fileInput.value.value = '';
 };
 
@@ -368,7 +458,7 @@ const handleMicClick = () => {
   if (isRecording.value) {
     stopRecording();
   } else {
-    startRecording();
+    void startRecording();
   }
 };
 
@@ -382,12 +472,11 @@ const startRecording = async () => {
       audioChunks.push(event.data);
     };
 
-    mediaRecorder.onstop = async () => {
+    mediaRecorder.onstop = () => {
       const audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
       pendingAudioBlob.value = audioBlob;
       audioPreviewUrl.value = URL.createObjectURL(audioBlob);
-      // 关闭所有轨道以释放麦克风
-      stream.getTracks().forEach(track => track.stop());
+      stream.getTracks().forEach((track) => track.stop());
     };
 
     mediaRecorder.start();
@@ -404,428 +493,374 @@ const stopRecording = () => {
     isRecording.value = false;
   }
 };
-
-// transcribeVoice 已弃用，逻辑已迁移至多模态后端
 </script>
 
 <template>
-  <div class="h-[calc(100vh-8rem)] min-h-[600px] w-full max-w-[1400px] mx-auto flex gap-10 pb-4 relative z-10">
-    <!-- 🌟 手机模拟器视图 🌟 -->
-    <div class="flex-1 flex justify-center items-center relative py-2">
-      <!-- 手机外壳 -->
-      <div class="relative w-[420px] md:w-[460px] h-[780px] md:h-[850px] rounded-[3rem] border-[12px] border-emerald-950/95 shadow-[0_30px_60px_-10px_rgba(0,0,0,0.4)] bg-emerald-50 flex flex-col overflow-hidden shrink-0 ring-[2px] ring-white/40 ring-offset-4 ring-offset-emerald-100 group">
-        <!-- 侧边物理按键特效 -->
-        <div class="absolute -left-[14px] top-32 w-1 h-8 rounded-l-md bg-emerald-900"></div>
-        <div class="absolute -left-[14px] top-48 w-1 h-12 rounded-l-md bg-emerald-900"></div>
-        <div class="absolute -left-[14px] top-64 w-1 h-12 rounded-l-md bg-emerald-900"></div>
-        <div class="absolute -right-[14px] top-40 w-1 h-16 rounded-r-md bg-emerald-900"></div>
-
-        <!-- 听筒 / 动态岛 -->
-        <div class="absolute top-0 left-1/2 -translate-x-1/2 w-28 h-6 bg-emerald-950/95 rounded-b-[18px] z-50 flex items-center justify-center">
-          <div class="w-12 h-1 rounded-full bg-black/60 shadow-inner"></div>
-          <div class="w-1.5 h-1.5 rounded-full bg-blue-800/80 ml-2 relative overflow-hidden"><div class="absolute inset-y-0 right-0 w-[0.5px] bg-white/30"></div></div>
-        </div>
-
-        <!-- APP PWA 内容区域 -->
-        <div class="flex-1 w-full bg-surface-bright flex flex-col relative pt-[28px] overflow-hidden z-40 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')]">
-          
-          <!-- App 导航栏 -->
-          <header class="min-h-[60px] px-4 border-b border-emerald-100/60 bg-white/80 backdrop-blur-md shrink-0 flex items-center justify-between shadow-sm z-30 relative">
-            <div class="flex items-center gap-3">
-              <button class="w-8 h-8 rounded-full bg-emerald-50 text-emerald-900/60 flex items-center justify-center hover:text-secondary hover:bg-emerald-100 transition-colors">
-                <span class="material-symbols-outlined text-[18px]">arrow_back_ios_new</span>
-              </button>
-              
-              <div class="flex items-center gap-2">
-                <div class="relative group-hover:scale-105 transition-transform duration-300">
-                  <div class="w-9 h-9 rounded-full bg-gradient-to-tr from-emerald-500 to-secondary flex items-center justify-center text-white shadow shadow-secondary/30">
-                    <span class="material-symbols-outlined text-[20px]">smart_toy</span>
-                  </div>
-                  <span class="absolute bottom-0 right-0 w-2.5 h-2.5 bg-green-500 border-2 border-white rounded-full"></span>
-                </div>
-                <div>
-                  <h2 class="font-bold font-headline text-emerald-950 text-[14px] tracking-tight leading-tight">驻场数字专家 AI</h2>
-                  <p class="text-[9px] text-emerald-900/50 font-bold uppercase tracking-widest flex items-center gap-1 mt-0.5">
-                    <span class="text-green-600 font-inter">Live</span> VISION
-                  </p>
-                </div>
-              </div>
-            </div>
-            
-            <button class="w-8 h-8 rounded-full hover:bg-emerald-50 flex items-center justify-center text-emerald-900/60 transition-colors">
-              <span class="material-symbols-outlined text-[20px]">more_vert</span>
-            </button>
-          </header>
-
-          <!-- 聊天内容流 -->
-          <main 
-            class="flex-1 overflow-y-auto w-full p-4 space-y-5 scroll-smooth bg-transparent custom-scrollbar pb-6"
-            ref="chatContainer"
-          >
-            <div 
-              v-for="msg in messages" 
-              :key="msg.id"
-              class="flex w-full group"
-              :class="msg.role === 'user' ? 'justify-end' : 'justify-start'"
-            >
-              <!-- 助手小卡片头像 -->
-              <div v-if="msg.role === 'assistant'" class="w-8 h-8 rounded-full bg-gradient-to-tr from-emerald-500 to-secondary shrink-0 mr-2 flex items-center justify-center text-white shadow-[0_2px_10px_rgba(16,185,129,0.3)] mt-1 ml-1 cursor-pointer">
-                <span class="material-symbols-outlined text-[16px]">smart_toy</span>
-              </div>
-
-              <div 
-                class="flex flex-col relative max-w-[75%]"
-                :class="msg.role === 'user' ? 'items-end pr-1' : 'items-start'"
-              >
-                <!-- 发送时间及名称 -->
-                <div class="text-[9px] text-emerald-900/40 font-bold uppercase tracking-widest mb-1 flex items-center gap-1.5 px-1 font-inter">
-                  <span v-if="msg.role === 'assistant'" class="text-emerald-900/60">PigBOT</span>
-                  <span>{{ msg.timestamp }}</span>
-                </div>
-
-                <!-- 对话气泡框 -->
-                <div 
-                  class="relative px-3.5 py-2.5 text-[13px] font-inter leading-relaxed select-text min-h-[36px] flex flex-col transition-all border overflow-hidden"
-                  :class="[
-                    msg.role === 'user'
-                      ? 'bg-gradient-to-r from-secondary to-[#047857] text-white rounded-[18px] rounded-tr-[4px] shadow-md shadow-emerald-600/20 border-transparent'
-                      : 'bg-white text-emerald-950 rounded-[18px] rounded-tl-[4px] shadow-sm border-emerald-100/80',
-                  ]"
-                >
-                  <div v-if="!msg.isTyping" 
-                    class="break-words break-all text-sm prose-emerald prose-headings:text-emerald-900 prose-p:my-1 prose-headings:my-2"
-                    :class="msg.role === 'user' ? 'prose-invert text-white' : 'prose prose-sm max-w-none'"
-                  >
-                    <div v-if="msg.audio" class="flex items-center gap-2 mb-2" :class="msg.role === 'user' ? 'text-emerald-100' : 'text-secondary'">
-                      <span class="material-symbols-outlined text-sm animate-pulse">settings_voice</span>
-                      <span class="text-[11px] font-bold italic tracking-wide uppercase">Multimodal Audio</span>
-                    </div>
-                    <div v-html="renderMarkdown(msg.content)"></div>
-                  </div>
-                  
-                  <!-- 发送的图像渲染缩略图 -->
-                  <div v-if="msg.image" class="mt-2 rounded-xl border border-black/10 overflow-hidden bg-emerald-50 shadow-inner max-w-[200px]">
-                    <img :src="msg.image" class="w-full h-auto object-cover hover:scale-110 transition-transform duration-300" alt="发图查验" />
-                  </div>
-
-                  <!-- 打字悬浮提示动画 -->
-                  <div v-if="msg.isTyping" class="flex gap-1.5 items-center justify-center h-4 w-8">
-                    <span class="w-1.5 h-1.5 bg-emerald-300 rounded-full animate-bounce [animation-delay:0ms]"></span>
-                    <span class="w-1.5 h-1.5 bg-secondary rounded-full animate-bounce [animation-delay:150ms]"></span>
-                    <span class="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-bounce [animation-delay:300ms]"></span>
-                  </div>
-                </div>
-                
-              </div>
-            </div>
-          </main>
-
-          <!-- App 输入功能底部框 -->
-          <footer class="bg-white/80 backdrop-blur-md border-t border-emerald-100 z-30 shrink-0 shadow-[0_-5px_15px_rgba(0,0,0,0.02)] pb-[env(safe-area-inset-bottom,16px)]">
-            <input 
-              type="file" 
-              ref="fileInput" 
-              class="hidden" 
-              accept="image/*"
-              @change="handleFileChange"
+  <div class="h-[calc(100dvh-7.5rem)] min-h-[560px] grid grid-cols-1 lg:grid-cols-12 gap-6">
+    <!-- 左翼 7 列：Apple Intelligence 虹彩多模态问诊舱 -->
+    <section class="lg:col-span-7 xl:col-span-8 apple-glass !rounded-[34px] flex flex-col overflow-hidden min-h-[480px]">
+      <!-- 顶栏 -->
+      <header class="px-6 py-4 border-b border-black/[0.06] flex items-center justify-between gap-3 shrink-0">
+        <div class="flex items-center gap-3.5 min-w-0">
+          <div class="relative shrink-0">
+            <img
+              v-if="!avatarFailed"
+              src="/pigbot-avatar.jpeg"
+              alt="PigBOT"
+              class="w-11 h-11 rounded-2xl object-cover shadow-md border border-white"
+              @error="avatarFailed = true"
             />
-
-            <!-- 资源预检悬浮层 -->
-            <div v-if="pendingImage || audioPreviewUrl" class="px-4 py-2 mt-2 flex gap-3">
-              <!-- 图片预览 -->
-              <div v-if="pendingImage" class="relative w-20 h-20 group/preview animate-in fade-in zoom-in duration-300">
-                <img :src="pendingImage" class="w-full h-full object-cover rounded-xl border-2 border-emerald-100 shadow-sm" alt="预加载图" />
-                <button 
-                  @click="removePendingImage"
-                  class="absolute -top-2 -right-2 w-6 h-6 bg-red-500 text-white rounded-full flex items-center justify-center shadow-lg hover:bg-red-600 transition-colors"
-                >
-                  <span class="material-symbols-outlined text-[14px]">close</span>
-                </button>
-              </div>
-
-              <!-- 语音预览 -->
-              <div v-if="audioPreviewUrl" class="relative w-24 h-20 bg-emerald-50 rounded-xl border-2 border-emerald-100 shadow-sm flex flex-col items-center justify-center gap-1 animate-in fade-in zoom-in duration-300">
-                <span class="material-symbols-outlined text-secondary animate-pulse text-[24px]">mic</span>
-                <span class="text-[9px] font-bold text-emerald-900/40 uppercase tracking-widest">Voice attached</span>
-                <button 
-                  @click="removePendingAudio"
-                  class="absolute -top-2 -right-2 w-6 h-6 bg-red-500 text-white rounded-full flex items-center justify-center shadow-lg hover:bg-red-600 transition-colors"
-                >
-                  <span class="material-symbols-outlined text-[14px]">close</span>
-                </button>
-              </div>
+            <div
+              v-else
+              class="w-11 h-11 rounded-2xl bg-[#1D1D1F] text-white flex items-center justify-center shadow-md"
+            >
+              <Bot class="w-5 h-5" />
             </div>
+            <span class="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-[#34C759] ring-2 ring-white"></span>
+          </div>
 
-            <!-- 功能附加面板按钮 -->
-            <div class="flex items-center gap-1.5 pt-2 pb-1 px-3">
-              <button 
-                @click="triggerFileUpload"
-                class="p-2 rounded-full text-emerald-900/50 hover:text-secondary hover:bg-emerald-50 transition-colors cursor-pointer flex items-center justify-center border border-transparent hover:border-emerald-100"
-              >
-                <span class="material-symbols-outlined text-[18px]">add_photo_alternate</span>
-              </button>
-              <button 
-                @click="handleMicClick"
-                class="p-2 rounded-full transition-all cursor-pointer flex items-center justify-center border border-transparent"
-                :class="[
-                  isRecording 
-                    ? 'bg-red-500 text-white shadow-lg shadow-red-500/30 animate-pulse border-red-200' 
-                    : 'text-emerald-900/50 hover:text-secondary hover:bg-emerald-50 hover:border-emerald-100'
-                ]"
-              >
-                <span class="material-symbols-outlined text-[18px]">{{ isRecording ? 'mic' : 'mic_none' }}</span>
-              </button>
-              <button class="p-2 rounded-full text-emerald-900/50 hover:text-secondary hover:bg-emerald-50 transition-colors cursor-pointer flex items-center justify-center border border-transparent hover:border-emerald-100">
-                <span class="material-symbols-outlined text-[18px]">add_circle</span>
-              </button>
-              <div class="flex-1"></div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <h1 class="text-base font-bold text-[#1D1D1F] truncate">PigBOT · 空间兽医智能体</h1>
+              <span class="hidden sm:inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-gradient-to-r from-emerald-500/15 via-sky-500/15 to-indigo-500/15 text-[10px] font-bold text-[#1D1D1F]">
+                <Sparkles class="w-3 h-3 text-emerald-600" />
+                Multimodal Intelligence
+              </span>
             </div>
-
-            <!-- 主输入框与发送按钮栏 -->
-            <div class="flex flex-row items-end gap-2 px-3 pb-3">
-              <div class="flex-1 bg-surface-bright rounded-2xl border border-emerald-100 focus-within:bg-white focus-within:border-secondary focus-within:ring-2 focus-within:ring-secondary/20 transition-all flex pt-1 px-3 shadow-inner">
-                <textarea
-                  v-model="inputMessage"
-                  :placeholder="isRecording ? '正在倾听...' : audioPreviewUrl ? '已包含语音，点击发送或继续输入' : '向 AI 发送指令...'"
-                  class="w-full bg-transparent border-none outline-none focus:outline-none focus:ring-0 focus:border-transparent resize-none py-2 text-[13px] font-inter text-emerald-950 placeholder:text-emerald-900/30 h-[48px] max-h-[120px]"
-                  @keydown.enter.prevent="handleSendText"
-                ></textarea>
-              </div>
-              
-              <button 
-                @click="handleSendText"
-                :disabled="(!inputMessage.trim() && !pendingImage && !pendingAudioBlob && !isSending) || isSending"
-                class="h-[46px] w-[46px] shrink-0 bg-gradient-to-tr from-emerald-600 to-secondary rounded-full flex items-center justify-center text-white shadow-lg shadow-emerald-600/30 active:scale-95 transition-all disabled:opacity-50 disabled:active:scale-100 disabled:shadow-none mb-0.5"
-              >
-                <span v-if="!isSending" class="material-symbols-outlined text-[20px] ml-0.5">send</span>
-                <span v-else class="material-symbols-outlined text-[20px] animate-spin">progress_activity</span>
-              </button>
-            </div>
-            
-            <!-- IOS 原生底部圆角粗黑条 (Safe Area 指示器) -->
-            <div class="w-full flex justify-center pt-1 pb-2 h-4">
-              <div class="w-1/3 h-1 bg-black/20 rounded-full"></div>
-            </div>
-          </footer>
+            <p class="text-xs text-[#6E6E73] truncate">
+              支持图片视觉辨识、语音流录入、耳标数据检索与 3D 病灶部位点选会诊
+            </p>
+          </div>
         </div>
-      </div>
-    </div>
 
-    <!-- 🚀 右侧思维链展示面板 (大屏可见) 🚀 -->
-    <div v-if="showTracePanel" class="hidden xl:flex w-[550px] bg-white/40 backdrop-blur-3xl rounded-[2rem] shadow-xl border border-white/20 flex-col overflow-hidden self-start mt-6 h-[780px] md:h-[850px] animate-in slide-in-from-right duration-500">
-      <header class="p-5 border-b border-emerald-100/50 flex items-center justify-between bg-white/60">
-        <div class="flex items-center gap-2">
-          <div class="w-2.5 h-2.5 rounded-full bg-secondary animate-pulse shadow-[0_0_10px_rgba(16,185,129,0.5)]"></div>
-          <h3 class="font-bold text-emerald-950 text-sm tracking-tight flex items-center gap-2">
-            AI 深度工作流
-            <span class="px-2 py-0.5 bg-emerald-100 text-secondary rounded-full text-[10px] uppercase font-black">Multi-Agent</span>
-          </h3>
-        </div>
-        <button @click="showTracePanel = false" class="text-emerald-900/30 hover:text-emerald-900 transition-colors">
-          <span class="material-symbols-outlined text-[18px]">close</span>
+        <button
+          type="button"
+          :disabled="isSending"
+          class="apple-pill !py-1.5 !px-3.5 cursor-pointer disabled:opacity-40 shrink-0"
+          @click="resetConversation"
+        >
+          <RotateCcw class="w-3.5 h-3.5" />
+          <span class="hidden sm:inline">新会话</span>
         </button>
       </header>
-      
-      <div class="flex-1 overflow-y-auto p-4 space-y-4 custom-scrollbar bg-emerald-50/5">
-        <div v-if="traceLogs.length === 0" class="h-full flex flex-col items-center justify-center text-emerald-900/10 gap-4">
-          <div class="relative">
-            <span class="material-symbols-outlined text-[64px] animate-spin duration-[3s]">hub</span>
-            <div class="absolute inset-0 flex items-center justify-center">
-              <span class="material-symbols-outlined text-[24px] text-secondary animate-pulse">psychology</span>
-            </div>
-          </div>
-          <p class="text-[12px] font-bold uppercase tracking-[0.2em] text-emerald-900/40">正在激活多智能体协议...</p>
-        </div>
-        
-        <div 
-          v-for="(log, idx) in traceLogs" 
-          :key="log.id" 
-          class="relative pl-8 animate-in fade-in slide-in-from-bottom-2 duration-400 mb-4"
+
+      <!-- iMessage 级立体气泡对话流 -->
+      <div
+        ref="chatContainer"
+        class="flex-1 overflow-y-auto px-5 sm:px-7 py-6 space-y-5 scroll-smooth custom-scrollbar"
+      >
+        <div
+          v-for="msg in messages"
+          :key="msg.id"
+          class="flex flex-col"
+          :class="msg.role === 'user' ? 'items-end' : 'items-start'"
         >
-          <!-- 连接线 (Antigravity 风格) -->
-          <div v-if="idx < traceLogs.length - 1" class="absolute left-[11px] top-[36px] bottom-[-20px] w-[2px] bg-gradient-to-b from-emerald-200 via-emerald-100/50 to-transparent"></div>
-          
-          <!-- 节点图标 -->
-          <div class="absolute left-0 top-1.5 w-6 h-6 rounded-xl border-2 border-white shadow-lg flex items-center justify-center z-10 transition-all hover:scale-110 group-hover:rotate-6"
-            :class="{
-              'bg-blue-500 text-white': log.type === 'thought' || log.type === 'connected',
-              'bg-indigo-500 text-white': log.type === 'action',
-              'bg-amber-400 text-white': log.type === 'observation',
-              'bg-emerald-500 text-white': log.type === 'final_answer',
-              'bg-red-500 text-white': log.type === 'error'
-            }"
+          <span class="text-[10px] font-semibold text-[#86868B] mb-1 px-2 tabular-nums">
+            {{ msg.role === 'assistant' ? 'PigBOT' : '你' }} · {{ msg.timestamp }}
+          </span>
+
+          <div
+            :class="
+              cn(
+                'max-w-[85%] sm:max-w-[76%] px-4.5 py-3 text-sm leading-relaxed transition-all',
+                msg.role === 'user'
+                  ? 'bg-gradient-to-b from-[#007AFF] to-[#0062CC] text-white rounded-[24px] rounded-br-[6px] shadow-lg shadow-blue-500/20'
+                  : 'bg-white/92 text-[#1D1D1F] rounded-[24px] rounded-bl-[6px] shadow-md border border-white',
+              )
+            "
           >
-            <span class="material-symbols-outlined text-[14px] font-bold">
-              {{ 
-                log.type === 'thought' ? 'psychology' : 
-                log.type === 'action' ? 'bolt' : 
-                log.type === 'observation' ? 'visibility' : 
-                log.type === 'final_answer' ? 'auto_awesome' :
-                log.type === 'error' ? 'report' : 'hub'
-              }}
-            </span>
+            <template v-if="!msg.isTyping">
+              <div
+                v-if="msg.audio"
+                class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold mb-2"
+                :class="msg.role === 'user' ? 'bg-white/20 text-white' : 'bg-emerald-500/12 text-emerald-700'"
+              >
+                <Volume2 class="w-3.5 h-3.5" />
+                <span>语音流附件</span>
+              </div>
+
+              <div
+                class="chat-markdown prose prose-sm max-w-none break-words"
+                :class="msg.role === 'user' ? 'prose-invert text-white' : 'prose-slate'"
+                v-html="renderMarkdown(msg.content)"
+              ></div>
+
+              <div
+                v-if="msg.image"
+                class="mt-2.5 rounded-2xl overflow-hidden border border-black/10 max-w-xs"
+              >
+                <img :src="msg.image" class="w-full h-auto object-cover" alt="问诊上传图像" />
+              </div>
+            </template>
+
+            <div v-else class="flex items-center gap-1.5 py-1.5 px-1">
+              <span class="w-2 h-2 rounded-full bg-emerald-500 animate-bounce"></span>
+              <span class="w-2 h-2 rounded-full bg-[#007AFF] animate-bounce [animation-delay:150ms]"></span>
+              <span class="w-2 h-2 rounded-full bg-indigo-500 animate-bounce [animation-delay:300ms]"></span>
+            </div>
           </div>
-          
-          <!-- 内容卡片 -->
-          <div class="bg-white/80 rounded-2xl p-4 shadow-sm border border-emerald-50 group hover:shadow-md hover:border-emerald-100 transition-all overflow-hidden relative">
-            <!-- 顶部 Agent 标识栏 -->
-            <div class="flex items-center justify-between mb-3">
-              <div class="flex items-center gap-2">
-                <span v-if="log.agent" class="px-2 py-0.5 bg-emerald-950 text-white rounded-md text-[9px] font-bold uppercase tracking-wider font-mono shadow-sm">
-                  {{ log.agent }}
-                </span>
-                <span v-if="log.status" class="flex items-center gap-1.5 px-2 py-0.5 bg-emerald-50 text-secondary border border-emerald-100 rounded-md text-[9px] font-bold animate-in fade-in">
-                  <span class="w-1.5 h-1.5 rounded-full bg-secondary animate-pulse" v-if="log.status !== '决策完成' && log.status !== '就绪'"></span>
-                  {{ log.status }}
-                </span>
-                <span v-else class="text-[10px] font-black text-emerald-900/30 uppercase tracking-widest font-inter">
-                  {{ log.title }}
-                </span>
-              </div>
-              <span class="text-[9px] text-emerald-900/20 font-bold font-inter">{{ log.timestamp }}</span>
-            </div>
+        </div>
 
-            <!-- 推理内容 -->
-            <div class="space-y-3">
-              <!-- Thought 核心展示 -->
-              <div v-if="log.type === 'thought' || log.raw?.thought" 
-                class="text-[13px] text-emerald-950 leading-relaxed prose prose-sm prose-emerald max-w-none prose-p:my-0.5"
-              >
-                <div v-html="renderMarkdown(log.type === 'thought' ? log.content : (log.raw.thought || ''))"></div>
-              </div>
-
-              <!-- Action 展示 (折叠部分) -->
-              <div v-if="log.type === 'action'" class="space-y-2">
-                <div class="flex items-center gap-2 bg-indigo-50/50 p-2 rounded-xl border border-indigo-100/50">
-                  <span class="material-symbols-outlined text-indigo-500 text-[18px]">construction</span>
-                  <span class="text-sm font-bold text-indigo-900 font-mono">{{ log.raw.tool }}</span>
-                  <button @click="log.isFolded = !log.isFolded" class="ml-auto flex items-center gap-1 text-[10px] font-black uppercase text-indigo-400 hover:text-indigo-600 transition-colors bg-white px-2 py-0.5 rounded-lg border border-indigo-50">
-                    {{ log.isFolded ? '展开详情' : '隐藏详情' }}
-                    <span class="material-symbols-outlined text-[12px]">{{ log.isFolded ? 'expand_more' : 'expand_less' }}</span>
-                  </button>
-                </div>
-                
-                <div v-if="!log.isFolded" class="animate-in slide-in-from-top-1 duration-200">
-                  <div class="bg-gray-900 rounded-xl p-3 shadow-inner overflow-x-auto border border-gray-800">
-                    <pre class="text-[11px] text-emerald-400 font-mono leading-relaxed overflow-x-hidden whitespace-pre-wrap"><code>{{ log.raw.input }}</code></pre>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Observation 展示 (折叠部分) -->
-              <div v-if="log.type === 'observation'" class="bg-amber-50/30 rounded-xl p-3 border border-amber-100/50">
-                <div class="flex items-center justify-between mb-2">
-                  <div class="flex items-center gap-1.5 text-amber-700">
-                    <span class="material-symbols-outlined text-[14px]">visibility</span>
-                    <span class="text-[10px] font-bold uppercase tracking-widest">观察结果</span>
-                  </div>
-                  <button @click="log.isFolded = !log.isFolded" class="text-[10px] font-black text-amber-500 hover:text-amber-700 uppercase">
-                    {{ log.isFolded ? '查看' : '收起' }}
-                  </button>
-                </div>
-                <div v-if="!log.isFolded" class="text-[12px] text-amber-900/80 font-inter leading-relaxed whitespace-pre-wrap animate-in fade-in">
-                  {{ log.content }}
-                </div>
-                <div v-else class="text-[11px] text-amber-900/30 italic">内容已折叠</div>
-              </div>
-
-              <!-- Final Answer 展示 -->
-              <div v-if="log.type === 'final_answer'" class="bg-emerald-50 p-4 rounded-xl border border-emerald-100 shadow-inner">
-                <div class="flex items-center gap-2 mb-2 text-secondary">
-                  <span class="material-symbols-outlined text-[18px]">verified</span>
-                  <span class="text-[11px] font-black uppercase tracking-widest">最终结论</span>
-                </div>
-                <div class="text-[13px] text-emerald-950 leading-relaxed font-inter">
-                  {{ log.content }}
-                </div>
-              </div>
-
-              <!-- 普通日志消息 -->
-              <div v-if="log.type === 'connected' || log.type === 'error'" 
-                :class="log.type === 'error' ? 'text-red-500' : 'text-emerald-900/60'"
-                class="text-[12px] leading-relaxed font-inter"
-              >
-                {{ log.content }}
-              </div>
-            </div>
-
-            <!-- 修饰水印 -->
-            <div class="absolute -right-2 -bottom-2 opacity-[0.02] rotate-12 pointer-events-none">
-              <span class="material-symbols-outlined text-[80px]">{{ 
-                log.type === 'thought' ? 'psychology' : 
-                log.type === 'action' ? 'bolt' : 
-                'hub'
-              }}</span>
-            </div>
+        <!-- 快捷胶囊建议 -->
+        <div v-if="messages.length <= 1 && !isSending" class="pt-3">
+          <p class="text-xs font-bold text-[#6E6E73] mb-2.5 px-1">一键发起典型病灶会诊：</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <button
+              v-for="item in QUICK_PROMPTS"
+              :key="item.text"
+              type="button"
+              class="text-left p-3.5 rounded-2xl bg-white/75 hover:bg-white border border-white shadow-sm text-xs font-semibold text-[#1D1D1F] transition-all hover:scale-[1.01]"
+              @click="applyQuickPrompt(item)"
+            >
+              {{ item.text }}
+            </button>
           </div>
         </div>
       </div>
-      
-      <footer class="p-4 bg-emerald-900/5 border-t border-emerald-100/50">
-        <div class="flex items-center gap-2 text-[10px] text-emerald-900/40 font-bold uppercase tracking-widest">
-          <span class="material-symbols-outlined text-[14px]">terminal</span>
-          <span>Real-time Multi-Agent Trace</span>
+
+      <!-- Apple Intelligence 虹彩流光胶囊输入舱 -->
+      <footer class="p-4 sm:p-5 pt-2 shrink-0 space-y-2.5">
+        <input
+          ref="fileInput"
+          type="file"
+          class="hidden"
+          accept="image/*"
+          @change="handleFileChange"
+        />
+
+        <!-- 附件预览胶囊 -->
+        <div v-if="pendingImage || audioPreviewUrl" class="flex flex-wrap items-center gap-3 px-1">
+          <div v-if="pendingImage" class="relative w-16 h-16 rounded-2xl overflow-hidden shadow-md border-2 border-white">
+            <img :src="pendingImage" class="w-full h-full object-cover" alt="预览" />
+            <button
+              type="button"
+              aria-label="移除图片"
+              class="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/70 text-white flex items-center justify-center"
+              @click="removePendingImage"
+            >
+              <X class="w-3 h-3" />
+            </button>
+          </div>
+
+          <div
+            v-if="audioPreviewUrl"
+            class="apple-pill !py-1.5 !pl-3 !pr-2"
+          >
+            <Mic class="w-3.5 h-3.5 text-[#FF3B30]" />
+            <audio :src="audioPreviewUrl" controls class="h-7 w-36" />
+            <button
+              type="button"
+              aria-label="移除语音"
+              class="w-6 h-6 rounded-full hover:bg-black/10 flex items-center justify-center"
+              @click="removePendingAudio"
+            >
+              <X class="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+
+        <div class="rounded-[26px] bg-white/90 shadow-lg px-3 py-2 flex items-end gap-2 apple-intelligence-ring">
+          <button
+            type="button"
+            aria-label="上传照片"
+            title="上传体态照片"
+            class="w-9 h-9 rounded-full hover:bg-black/[0.06] flex items-center justify-center text-[#515154] hover:text-[#1D1D1F] transition-colors shrink-0 mb-0.5"
+            @click="triggerFileUpload"
+          >
+            <ImagePlus class="w-4.5 h-4.5" />
+          </button>
+
+          <button
+            type="button"
+            :aria-label="isRecording ? '停止录音' : '语音输入'"
+            :class="
+              cn(
+                'w-9 h-9 rounded-full flex items-center justify-center transition-all shrink-0 mb-0.5',
+                isRecording
+                  ? 'bg-[#FF3B30] text-white animate-pulse shadow-md shadow-red-500/30'
+                  : 'hover:bg-black/[0.06] text-[#515154] hover:text-[#1D1D1F]',
+              )
+            "
+            @click="handleMicClick"
+          >
+            <MicOff v-if="isRecording" class="w-4 h-4" />
+            <Mic v-else class="w-4 h-4" />
+          </button>
+
+          <textarea
+            v-model="inputMessage"
+            rows="1"
+            :placeholder="
+              isRecording
+                ? '正在倾听语音，再次点击麦克风完成录制…'
+                : '向 PigBOT 描述症状、耳标号，或点击右侧 3D 部位提问…'
+            "
+            class="flex-1 bg-transparent border-none outline-none resize-none py-2 px-1 text-sm text-[#1D1D1F] placeholder:text-[#86868B] max-h-28"
+            @keydown="handleKeydown"
+          ></textarea>
+
+          <button
+            type="button"
+            aria-label="发送"
+            :disabled="!canSend"
+            class="w-9 h-9 rounded-full bg-[#1D1D1F] hover:bg-black text-white flex items-center justify-center shadow-md transition-all disabled:opacity-30 shrink-0 mb-0.5"
+            @click="handleSend"
+          >
+            <Loader2 v-if="isSending" class="w-4 h-4 animate-spin" />
+            <ArrowUp v-else class="w-4 h-4" />
+          </button>
         </div>
       </footer>
-    </div>
+    </section>
+
+    <!-- 右翼 5 列：3D 两头乌交互问诊模特 / ReAct 深度工作流双模态舱 -->
+    <aside class="lg:col-span-5 xl:col-span-4 apple-glass !rounded-[34px] p-5 flex flex-col justify-between overflow-hidden">
+      <!-- 顶部胶囊切换器 -->
+      <div class="flex items-center justify-between gap-2 pb-3 border-b border-black/[0.06] shrink-0">
+        <div class="inline-flex bg-black/[0.05] p-1 rounded-full">
+          <button
+            type="button"
+            :class="
+              cn(
+                'px-3.5 py-1.5 rounded-full text-xs font-bold transition-all',
+                sideMode === 'anatomy' ? 'bg-white text-[#1D1D1F] shadow-sm' : 'text-[#6E6E73]',
+              )
+            "
+            @click="sideMode = 'anatomy'"
+          >
+            3D 点选问诊模特
+          </button>
+          <button
+            type="button"
+            :class="
+              cn(
+                'px-3.5 py-1.5 rounded-full text-xs font-bold transition-all',
+                sideMode === 'trace' ? 'bg-white text-[#1D1D1F] shadow-sm' : 'text-[#6E6E73]',
+              )
+            "
+            @click="sideMode = 'trace'"
+          >
+            ReAct 推理链 ({{ traceLogs.length }})
+          </button>
+        </div>
+
+        <button
+          v-if="sideMode === 'anatomy'"
+          type="button"
+          class="apple-pill !py-1 !px-3 text-[11px] cursor-pointer"
+          @click="modelExploded = !modelExploded"
+        >
+          <Layers class="w-3 h-3" />
+          <span>{{ modelExploded ? '复原' : '拆解' }}</span>
+        </button>
+      </div>
+
+      <!-- 模式 A：点击 3D 两头乌任意部位自动填入针对性兽医问题！ -->
+      <div v-if="sideMode === 'anatomy'" class="flex-1 flex flex-col justify-between pt-3 min-h-[320px]">
+        <div class="flex-1 rounded-3xl bg-white/45 border border-white overflow-hidden">
+          <AnatomyPig3D
+            compact
+            :exploded="modelExploded"
+            :selected-part="modelPart"
+            :alert-parts="modelAlertParts"
+            @select-part="handle3DPartAsk"
+          />
+        </div>
+
+        <p class="text-[11px] text-[#6E6E73] text-center pt-3">
+          直接点击 3D 两头乌身上的任意解剖部位，即可自动生成该部位专项问诊指令
+        </p>
+      </div>
+
+      <!-- 模式 B：多智能体 ReAct 实时推理轨迹流 -->
+      <div
+        v-else
+        ref="traceScrollContainer"
+        class="flex-1 overflow-y-auto pt-4 space-y-3 pr-1 custom-scrollbar"
+      >
+        <div
+          v-if="traceLogs.length === 0"
+          class="h-full min-h-[240px] flex flex-col items-center justify-center text-center px-6"
+        >
+          <Terminal class="w-8 h-8 text-[#86868B] mb-2 opacity-50" />
+          <p class="text-xs font-bold text-[#1D1D1F]">多智能体推理轨迹待命</p>
+          <p class="text-[11px] text-[#6E6E73] mt-1">发送消息后在此实时展示意图路由与工具观测过程</p>
+        </div>
+
+        <div
+          v-for="log in traceLogs"
+          :key="log.id"
+          class="rounded-2xl bg-white/80 border border-white p-3.5 shadow-sm space-y-2"
+        >
+          <div class="flex items-center justify-between text-[11px]">
+            <div class="flex items-center gap-1.5">
+              <Wrench v-if="log.type === 'action'" class="w-3.5 h-3.5 text-[#007AFF]" />
+              <Eye v-else-if="log.type === 'observation'" class="w-3.5 h-3.5 text-[#FF9F0A]" />
+              <CheckCircle2 v-else-if="log.type === 'final_answer'" class="w-3.5 h-3.5 text-[#34C759]" />
+              <AlertTriangle v-else-if="log.type === 'error'" class="w-3.5 h-3.5 text-[#FF3B30]" />
+              <BrainCircuit v-else class="w-3.5 h-3.5 text-emerald-600" />
+              <span class="font-bold text-[#1D1D1F]">{{ log.agent || log.title }}</span>
+            </div>
+            <span class="font-mono text-[#86868B] tabular-nums">{{ log.timestamp }}</span>
+          </div>
+
+          <div
+            v-if="log.type === 'thought' || log.raw?.thought"
+            class="text-xs text-[#515154] leading-relaxed"
+            v-html="renderMarkdown(log.type === 'thought' ? log.content : log.raw?.thought || '')"
+          ></div>
+
+          <div v-if="log.type === 'action'" class="space-y-1.5">
+            <div class="flex items-center justify-between bg-black/[0.04] px-3 py-1.5 rounded-xl">
+              <span class="text-xs font-mono font-bold text-[#1D1D1F] truncate">{{ log.raw?.tool }}</span>
+              <button
+                type="button"
+                class="text-[11px] font-bold text-[#007AFF] inline-flex items-center gap-0.5"
+                @click="log.isFolded = !log.isFolded"
+              >
+                <span>{{ log.isFolded ? '参数' : '收起' }}</span>
+                <ChevronDown v-if="log.isFolded" class="w-3 h-3" />
+                <ChevronUp v-else class="w-3 h-3" />
+              </button>
+            </div>
+            <pre
+              v-if="!log.isFolded"
+              class="rounded-xl bg-[#1D1D1F] text-emerald-300 p-2.5 text-[11px] font-mono overflow-x-auto whitespace-pre-wrap"
+            ><code>{{ log.raw?.input }}</code></pre>
+          </div>
+
+          <div v-if="log.type === 'observation'" class="rounded-xl bg-amber-500/10 p-2.5">
+            <div class="flex items-center justify-between text-[11px] mb-1">
+              <span class="font-bold text-amber-800">观测结果</span>
+              <button type="button" class="font-bold text-amber-700" @click="log.isFolded = !log.isFolded">
+                {{ log.isFolded ? '展开' : '收起' }}
+              </button>
+            </div>
+            <p v-if="!log.isFolded" class="text-xs text-[#1D1D1F] font-mono whitespace-pre-wrap">{{ log.content }}</p>
+          </div>
+
+          <p
+            v-if="log.type === 'final_answer' || log.type === 'connected' || log.type === 'error'"
+            :class="log.type === 'error' ? 'text-[#FF3B30] font-semibold' : 'text-[#515154]'"
+            class="text-xs leading-relaxed"
+          >
+            {{ log.content }}
+          </p>
+        </div>
+      </div>
+    </aside>
   </div>
 </template>
 
 <style scoped>
-.custom-scrollbar::-webkit-scrollbar {
-  width: 4px;
-  background-color: transparent;
+.chat-markdown :deep(p) {
+  margin-top: 0.25rem;
+  margin-bottom: 0.25rem;
 }
-.custom-scrollbar::-webkit-scrollbar-thumb {
-  background-color: rgba(16, 185, 129, 0.2);
-  border-radius: 99px;
+.chat-markdown :deep(p:first-child) {
+  margin-top: 0;
 }
-.custom-scrollbar::-webkit-scrollbar-thumb:active {
-  background-color: rgba(16, 185, 129, 0.4);
-}
-
-.animate-in {
-  animation: scaleIn 0.3s ease-out forwards;
-}
-
-.slide-in-from-right {
-  animation: slideInRight 0.5s ease-out forwards;
-}
-
-.slide-in-from-bottom-2 {
-  animation: slideInBottom 0.3s ease-out forwards;
-}
-
-@keyframes scaleIn {
-  from {
-    opacity: 0;
-    transform: scale(0.9) translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1) translateY(0);
-  }
-}
-
-@keyframes slideInRight {
-  from {
-    opacity: 0;
-    transform: translateX(30px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
-@keyframes slideInBottom {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+.chat-markdown :deep(p:last-child) {
+  margin-bottom: 0;
 }
 </style>
