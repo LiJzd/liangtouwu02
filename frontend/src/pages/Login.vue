@@ -189,14 +189,19 @@ async function handleSubmit() {
           </div>
         </div>
 
-        <!-- 中央 Three.js 3D 两头乌爆炸拆解画布 -->
-        <div class="relative w-full h-[300px] sm:h-[380px] my-1">
+        <!-- 中央深空黑曜石聚光 3D 两头乌爆炸拆解画布 -->
+        <div class="relative w-full h-[310px] sm:h-[380px] my-2 rounded-[30px] bg-[#0A0C10] border border-slate-900/15 shadow-2xl overflow-hidden">
           <AnatomyPig3D
+            dark-theater
+            hide-internal-tooltip
             :explode-progress="explodeLevel"
             :selected-part="activePart"
             :alert-parts="alertParts"
             @select-part="handlePartClick"
           />
+          <span class="pointer-events-none absolute top-3.5 left-4 px-3 py-1 rounded-full bg-white/[0.06] border border-white/10 text-[10px] font-mono tracking-[0.2em] text-slate-300 uppercase">
+            DRAG TO INSPECT · Z-PIG 159 BONES
+          </span>
         </div>
 
         <!-- 底部悬浮苹果胶囊控制台：三档钟表级拆解深度 + 模拟不同部位异常标红 -->

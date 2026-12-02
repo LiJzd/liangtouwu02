@@ -240,27 +240,45 @@ const activeChapterMeta = computed(() => {
   return { index: '03', code: 'HOROLOGY', cn: '生物机芯 · 精密层析' };
 });
 
+const hasInteracted = ref(false);
+
 function selectCallout(c: DampedCallout) {
+  hasInteracted.value = true;
   focusedOrganKey.value = focusedOrganKey.value === c.key ? null : c.key;
 }
 
 function selectCase(id: string) {
+  hasInteracted.value = true;
   activeCaseId.value = id;
   focusedOrganKey.value = null;
-  // 若当前在闭合态且切到了病猪，丝滑推入机芯爆炸态直观暴露病灶
   if (id !== 'PIG-008' && rawScroll.value < 0.55) {
-    rawScroll.value = 0.88;
+    rawScroll.value = 0.9;
   } else if (id === 'PIG-008') {
     rawScroll.value = 0.0;
   }
 }
 
 function jumpToScrollStage(val: number) {
+  hasInteracted.value = true;
   focusedOrganKey.value = null;
   rawScroll.value = val;
 }
 
+function onKeyDown(e: KeyboardEvent) {
+  if (e.key === 'Escape' && focusedOrganKey.value) {
+    focusedOrganKey.value = null;
+  }
+}
+
 function dispatchToPigBot() {
+  const PART_CN: Record<PigPartId, string> = {
+    head: '颅脑与耳根测温区',
+    thorax: '心肺胸腔机芯',
+    dorsal: '玉雪背膘与中轴脊柱',
+    abdomen: '肝胃与螺旋结肠',
+    limbs: '肩胛四肢与偶蹄',
+    caudal: '乌金尾臀与双肾',
+  };
   const focused = focusedOrganKey.value
     ? calloutMap[focusedOrganKey.value]?.label
     : undefined;
@@ -268,7 +286,7 @@ function dispatchToPigBot() {
     path: '/pig-bot',
     query: {
       pigId: activeCase.value.pigId,
-      organ: focused || activeCase.value.part,
+      organ: focused || PART_CN[activeCase.value.part] || activeCase.value.part,
       issue: activeCase.value.issueTitle,
     },
   });
@@ -280,7 +298,8 @@ let introTimer: ReturnType<typeof setTimeout> | null = null;
 function onWheelScroll(e: WheelEvent) {
   e.preventDefault();
   if (introBlueprint.value) return;
-  const delta = e.deltaY * 0.00065;
+  hasInteracted.value = true;
+  const delta = e.deltaY * 0.00068;
   rawScroll.value = Math.max(0, Math.min(1, rawScroll.value + delta));
 }
 
@@ -354,6 +373,7 @@ onMounted(() => {
   rafId = requestAnimationFrame(tick);
 
   window.addEventListener('wheel', onWheelScroll, { passive: false });
+  window.addEventListener('keydown', onKeyDown);
   window.addEventListener('pointermove', onPointerMoveParallax, { passive: true });
   window.addEventListener('touchstart', onTouchStart, { passive: true });
   window.addEventListener('touchmove', onTouchMove, { passive: true });
@@ -364,6 +384,7 @@ onBeforeUnmount(() => {
   if (introTimer) clearTimeout(introTimer);
   scrambleTimers.forEach((t) => clearInterval(t));
   window.removeEventListener('wheel', onWheelScroll);
+  window.removeEventListener('keydown', onKeyDown);
   window.removeEventListener('pointermove', onPointerMoveParallax);
   window.removeEventListener('touchstart', onTouchStart);
   window.removeEventListener('touchmove', onTouchMove);

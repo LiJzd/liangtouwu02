@@ -15,9 +15,10 @@
 - [x] **M8: 全站 UI 升级重写（Apple Liquid Glass × 真实三维扫描两头乌可拆解/病灶标红数字孪生 × 3D 智慧猪舍沙盘）** (`frontend/src/`, 58/58 前端单测全通)
 - [x] **M9: 打造独立全屏沉浸式 3D 解剖与病理诊断专页 (`/anatomy`) + 重制 CC0 写实两头乌与 Z-Anatomy (`Z-PIG`) 159 块真猪骨骼及 9 大脏器血管层析系统** (`AnatomyDiagnosis.vue`, `AnatomyPig3D.vue` v3.0, 58/58 单测全通)
 - [x] **M10: 对标 Prägen Hätlen 瑞士高定腕表官网升级极简留白滚轮机芯爆炸、弹簧阻尼浮动 `1px` 引线微字、三维骨缝体素 AO PBR 材质与工业建筑级 3D 智慧猪舍沙盘** (`AnatomyDiagnosis.vue` v4.0, `AnatomyPig3D.vue` v4.0, `SmartBarn3DStage.vue` v4.0, 58/58 单测全通)
+- [x] **M11: 全站细节闭环精修（PigBOT 临床会诊与黑曜石 ReAct 双保险引擎、气泡间距修复、全子页深空 3D 舞台统一、监控 AI 遥测 HUD、AI 服务本地无 MySQL 容错启动）** (`PigBot.vue`, `Alerts.vue`, `GrowthCurve.vue`, `Monitor.vue`, `Login.vue`, `ai-service/main.py`)
 
 ### 中优先级 (P1)
-- [ ] 配置前端 Vite `manualChunks` 拆分 Three.js 与 ECharts 独立异步 Chunk
+- [x] 配置前端 Vite `manualChunks` 拆分 Three.js 与 ECharts 独立异步 Chunk（主业务包由 2.15MB 降至 209KB）
 - [ ] 持续完善微服务间契约测试覆盖率
 - [ ] 针对高并发视频感知推流进行性能调优
 

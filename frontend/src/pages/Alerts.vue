@@ -625,13 +625,18 @@ onBeforeUnmount(() => {
           </button>
         </div>
 
-        <div class="w-full h-64 rounded-2xl bg-white/45 border border-white overflow-hidden">
+        <div class="relative w-full h-64 rounded-2xl bg-[#0A0C10] border border-slate-900/15 overflow-hidden shadow-inner">
           <AnatomyPig3D
             compact
+            dark-theater
+            hide-internal-tooltip
             :exploded="inspectorExploded"
             :selected-part="activeMappedAlert ? activeMappedPart : null"
             :alert-parts="activeMappedAlert ? [activeMappedPart] : []"
           />
+          <span class="pointer-events-none absolute top-2.5 left-3 px-2.5 py-0.5 rounded-full bg-white/[0.08] border border-white/10 text-[10px] font-mono tracking-wider text-slate-200">
+            {{ inspectorExploded ? 'HOROLOGY EXPLODE' : 'LIVING SCULPTURE' }}
+          </span>
         </div>
 
         <div v-if="activeMappedAlert" class="rounded-2xl bg-white/80 p-4 border border-white space-y-2">

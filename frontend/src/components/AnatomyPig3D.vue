@@ -712,7 +712,7 @@ onMounted(async () => {
   const updateCameraAspect = (w: number, h: number) => {
     const aspect = w / Math.max(1, h);
     camera.aspect = aspect;
-    currentAspectFit = Math.max(0.58, Math.min(1.08, aspect / 1.35));
+    currentAspectFit = Math.max(0.38, Math.min(1.08, aspect / 1.42));
     camera.updateProjectionMatrix();
   };
   updateCameraAspect(initW, initH);

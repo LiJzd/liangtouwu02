@@ -18,6 +18,24 @@ const preserveSseHeaders = (proxyRes, req) => {
 
 export default defineConfig({
   plugins: [vue()],
+  build: {
+    chunkSizeWarningLimit: 750,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules/three')) {
+            return 'vendor-three'
+          }
+          if (id.includes('node_modules/echarts') || id.includes('node_modules/zrender')) {
+            return 'vendor-echarts'
+          }
+          if (id.includes('node_modules/')) {
+            return 'vendor-core'
+          }
+        },
+      },
+    },
+  },
   server: {
     proxy: {
       '/api/v1': {

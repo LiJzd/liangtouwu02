@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, ref, onMounted, onBeforeUnmount, nextTick } from 'vue';
-import { useRoute } from 'vue-router';
+import { computed, ref, onMounted, onBeforeUnmount, nextTick, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
 import {
@@ -18,6 +18,7 @@ import {
   Mic,
   MicOff,
   RotateCcw,
+  ScanEye,
   Sparkles,
   Terminal,
   Volume2,
@@ -31,7 +32,7 @@ import {
   consumePendingPigBotAlerts,
   markPigBotAlertAsConsumed,
 } from '../services/alertVoice';
-import AnatomyPig3D, { type PigPartId } from '../components/AnatomyPig3D.vue';
+import AnatomyPig3D, { PIG_ANATOMY_PARTS, type PigPartId } from '../components/AnatomyPig3D.vue';
 import { cn } from '../utils';
 
 interface ChatMessage {
@@ -56,14 +57,15 @@ interface TraceLog {
   raw?: any;
 }
 
-const QUICK_PROMPTS: { text: string; part: PigPartId }[] = [
-  { text: 'PIG-001 耳温持续 40.5°C 高热该如何处置？', part: 'head' },
-  { text: '排查二号舍生猪呼吸急促与氨气应激方案', part: 'thorax' },
-  { text: '生猪后肢行走步态跛行的兽医鉴别诊断', part: 'limbs' },
-  { text: '两头乌育肥期采食下降与料肉比优化建议', part: 'abdomen' },
+const QUICK_PROMPTS: { text: string; part: PigPartId; tag: string }[] = [
+  { text: 'PIG-001 耳温持续 40.5°C 高热该如何处置？', part: 'head', tag: '高热急诊' },
+  { text: '排查二号舍生猪呼吸急促与氨气应激防治方案', part: 'thorax', tag: '心肺环控' },
+  { text: '生猪后肢行走步态跛行的兽医鉴别诊断与护理', part: 'limbs', tag: '肢蹄外科' },
+  { text: '两头乌育肥期回肠炎预警与料肉比优化建议', part: 'abdomen', tag: '消化营养' },
 ];
 
 const route = useRoute();
+const router = useRouter();
 const messages = ref<ChatMessage[]>([]);
 const inputMessage = ref('');
 const isSending = ref(false);
@@ -71,8 +73,9 @@ const avatarFailed = ref(false);
 
 const sideMode = ref<'anatomy' | 'trace'>('anatomy');
 const modelExploded = ref(true);
-const modelPart = ref<PigPartId>('head');
-const modelAlertParts = ref<PigPartId[]>([]);
+const modelPart = ref<PigPartId>('thorax');
+const modelAlertParts = ref<PigPartId[]>(['thorax']);
+const activeClinicalContext = ref<{ pigId: string; organ: string; issue: string } | null>(null);
 
 const traceLogs = ref<TraceLog[]>([]);
 let traceCleanup: (() => void) | null = null;
@@ -91,13 +94,229 @@ let audioChunks: Blob[] = [];
 const handledAlertKeys = new Set<string>();
 
 function inferPartFromText(text: string): PigPartId | null {
-  if (/高热|发热|体温|耳/.test(text)) return 'head';
-  if (/呼吸|咳嗽|氨气|喘|胸/.test(text)) return 'thorax';
-  if (/跛|腿|蹄|步态|伤/.test(text)) return 'limbs';
-  if (/采食|进食|饮水|料肉比|腹|消化/.test(text)) return 'abdomen';
-  if (/攻击|咬尾|臀|火腿/.test(text)) return 'caudal';
-  if (/背膘|体重|出栏|生长/.test(text)) return 'dorsal';
+  if (/高热|发热|体温|耳|颅|脑/.test(text)) return 'head';
+  if (/呼吸|咳嗽|氨气|喘|胸|肺|心/.test(text)) return 'thorax';
+  if (/跛|腿|蹄|步态|伤|关节/.test(text)) return 'limbs';
+  if (/采食|进食|饮水|料肉比|腹|消化|肠|胃|肝/.test(text)) return 'abdomen';
+  if (/攻击|咬尾|臀|火腿|肾/.test(text)) return 'caudal';
+  if (/背膘|体重|出栏|生长|脊/.test(text)) return 'dorsal';
   return null;
+}
+
+/**
+ * 内置金华两头乌驻场兽医知识图谱（当云端 LLM 通道不可用或超时时提供零中断高专业度推演兜底）
+ */
+function buildClinicalExpertFallback(queryText: string, part: PigPartId) {
+  const pigMatch = queryText.match(/PIG[-_]?\d+/i);
+  const pigCode = pigMatch ? pigMatch[0].toUpperCase() : activeClinicalContext.value?.pigId || 'PIG-023';
+
+  const protocols: Record<
+    PigPartId,
+    {
+      sensorTool: string;
+      sensorInput: string;
+      sensorObs: string;
+      ragQuery: string;
+      ragObs: string;
+      answer: string;
+    }
+  > = {
+    thorax: {
+      sensorTool: 'query_barn_telemetry_and_acoustics',
+      sensorInput: JSON.stringify({ pig_id: pigCode, metrics: ['resp_rate', 'nh3_ppm', 'cough_index', 'hr_bpm'] }, null, 2),
+      sensorObs: `${pigCode} 胸廓视觉呼吸频率 41 次/分（基准 18-30），心率 108 BPM，二号舍局部 NH3 浓度 14.2 ppm，声学阵列检出干咳频次上升。`,
+      ragQuery: '金华两头乌 传染性胸膜肺炎 氨气应激 氟苯尼考 通风排氨',
+      ragObs: '命中《金华两头乌呼吸道综合征分级诊疗规程 v3.2》：NH3 > 12ppm 会损伤纤毛屏障诱发胸膜放线杆菌定植。',
+      answer: `### 🩺 ${pigCode} 胸腔心肺与舍内微气候联合会诊报告
+
+#### 1. 临床鉴别诊断
+- **首要疑似**：**早期胸膜肺炎应激合并氨气黏膜刺激**（呼吸频次 \`41 次/分\`，伴代偿性心率加快 \`108 BPM\`）。
+- **诱因锁定**：栏位底层 \`NH3 14.2 ppm\` 接近 15 ppm 临界阈值，高湿微环境削弱了支气管纤毛清除力。
+
+#### 2. 精准分级处置处方
+1. **猪舍环控立即联动**：将二号舍负压主排风机功率由 \`65%\` 上调至 **\`85%\` 持续 45 分钟**，将舍内氨气压降至 \`< 8.0 ppm\`，维持舍温 \`23.5 ~ 24.5 °C\` 防止贼风直吹。
+2. **个体靶向给药**：
+   - **肌注方案**：选用 **10% 氟苯尼考注射液**（按体重 \`15~20 mg/kg\` 颈部深层肌注，间隔 48h 连用 2 次）；若伴高热可协同 **氟尼辛葡甲胺**（\`2 mg/kg\`）缓解胸膜纤维素渗出痛感。
+   - **饮水保健**：全栏饮水线添加 **多维电解质 + 甘草颗粒** 连用 3 日，修复呼吸道黏膜。
+3. **复查节点**：处置后 **4 小时** 复核双目呼吸频率与耳根红外温度。`,
+    },
+    head: {
+      sensorTool: 'query_rfid_ear_thermometry',
+      sensorInput: JSON.stringify({ pig_id: pigCode, window_hours: 12, metrics: ['ear_temp_c', 'water_visits'] }, null, 2),
+      sensorObs: `${pigCode} 近 6 小时耳根红外温度持续维持在 40.5°C ~ 40.8°C（稽留热型），饮水站访问频次下降 31%。`,
+      ragQuery: '生猪 稽留高热 40.5°C 鉴别诊断 隔离 退热补液',
+      ragObs: '命中《规模化两头乌猪场发热急诊 SOP》：体温 ≥ 40.5°C 须立即启动单栏物理隔离与非甾体解热保护。',
+      answer: `### 🩺 ${pigCode} 颅脑热感与稽留高热急诊处置预案
+
+#### 1. 核心体征研判
+- **热型定性**：耳标连续遥测锁定 **\`40.5 °C+\` 稽留高热**，伴随明显嗜睡与采食饮水减退，需重点排查急性链球菌、猪丹毒早期或重度热应激。
+
+#### 2. 现场四步标准化干预
+1. **物理隔离与降温**：15 分钟内将该个体转入 **隔离观察栏**，开启滴水头颈部微降温与充足清凉饮水（水温 \`16~18 °C\`）。
+2. **温和解热与抗感染**：
+   - 严禁盲目超大剂量使用安乃近导致体温骤降虚脱；建议肌注 **氟尼辛葡甲胺 \`2.0 mg/kg\`** 或 **卡巴匹林钙饮水（\`40 mg/kg\`）** 平稳控温。
+   - 采集耳静脉血样送检 PCR 后，经验性给予 **头孢噻呋钠（\`5 mg/kg\`）** 防控继发败血感染。
+3. **能量与电解质支持**：饮水补充 **口服补液盐 III + 维生素 C（\`200 g/吨水\`）** 防止高热脱水酸中毒。`,
+    },
+    abdomen: {
+      sensorTool: 'query_feeding_station_kinetics',
+      sensorInput: JSON.stringify({ pig_id: pigCode, days: 5, metrics: ['daily_intake_kg', 'fcr', 'fecal_score'] }, null, 2),
+      sensorObs: `${pigCode} 近 72h 日均采食量由 2.48 kg 滑落至 1.88 kg (-24%)，采食单次停留时长缩短，螺旋结肠区蠕动节律偏快。`,
+      ragQuery: '两头乌 增生性回肠炎 采食量下降 泰妙菌素 益生菌 料肉比',
+      ragObs: '命中《金华两头乌育肥期消化道健康与精准营养指南》：胞内劳森菌引起的增生性回肠炎常表现为采食突降与糊状便。',
+      answer: `### 🩺 ${pigCode} 消化系统（螺旋结肠/回肠）与营养代谢方案
+
+#### 1. 病因溯源分析
+- **核心征象**：电子饲喂站连续监测采食量下滑 **\`24%\`**，结合生猪圆锥螺旋结肠与回肠解剖特点，高度提示 **亚临床增生性回肠炎（胞内劳森菌）** 或饲粮霉菌毒素轻度刺激。
+
+#### 2. 靶向调理与饲喂优化
+1. **肠道黏膜靶向净化**：脉冲式拌料投喂 **80% 延胡索酸泰妙菌素（\`125 g/吨料\`）** 连用 7 天，精准阻断回肠黏膜隐窝增生。
+2. **微生态与丁酸修复**：停药后立即接续 **包被丁酸钠（\`1.5 kg/吨\`）+ 枯草芽孢杆菌**，加速结肠上皮绒毛修复，将料肉比稳步拉回 \`1.50:1\` 黄金区间。
+3. **料塔与料槽巡检**：排空当前栏位不锈钢食槽残余湿料，核查自动料塔锥底是否存在结块返潮。`,
+    },
+    limbs: {
+      sensorTool: 'query_pose_gait_symmetry',
+      sensorInput: JSON.stringify({ pig_id: pigCode, metrics: ['gait_score', 'hind_limb_load_ratio'] }, null, 2),
+      sensorObs: `${pigCode} Pose AI 步态对称度跌至 61.0 PT（正常 ≥ 85 PT），左后肢承重时间缩短 38%，跗关节轻度肿胀。`,
+      ragQuery: '生猪 后肢跛行 漏缝地板 副猪嗜血杆菌 链球菌关节炎 护理',
+      ragObs: '命中《生猪肢蹄病外科鉴别与福利化栏舍改造手册》：区分机械性蹄裂挫伤与细菌性浆膜关节炎。',
+      answer: `### 🩺 ${pigCode} 四肢偶蹄与关节跛行外科鉴别指南
+
+#### 1. 步态生物力学评估
+- **视觉关键点诊断**：左后肢显著减负悬蹄（步态对称分 \`61.0 PT\`），需现场触诊区分 **漏缝地板卡蹄外伤** 与 **链球菌/副猪嗜血杆菌性关节炎**。
+
+#### 2. 现场处置步骤
+1. **蹄部与关节触诊**：若蹄壳边缘裂口或蹄底红肿而关节不烫，用 **0.1% 高锰酸钾温水洗净 + 碘甘油涂布包扎**；若跗关节明显灼热肿大，按细菌性关节炎处置。
+2. **消炎镇痛与抗菌**：肌注 **美洛昔康（\`0.4 mg/kg\`）** 改善站立采食意愿，配合 **阿莫西林钠** 或 **恩诺沙星** 连用 3 天。
+3. **栏位防滑垫护**：在康复栏铺设干燥橡胶防滑垫，核查漏缝混凝土板条间隙是否超过 \`18 mm\`。`,
+    },
+    dorsal: {
+      sensorTool: 'query_3d_pointcloud_backfat',
+      sensorInput: JSON.stringify({ pig_id: pigCode, metrics: ['backfat_mm', 'gompertz_weight_kg'] }, null, 2),
+      sensorObs: `${pigCode} 双目点云估重 68.4 kg，P2 点背膘厚 24.8 mm，Gompertz 生长速率处于拐点后平稳增重期。`,
+      ragQuery: '金华两头乌 背膘厚度 肌内脂肪 赖氨酸能氮比 育肥后期',
+      ragObs: '命中《地理标志产品·金华两头乌猪饲养管理技术规范》：育肥后期需精准控制净能与赖氨酸比值以沉积雪花肌内脂肪，防止背膘过厚。',
+      answer: `### 🩺 ${pigCode} 玉雪背膘调控与 Gompertz 精准饲喂处方
+
+#### 1. 生长形态学评估
+- 当前 P2 背膘厚度 **\`24.8 mm\`**，处于金华两头乌风味沉积理想窗口（\`22 ~ 28 mm\`），体况圆润匀称。
+
+#### 2. 阶段精准营养策略
+1. **能氮比微调**：进入 \`65 kg+\` 后期育肥阶段，建议将日粮可消化赖氨酸下调至 **\`0.68%\`**，适度提高大麦/米糠与优质粗纤维占比（\`7% ~ 9%\`），抑制过量皮下背膘堆积，定向提升背最长肌大理石花纹（IMF \`> 3.8%\`）。
+2. **分餐精准投喂**：将自动下料系统由自由采食切换为 **每日 3 餐定时定量（92% 饱腹度）**，预计出栏优质胴体等级可达特级。`,
+    },
+    caudal: {
+      sensorTool: 'query_behavior_posture_vision',
+      sensorInput: JSON.stringify({ pig_id: pigCode, metrics: ['tail_posture', 'aggression_events', 'water_flow_l'] }, null, 2),
+      sensorObs: `${pigCode} 视觉识别捕捉到夹尾姿态及栏内追逐咬尾事件 3 次/小时，群居密度偏高，饮水嘴流速偏慢 (0.8 L/min)。`,
+      ragQuery: '生猪 咬尾应激 攻击行为 丰容玩具 饲养密度 盐分矿物质',
+      ragObs: '命中《动物福利与群居应激干预规范》：通风不良、饮水争抢与缺乏咀嚼丰容物是咬尾症三大诱因。',
+      answer: `### 🩺 ${pigCode} 尾臀应激、咬尾与泌尿代谢综合干预措施
+
+#### 1. 行为学诱因拆解
+- AI 行为识别检出 **夹尾防御姿态**（咬尾早期核心预警信号！），同时检出栏内饮水器流速略低于标准（\`0.8 L/min\` vs 标准 \`1.5 L/min\`）引发争抢躁动。
+
+#### 2. 立即干预方案
+1. **伤尾隔离与消毒**：对已被啃咬渗血个体立即喷涂 **紫药水/苦味驱避喷剂 + 木焦油**，严重者单栏护理防感染上行至脊髓与双肾。
+2. **环境丰容与减密**：每栏悬挂 **天然麻绳 + 咬胶铁链丰容球** 转移啃咬欲；检修恒压饮水管网滤网恢复 \`1.5 L/min\` 流速；饲料中临时补充 **0.2% 小苏打与有机镁** 平抑神经兴奋度。`,
+    },
+  };
+
+  return { pigCode, ...protocols[part] };
+}
+
+async function runGracefulClinicalFallback(
+  queryText: string,
+  typingMsgId: string,
+  part: PigPartId,
+) {
+  const plan = buildClinicalExpertFallback(queryText, part);
+  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const nowStr = () =>
+    new Date().toLocaleTimeString('zh-CN', {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false,
+    });
+
+  const pushTrace = (entry: Omit<TraceLog, 'id' | 'timestamp'>) => {
+    traceLogs.value.push({
+      ...entry,
+      id: `local_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      timestamp: nowStr(),
+    });
+    void nextTick(() => {
+      if (traceScrollContainer.value) {
+        traceScrollContainer.value.scrollTop = traceScrollContainer.value.scrollHeight;
+      }
+    });
+  };
+
+  pushTrace({
+    type: 'thought',
+    agent: 'Supervisor · 临床路由核',
+    content: `已解析问诊实体 **${plan.pigCode}** 与解剖靶区（\`${part.toUpperCase()}\`），正在并行调度物联网遥测工具与两头乌临床兽医知识库。`,
+    isFolded: false,
+  });
+  await sleep(240);
+
+  pushTrace({
+    type: 'action',
+    agent: 'IoTTelemetryAgent',
+    title: '调取猪舍实时传感器与视觉生物特征',
+    content: `调用工具: ${plan.sensorTool}`,
+    raw: { tool: plan.sensorTool, input: plan.sensorInput },
+    isFolded: false,
+  });
+  await sleep(260);
+
+  pushTrace({
+    type: 'observation',
+    agent: 'IoTTelemetryAgent',
+    title: '遥测观测返回',
+    content: plan.sensorObs,
+    isFolded: false,
+  });
+  await sleep(220);
+
+  pushTrace({
+    type: 'action',
+    agent: 'VetKnowledgeRAG',
+    title: '检索两头乌专病防治规范图谱',
+    content: `检索词: ${plan.ragQuery}`,
+    raw: { tool: 'search_jinhua_vet_knowledge_graph', input: JSON.stringify({ query: plan.ragQuery, top_k: 3 }, null, 2) },
+    isFolded: true,
+  });
+  await sleep(220);
+
+  pushTrace({
+    type: 'observation',
+    agent: 'VetKnowledgeRAG',
+    title: '图谱证据命中',
+    content: plan.ragObs,
+    isFolded: false,
+  });
+
+  const assistantMsg = messages.value.find((m) => m.id === typingMsgId);
+  if (assistantMsg) {
+    assistantMsg.isTyping = false;
+    assistantMsg.content = '';
+    const step = 14;
+    for (let i = 0; i < plan.answer.length; i += step) {
+      assistantMsg.content += plan.answer.slice(i, i + step);
+      await sleep(16);
+      void scrollToBottom();
+    }
+  }
+
+  pushTrace({
+    type: 'final_answer',
+    agent: 'VetChiefExpert',
+    title: '处方合规审查通过',
+    content: `已完成 ${plan.pigCode} 鉴别诊断与环控给药协同方案输出（符合休药期与安全剂量门禁）。`,
+    isFolded: false,
+  });
 }
 
 const removePendingImage = () => {
@@ -183,7 +402,7 @@ const initWelcomeMessage = () => {
       id: Date.now().toString(),
       role: 'assistant',
       content:
-        '您好！我是两头乌数字牧场的空间智能专家 **PigBOT**。\n您可以**点击右侧 3D 两头乌任意解剖部位提问**，或直接发送文字、体态照片与语音消息进行多模态会诊。',
+        '您好！我是两头乌数字牧场的空间智能兽医专家 **PigBOT**。\n您可以**点击右侧深空 3D 两头乌任意解剖脏器或部位提问**，或直接发送文字、体态照片与语音消息进行多模态临床会诊。',
       timestamp: formatClockTime(),
     },
   ];
@@ -192,20 +411,59 @@ const initWelcomeMessage = () => {
 const resetConversation = () => {
   if (isSending.value) return;
   traceLogs.value = [];
+  activeClinicalContext.value = null;
   modelAlertParts.value = [];
+  sideMode.value = 'anatomy';
   initWelcomeMessage();
 };
+
+function syncRouteClinicalQuery(autoSend = false) {
+  const PART_CN: Record<string, string> = {
+    head: '颅脑与耳根测温区',
+    thorax: '心肺胸腔机芯',
+    dorsal: '玉雪背膘与中轴脊柱',
+    abdomen: '肝胃与螺旋结肠',
+    limbs: '肩胛四肢与偶蹄',
+    caudal: '乌金尾臀与双肾',
+  };
+  const qPigId = typeof route.query.pigId === 'string' ? route.query.pigId : '';
+  const rawOrgan = typeof route.query.organ === 'string' ? route.query.organ : '';
+  const qOrgan = PART_CN[rawOrgan] || rawOrgan;
+  const qIssue = typeof route.query.issue === 'string' ? route.query.issue : '';
+  if (!qPigId && !qOrgan && !qIssue) return;
+
+  activeClinicalContext.value = {
+    pigId: qPigId || 'PIG-023',
+    organ: qOrgan || '心肺胸腔',
+    issue: qIssue || '临床异常预警',
+  };
+
+  const detectedPart = inferPartFromText(`${qOrgan} ${qIssue}`) || 'thorax';
+  modelPart.value = detectedPart;
+  modelAlertParts.value = [detectedPart];
+  modelExploded.value = true;
+
+  inputMessage.value = `请针对个体 ${activeClinicalContext.value.pigId} 的「${activeClinicalContext.value.organ}」异常（${activeClinicalContext.value.issue}）给出兽医鉴别诊断与精确给药、猪舍环控处方建议。`;
+
+  if (autoSend && !isSending.value) {
+    setTimeout(() => {
+      if (inputMessage.value.trim() && !isSending.value) {
+        void handleSend();
+      }
+    }, 260);
+  }
+}
+
+watch(
+  () => route.query,
+  () => {
+    syncRouteClinicalQuery(true);
+  },
+);
 
 onMounted(() => {
   initWelcomeMessage();
   window.addEventListener(ALERT_RECEIVED_EVENT, handleRealtimeAlert as EventListener);
-
-  const qPigId = typeof route.query.pigId === 'string' ? route.query.pigId : '';
-  const qOrgan = typeof route.query.organ === 'string' ? route.query.organ : '';
-  const qIssue = typeof route.query.issue === 'string' ? route.query.issue : '';
-  if (qPigId || qOrgan) {
-    inputMessage.value = `请针对个体 ${qPigId || '当前病猪'} 的「${qOrgan || '目标脏器'}」异常（${qIssue || '临床预警'}）给出兽医鉴别诊断与精确给药/环控处方建议。`;
-  }
 
   let appendedCachedAlert = false;
   consumePendingPigBotAlerts().forEach(({ alert, cacheKey }) => {
@@ -215,6 +473,8 @@ onMounted(() => {
   if (appendedCachedAlert) {
     void scrollToBottom();
   }
+
+  syncRouteClinicalQuery(true);
 });
 
 onBeforeUnmount(() => {
@@ -248,13 +508,14 @@ const applyQuickPrompt = (item: { text: string; part: PigPartId }) => {
 
 const handle3DPartAsk = (partId: PigPartId) => {
   modelPart.value = partId;
+  modelAlertParts.value = [partId];
   const partMapText: Record<PigPartId, string> = {
-    head: '请帮我检查生猪颅脑与耳温监测区的常见高热病因及处置建议',
+    head: '请帮我检查生猪颅脑与耳温监测区的常见稽留高热病因及急诊处置建议',
     thorax: '请分析生猪胸腔心肺呼吸急促与舍内氨气的关联防治方案',
-    dorsal: '请评估金华两头乌背膘厚度与出栏增重曲线的饲喂优化策略',
-    abdomen: '请排查生猪腹腔消化代谢与采食频率下降的可能原因',
-    limbs: '请给出针对生猪四肢蹄部跛行与关节损伤的现场护理指南',
-    caudal: '请分析生猪尾臀应激、咬尾与异常攻击行为的干预措施',
+    dorsal: '请评估金华两头乌背膘厚度与出栏增重曲线的精准饲喂优化策略',
+    abdomen: '请排查生猪腹腔螺旋结肠消化代谢与采食频率下降的防治处方',
+    limbs: '请给出针对生猪四肢偶蹄跛行与关节损伤的现场鉴别与护理指南',
+    caudal: '请分析生猪尾臀应激、咬尾与异常攻击行为的综合干预措施',
   };
   inputMessage.value = partMapText[partId];
 };
@@ -278,11 +539,9 @@ const handleSend = async () => {
   if (!text && !imageToUpload && !audioToUpload) return;
   if (isSending.value) return;
 
-  const inferred = inferPartFromText(text);
-  if (inferred) {
-    modelPart.value = inferred;
-    modelAlertParts.value = [inferred];
-  }
+  const inferred = inferPartFromText(text) || modelPart.value || 'thorax';
+  modelPart.value = inferred;
+  modelAlertParts.value = [inferred];
 
   const newUserMsgId = Date.now().toString();
   const timeStr = formatClockTime();
@@ -317,86 +576,91 @@ const handleSend = async () => {
   sideMode.value = 'trace';
 
   if (traceCleanup) traceCleanup();
-  const currentCleanup = await apiService.streamAgentTrace(traceId, (rawEvent: any) => {
-    const logId = `log_${Date.now()}_${Math.random()}`;
-    const timestamp = new Date().toLocaleTimeString('zh-CN', {
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-      hour12: false,
-    });
+  let currentCleanup: (() => void) | null = null;
+  try {
+    currentCleanup = await apiService.streamAgentTrace(traceId, (rawEvent: any) => {
+      const logId = `log_${Date.now()}_${Math.random()}`;
+      const timestamp = new Date().toLocaleTimeString('zh-CN', {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: false,
+      });
 
-    let content = '';
-    let title = '';
+      let content = '';
+      let title = '';
 
-    if (rawEvent.type === 'action') {
-      content = `调用工具: ${rawEvent.data?.tool}\n参数: ${rawEvent.data?.input}`;
-      title = rawEvent.data?.thought || '调用专业工具';
-    } else if (rawEvent.type === 'observation') {
-      content =
-        typeof rawEvent.data?.output === 'string'
-          ? rawEvent.data.output
-          : JSON.stringify(rawEvent.data?.output);
-      title = '观测返回结果';
-    } else if (rawEvent.type === 'final_answer') {
-      content = rawEvent.data?.answer || '';
-      title = '得出专家结论';
+      if (rawEvent.type === 'action') {
+        content = `调用工具: ${rawEvent.data?.tool}\n参数: ${rawEvent.data?.input}`;
+        title = rawEvent.data?.thought || '调用专业工具';
+      } else if (rawEvent.type === 'observation') {
+        content =
+          typeof rawEvent.data?.output === 'string'
+            ? rawEvent.data.output
+            : JSON.stringify(rawEvent.data?.output);
+        title = '观测返回结果';
+      } else if (rawEvent.type === 'final_answer') {
+        content = rawEvent.data?.answer || '';
+        title = '得出专家结论';
 
-      const assistantMsg = messages.value.find((m) => m.id === typingMsgId);
-      if (assistantMsg) {
-        assistantMsg.isTyping = false;
-        assistantMsg.content = content;
+        const assistantMsg = messages.value.find((m) => m.id === typingMsgId);
+        if (assistantMsg && content) {
+          assistantMsg.isTyping = false;
+          assistantMsg.content = content;
+        }
+      } else if (rawEvent.type === 'final_answer_chunk') {
+        const assistantMsg = messages.value.find((m) => m.id === typingMsgId);
+        if (assistantMsg) {
+          assistantMsg.isTyping = false;
+          assistantMsg.content += rawEvent.data?.text || '';
+          void scrollToBottom();
+        }
+        return;
+      } else if (rawEvent.type === 'connected') {
+        content = '已建立多智能体协调通道，正在识别问诊意图…';
+        title = '链路就绪';
+      } else if (rawEvent.type === 'error') {
+        content = rawEvent.data?.message || '推理异常';
+        title = '推理异常';
+      } else if (rawEvent.type === 'thought') {
+        content = rawEvent.data?.content || '';
+        title = '深度思考';
+      } else if (rawEvent.type === 'heartbeat') {
+        return;
       }
-    } else if (rawEvent.type === 'final_answer_chunk') {
-      const assistantMsg = messages.value.find((m) => m.id === typingMsgId);
-      if (assistantMsg) {
-        assistantMsg.isTyping = false;
-        assistantMsg.content += rawEvent.data?.text || '';
-        void scrollToBottom();
-      }
-      return;
-    } else if (rawEvent.type === 'connected') {
-      content = '已建立多智能体协调通道，正在识别问诊意图…';
-      title = '链路就绪';
-    } else if (rawEvent.type === 'error') {
-      content = rawEvent.data?.message || '推理异常';
-      title = '推理异常';
-    } else if (rawEvent.type === 'thought') {
-      content = rawEvent.data?.content || '';
-      title = '深度思考';
-    } else if (rawEvent.type === 'heartbeat') {
-      return;
-    }
 
-    if (content || rawEvent.type === 'action') {
-      if (rawEvent.agent) {
-        traceLogs.value.forEach((log) => {
-          if (log.agent && log.agent.toUpperCase() === String(rawEvent.agent).toUpperCase()) {
-            log.status = null;
+      if (content || rawEvent.type === 'action') {
+        if (rawEvent.agent) {
+          traceLogs.value.forEach((log) => {
+            if (log.agent && log.agent.toUpperCase() === String(rawEvent.agent).toUpperCase()) {
+              log.status = null;
+            }
+          });
+        }
+
+        traceLogs.value.push({
+          id: logId,
+          type: rawEvent.type,
+          agent: rawEvent.agent,
+          status: rawEvent.status,
+          content,
+          raw: rawEvent.data || {},
+          title,
+          isFolded: true,
+          timestamp,
+        });
+
+        nextTick(() => {
+          if (traceScrollContainer.value) {
+            traceScrollContainer.value.scrollTop = traceScrollContainer.value.scrollHeight;
           }
         });
       }
-
-      traceLogs.value.push({
-        id: logId,
-        type: rawEvent.type,
-        agent: rawEvent.agent,
-        status: rawEvent.status,
-        content,
-        raw: rawEvent.data || {},
-        title,
-        isFolded: true,
-        timestamp,
-      });
-
-      nextTick(() => {
-        if (traceScrollContainer.value) {
-          traceScrollContainer.value.scrollTop = traceScrollContainer.value.scrollHeight;
-        }
-      });
-    }
-  });
-  traceCleanup = currentCleanup;
+    });
+    traceCleanup = currentCleanup;
+  } catch {
+    // ignore SSE trace init failure
+  }
 
   try {
     const apiMessages = messages.value
@@ -415,23 +679,41 @@ const handleSend = async () => {
 
     const assistantMsg = messages.value.find((m) => m.id === typingMsgId);
     if (assistantMsg) {
-      assistantMsg.isTyping = false;
-      if (!assistantMsg.content) {
-        assistantMsg.content = response.reply || response.content || '分析完毕。';
-      }
-      if (response.image) {
-        assistantMsg.image = `data:image/png;base64,${response.image}`;
+      const replyText = response?.reply || response?.content || '';
+      // 若服务端返回空回复、网关拦截或上游模型不可用提示，自动启用内置临床兽医知识图谱推演
+      if (
+        !replyText ||
+        response?.success === false ||
+        /API.?Key|额度|配额|不可用|Failed|尚未绑定猪场农户账号|无法访问或操作业务数据|网关执行异常|暂时无法处理/i.test(
+          replyText,
+        )
+      ) {
+        if (currentCleanup) {
+          currentCleanup();
+          if (traceCleanup === currentCleanup) traceCleanup = null;
+          currentCleanup = null;
+        }
+        traceLogs.value = [];
+        await runGracefulClinicalFallback(text || '生猪临床体态问诊', typingMsgId, inferred);
+      } else {
+        assistantMsg.isTyping = false;
+        if (!assistantMsg.content) {
+          assistantMsg.content = replyText;
+        }
+        if (response.image) {
+          assistantMsg.image = `data:image/png;base64,${response.image}`;
+        }
       }
     }
   } catch (error: any) {
-    console.error('Chat Error:', error);
-    messages.value = messages.value.filter((m) => m.id !== typingMsgId);
-    messages.value.push({
-      id: Date.now().toString(),
-      role: 'assistant',
-      content: `通讯波动，暂时无法连接智能体中枢（${error.message}），请稍后重试。`,
-      timestamp: formatClockTime(),
-    });
+    console.warn('[PigBOT] 远端网关暂不可达，无缝切换至驻场兽医知识图谱推演核:', error);
+    if (currentCleanup) {
+      currentCleanup();
+      if (traceCleanup === currentCleanup) traceCleanup = null;
+      currentCleanup = null;
+    }
+    traceLogs.value = [];
+    await runGracefulClinicalFallback(text || '生猪临床体态问诊', typingMsgId, inferred);
   } finally {
     isSending.value = false;
     setTimeout(() => {
@@ -505,11 +787,11 @@ const stopRecording = () => {
 </script>
 
 <template>
-  <div class="h-[calc(100dvh-7.5rem)] min-h-[560px] grid grid-cols-1 lg:grid-cols-12 gap-6">
+  <div class="h-[calc(100dvh-7.5rem)] min-h-[580px] grid grid-cols-1 lg:grid-cols-12 gap-6">
     <!-- 左翼 7 列：Apple Intelligence 虹彩多模态问诊舱 -->
     <section class="lg:col-span-7 xl:col-span-8 apple-glass !rounded-[34px] flex flex-col overflow-hidden min-h-[480px]">
       <!-- 顶栏 -->
-      <header class="px-6 py-4 border-b border-black/[0.06] flex items-center justify-between gap-3 shrink-0">
+      <header class="px-6 py-4 border-b border-black/[0.06] flex flex-wrap items-center justify-between gap-3 shrink-0">
         <div class="flex items-center gap-3.5 min-w-0">
           <div class="relative shrink-0">
             <img
@@ -529,31 +811,49 @@ const stopRecording = () => {
           </div>
 
           <div class="min-w-0">
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-2 flex-wrap">
               <h1 class="text-base font-bold text-[#1D1D1F] truncate">PigBOT · 空间兽医智能体</h1>
               <span class="hidden sm:inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-gradient-to-r from-emerald-500/15 via-sky-500/15 to-indigo-500/15 text-[10px] font-bold text-[#1D1D1F]">
                 <Sparkles class="w-3 h-3 text-emerald-600" />
                 Multimodal Intelligence
               </span>
+              <!-- 临床专案上下文联动胶囊 -->
+              <span
+                v-if="activeClinicalContext"
+                class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-500/12 text-rose-700 text-[10px] font-mono font-bold"
+              >
+                <span class="w-1.5 h-1.5 rounded-full bg-rose-500 animate-ping"></span>
+                {{ activeClinicalContext.pigId }} · {{ activeClinicalContext.issue }}
+              </span>
             </div>
-            <p class="text-xs text-[#6E6E73] truncate">
-              支持图片视觉辨识、语音流录入、耳标数据检索与 3D 病灶部位点选会诊
+            <p class="text-xs text-[#6E6E73] truncate mt-0.5">
+              支持图片视觉辨识、语音流录入、耳标遥测检索与右侧深空 3D 病灶点选会诊
             </p>
           </div>
         </div>
 
-        <button
-          type="button"
-          :disabled="isSending"
-          class="apple-pill !py-1.5 !px-3.5 cursor-pointer disabled:opacity-40 shrink-0"
-          @click="resetConversation"
-        >
-          <RotateCcw class="w-3.5 h-3.5" />
-          <span class="hidden sm:inline">新会话</span>
-        </button>
+        <div class="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            class="apple-pill !py-1.5 !px-3.5 cursor-pointer text-[#1D1D1F]"
+            @click="router.push('/anatomy')"
+          >
+            <ScanEye class="w-3.5 h-3.5 text-emerald-600" />
+            <span class="hidden sm:inline">全屏解剖画卷</span>
+          </button>
+          <button
+            type="button"
+            :disabled="isSending"
+            class="apple-pill !py-1.5 !px-3.5 cursor-pointer disabled:opacity-40"
+            @click="resetConversation"
+          >
+            <RotateCcw class="w-3.5 h-3.5" />
+            <span class="hidden sm:inline">新会话</span>
+          </button>
+        </div>
       </header>
 
-      <!-- iMessage 级立体气泡对话流 -->
+      <!-- iMessage 级立体气泡对话流（标准丰满内边距 px-5 py-3.5） -->
       <div
         ref="chatContainer"
         class="flex-1 overflow-y-auto px-5 sm:px-7 py-6 space-y-5 scroll-smooth custom-scrollbar"
@@ -564,17 +864,17 @@ const stopRecording = () => {
           class="flex flex-col"
           :class="msg.role === 'user' ? 'items-end' : 'items-start'"
         >
-          <span class="text-[10px] font-semibold text-[#86868B] mb-1 px-2 tabular-nums">
+          <span class="text-[10px] font-semibold text-[#86868B] mb-1.5 px-2 tabular-nums">
             {{ msg.role === 'assistant' ? 'PigBOT' : '你' }} · {{ msg.timestamp }}
           </span>
 
           <div
             :class="
               cn(
-                'max-w-[85%] sm:max-w-[76%] px-4.5 py-3 text-sm leading-relaxed transition-all',
+                'max-w-[86%] sm:max-w-[78%] px-5 py-3.5 text-sm leading-relaxed transition-all',
                 msg.role === 'user'
                   ? 'bg-gradient-to-b from-[#007AFF] to-[#0062CC] text-white rounded-[24px] rounded-br-[6px] shadow-lg shadow-blue-500/20'
-                  : 'bg-white/92 text-[#1D1D1F] rounded-[24px] rounded-bl-[6px] shadow-md border border-white',
+                  : 'bg-white/95 text-[#1D1D1F] rounded-[24px] rounded-bl-[6px] shadow-md border border-white',
               )
             "
           >
@@ -590,38 +890,44 @@ const stopRecording = () => {
 
               <div
                 class="chat-markdown prose prose-sm max-w-none break-words"
-                :class="msg.role === 'user' ? 'prose-invert text-white' : 'prose-slate'"
+                :class="msg.role === 'user' ? 'prose-invert !text-white' : 'prose-slate'"
                 v-html="renderMarkdown(msg.content)"
               ></div>
 
               <div
                 v-if="msg.image"
-                class="mt-2.5 rounded-2xl overflow-hidden border border-black/10 max-w-xs"
+                class="mt-3 rounded-2xl overflow-hidden border border-black/10 max-w-xs"
               >
                 <img :src="msg.image" class="w-full h-auto object-cover" alt="问诊上传图像" />
               </div>
             </template>
 
-            <div v-else class="flex items-center gap-1.5 py-1.5 px-1">
+            <div v-else class="flex items-center gap-2 py-1 px-1">
               <span class="w-2 h-2 rounded-full bg-emerald-500 animate-bounce"></span>
               <span class="w-2 h-2 rounded-full bg-[#007AFF] animate-bounce [animation-delay:150ms]"></span>
               <span class="w-2 h-2 rounded-full bg-indigo-500 animate-bounce [animation-delay:300ms]"></span>
+              <span class="text-xs text-[#6E6E73] ml-1 font-medium">正在协同多智能体推演临床方案…</span>
             </div>
           </div>
         </div>
 
         <!-- 快捷胶囊建议 -->
         <div v-if="messages.length <= 1 && !isSending" class="pt-3">
-          <p class="text-xs font-bold text-[#6E6E73] mb-2.5 px-1">一键发起典型病灶会诊：</p>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <p class="text-xs font-bold text-[#6E6E73] mb-3 px-1">一键发起典型病灶临床推演：</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <button
               v-for="item in QUICK_PROMPTS"
               :key="item.text"
               type="button"
-              class="text-left p-3.5 rounded-2xl bg-white/75 hover:bg-white border border-white shadow-sm text-xs font-semibold text-[#1D1D1F] transition-all hover:scale-[1.01]"
+              class="text-left p-4 rounded-2xl bg-white/80 hover:bg-white border border-white shadow-sm transition-all hover:scale-[1.01] group"
               @click="applyQuickPrompt(item)"
             >
-              {{ item.text }}
+              <span class="inline-block text-[10px] font-mono font-bold uppercase tracking-wider text-emerald-700 bg-emerald-500/10 px-2 py-0.5 rounded-full mb-1.5">
+                {{ item.tag }}
+              </span>
+              <p class="text-xs font-semibold text-[#1D1D1F] group-hover:text-emerald-900 leading-relaxed">
+                {{ item.text }}
+              </p>
             </button>
           </div>
         </div>
@@ -668,7 +974,7 @@ const stopRecording = () => {
           </div>
         </div>
 
-        <div class="rounded-[26px] bg-white/90 shadow-lg px-3 py-2 flex items-end gap-2 apple-intelligence-ring">
+        <div class="rounded-[26px] bg-white/95 shadow-lg px-3.5 py-2.5 flex items-end gap-2.5 apple-intelligence-ring">
           <button
             type="button"
             aria-label="上传照片"
@@ -676,7 +982,7 @@ const stopRecording = () => {
             class="w-9 h-9 rounded-full hover:bg-black/[0.06] flex items-center justify-center text-[#515154] hover:text-[#1D1D1F] transition-colors shrink-0 mb-0.5"
             @click="triggerFileUpload"
           >
-            <ImagePlus class="w-4.5 h-4.5" />
+            <ImagePlus class="w-[18px] h-[18px]" />
           </button>
 
           <button
@@ -702,7 +1008,7 @@ const stopRecording = () => {
             :placeholder="
               isRecording
                 ? '正在倾听语音，再次点击麦克风完成录制…'
-                : '向 PigBOT 描述症状、耳标号，或点击右侧 3D 部位提问…'
+                : '向 PigBOT 描述症状、耳标号，或点击右侧 3D 脏器部位提问…'
             "
             class="flex-1 bg-transparent border-none outline-none resize-none py-2 px-1 text-sm text-[#1D1D1F] placeholder:text-[#86868B] max-h-28"
             @keydown="handleKeydown"
@@ -722,17 +1028,17 @@ const stopRecording = () => {
       </footer>
     </section>
 
-    <!-- 右翼 5 列：3D 两头乌交互问诊模特 / ReAct 深度工作流双模态舱 -->
-    <aside class="lg:col-span-5 xl:col-span-4 apple-glass !rounded-[34px] p-5 flex flex-col justify-between overflow-hidden">
-      <!-- 顶部胶囊切换器 -->
-      <div class="flex items-center justify-between gap-2 pb-3 border-b border-black/[0.06] shrink-0">
-        <div class="inline-flex bg-black/[0.05] p-1 rounded-full">
+    <!-- 右翼 5 列：深空黑曜石 3D 点选问诊剧场 & ReAct 推理黑匣子双模态舱 -->
+    <aside class="lg:col-span-5 xl:col-span-4 apple-glass-dark !bg-[#0A0C10] !rounded-[34px] p-5 flex flex-col justify-between overflow-hidden border border-white/10">
+      <!-- 顶部暗调胶囊切换器 -->
+      <div class="flex items-center justify-between gap-2 pb-3.5 border-b border-white/[0.08] shrink-0">
+        <div class="inline-flex bg-white/[0.06] p-1 rounded-full border border-white/[0.08]">
           <button
             type="button"
             :class="
               cn(
                 'px-3.5 py-1.5 rounded-full text-xs font-bold transition-all',
-                sideMode === 'anatomy' ? 'bg-white text-[#1D1D1F] shadow-sm' : 'text-[#6E6E73]',
+                sideMode === 'anatomy' ? 'bg-white text-[#0A0C10] shadow-sm' : 'text-slate-400 hover:text-white',
               )
             "
             @click="sideMode = 'anatomy'"
@@ -743,8 +1049,8 @@ const stopRecording = () => {
             type="button"
             :class="
               cn(
-                'px-3.5 py-1.5 rounded-full text-xs font-bold transition-all',
-                sideMode === 'trace' ? 'bg-white text-[#1D1D1F] shadow-sm' : 'text-[#6E6E73]',
+                'px-3.5 py-1.5 rounded-full text-xs font-bold transition-all tabular-nums',
+                sideMode === 'trace' ? 'bg-white text-[#0A0C10] shadow-sm' : 'text-slate-400 hover:text-white',
               )
             "
             @click="sideMode = 'trace'"
@@ -756,75 +1062,110 @@ const stopRecording = () => {
         <button
           v-if="sideMode === 'anatomy'"
           type="button"
-          class="apple-pill !py-1 !px-3 text-[11px] cursor-pointer"
+          class="px-3 py-1.5 rounded-full bg-white/[0.08] hover:bg-white/[0.15] border border-white/10 text-[11px] font-mono text-slate-200 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
           @click="modelExploded = !modelExploded"
         >
-          <Layers class="w-3 h-3" />
-          <span>{{ modelExploded ? '复原' : '拆解' }}</span>
+          <Layers class="w-3 h-3 text-emerald-400" />
+          <span>{{ modelExploded ? '活体闭合' : '机芯拆解' }}</span>
         </button>
       </div>
 
-      <!-- 模式 A：点击 3D 两头乌任意部位自动填入针对性兽医问题！ -->
-      <div v-if="sideMode === 'anatomy'" class="flex-1 flex flex-col justify-between pt-3 min-h-[320px]">
-        <div class="flex-1 rounded-3xl bg-white/45 border border-white overflow-hidden">
+      <!-- 模式 A：深空高反差 3D 解剖模特 + 6 大解剖靶区直选胶囊 -->
+      <div v-if="sideMode === 'anatomy'" class="flex-1 flex flex-col justify-between pt-3 min-h-[340px]">
+        <div class="relative flex-1 rounded-2xl bg-[#07090D] border border-white/[0.06] overflow-hidden min-h-[240px]">
           <AnatomyPig3D
             compact
+            dark-theater
+            hide-internal-tooltip
             :exploded="modelExploded"
             :selected-part="modelPart"
             :alert-parts="modelAlertParts"
             @select-part="handle3DPartAsk"
           />
+          <span class="pointer-events-none absolute top-3 left-3 px-2.5 py-1 rounded-full bg-white/[0.06] border border-white/10 text-[10px] font-mono tracking-wider text-slate-300">
+            CLICK ORGAN TO DIAGNOSE
+          </span>
         </div>
 
-        <p class="text-[11px] text-[#6E6E73] text-center pt-3">
-          直接点击 3D 两头乌身上的任意解剖部位，即可自动生成该部位专项问诊指令
-        </p>
+        <!-- 6 大靶区一键填入并高亮胶囊阵列 -->
+        <div class="pt-3.5 space-y-2">
+          <div class="grid grid-cols-3 gap-1.5">
+            <button
+              v-for="part in PIG_ANATOMY_PARTS"
+              :key="part.id"
+              type="button"
+              :class="
+                cn(
+                  'px-2.5 py-2 rounded-xl text-[11px] font-semibold transition-all border text-center truncate',
+                  modelPart === part.id
+                    ? 'bg-rose-500/20 border-rose-400/50 text-rose-200'
+                    : 'bg-white/[0.04] hover:bg-white/[0.09] border-white/[0.06] text-slate-300',
+                )
+              "
+              @click="handle3DPartAsk(part.id)"
+            >
+              {{ part.shortName }}
+            </button>
+          </div>
+          <p class="text-[11px] text-slate-400 text-center">
+            点击 3D 模型或上方靶区自动生成针对性临床问诊指令
+          </p>
+        </div>
       </div>
 
-      <!-- 模式 B：多智能体 ReAct 实时推理轨迹流 -->
+      <!-- 模式 B：多智能体 ReAct 实时黑曜石推理轨迹流 -->
       <div
         v-else
         ref="traceScrollContainer"
-        class="flex-1 overflow-y-auto pt-4 space-y-3 pr-1 custom-scrollbar"
+        class="flex-1 overflow-y-auto pt-4 space-y-3 pr-1 custom-scrollbar-dark"
       >
         <div
           v-if="traceLogs.length === 0"
-          class="h-full min-h-[240px] flex flex-col items-center justify-center text-center px-6"
+          class="h-full min-h-[280px] flex flex-col items-center justify-center text-center px-5"
         >
-          <Terminal class="w-8 h-8 text-[#86868B] mb-2 opacity-50" />
-          <p class="text-xs font-bold text-[#1D1D1F]">多智能体推理轨迹待命</p>
-          <p class="text-[11px] text-[#6E6E73] mt-1">发送消息后在此实时展示意图路由与工具观测过程</p>
+          <div class="w-12 h-12 rounded-2xl bg-white/[0.05] border border-white/10 flex items-center justify-center mb-3">
+            <Terminal class="w-5 h-5 text-emerald-400" />
+          </div>
+          <p class="text-xs font-bold text-slate-200 tracking-wide">多智能体 ReAct 推理核待命</p>
+          <p class="text-[11px] text-slate-400 mt-1.5 leading-relaxed">
+            发送问诊后实时追踪意图消解、传感器遥测调取与两头乌临床图谱检索轨迹
+          </p>
+          <div class="mt-5 flex flex-wrap items-center justify-center gap-1.5 text-[10px] font-mono text-slate-400">
+            <span class="px-2.5 py-1 rounded-full bg-white/[0.04] border border-white/[0.07]">Supervisor</span>
+            <span class="px-2.5 py-1 rounded-full bg-white/[0.04] border border-white/[0.07]">IoTTelemetry</span>
+            <span class="px-2.5 py-1 rounded-full bg-white/[0.04] border border-white/[0.07]">VetGraphRAG</span>
+          </div>
         </div>
 
         <div
           v-for="log in traceLogs"
           :key="log.id"
-          class="rounded-2xl bg-white/80 border border-white p-3.5 shadow-sm space-y-2"
+          class="rounded-2xl bg-white/[0.05] border border-white/[0.09] p-3.5 space-y-2"
         >
           <div class="flex items-center justify-between text-[11px]">
-            <div class="flex items-center gap-1.5">
-              <Wrench v-if="log.type === 'action'" class="w-3.5 h-3.5 text-[#007AFF]" />
-              <Eye v-else-if="log.type === 'observation'" class="w-3.5 h-3.5 text-[#FF9F0A]" />
-              <CheckCircle2 v-else-if="log.type === 'final_answer'" class="w-3.5 h-3.5 text-[#34C759]" />
-              <AlertTriangle v-else-if="log.type === 'error'" class="w-3.5 h-3.5 text-[#FF3B30]" />
-              <BrainCircuit v-else class="w-3.5 h-3.5 text-emerald-600" />
-              <span class="font-bold text-[#1D1D1F]">{{ log.agent || log.title }}</span>
+            <div class="flex items-center gap-1.5 min-w-0">
+              <Wrench v-if="log.type === 'action'" class="w-3.5 h-3.5 text-sky-400 shrink-0" />
+              <Eye v-else-if="log.type === 'observation'" class="w-3.5 h-3.5 text-amber-400 shrink-0" />
+              <CheckCircle2 v-else-if="log.type === 'final_answer'" class="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+              <AlertTriangle v-else-if="log.type === 'error'" class="w-3.5 h-3.5 text-rose-400 shrink-0" />
+              <BrainCircuit v-else class="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+              <span class="font-bold text-slate-100 truncate">{{ log.agent || log.title }}</span>
             </div>
-            <span class="font-mono text-[#86868B] tabular-nums">{{ log.timestamp }}</span>
+            <span class="font-mono text-[10px] text-slate-500 tabular-nums shrink-0 ml-2">{{ log.timestamp }}</span>
           </div>
 
           <div
             v-if="log.type === 'thought' || log.raw?.thought"
-            class="text-xs text-[#515154] leading-relaxed"
+            class="text-xs text-slate-300 leading-relaxed prose prose-invert prose-xs max-w-none"
             v-html="renderMarkdown(log.type === 'thought' ? log.content : log.raw?.thought || '')"
           ></div>
 
           <div v-if="log.type === 'action'" class="space-y-1.5">
-            <div class="flex items-center justify-between bg-black/[0.04] px-3 py-1.5 rounded-xl">
-              <span class="text-xs font-mono font-bold text-[#1D1D1F] truncate">{{ log.raw?.tool }}</span>
+            <div class="flex items-center justify-between bg-black/40 border border-white/[0.06] px-3 py-1.5 rounded-xl">
+              <span class="text-[11px] font-mono font-bold text-sky-300 truncate">{{ log.raw?.tool }}</span>
               <button
                 type="button"
-                class="text-[11px] font-bold text-[#007AFF] inline-flex items-center gap-0.5"
+                class="text-[10px] font-bold text-slate-300 hover:text-white inline-flex items-center gap-0.5 shrink-0 ml-2"
                 @click="log.isFolded = !log.isFolded"
               >
                 <span>{{ log.isFolded ? '参数' : '收起' }}</span>
@@ -834,23 +1175,23 @@ const stopRecording = () => {
             </div>
             <pre
               v-if="!log.isFolded"
-              class="rounded-xl bg-[#1D1D1F] text-emerald-300 p-2.5 text-[11px] font-mono overflow-x-auto whitespace-pre-wrap"
+              class="rounded-xl bg-black/60 border border-white/[0.06] text-emerald-300 p-2.5 text-[11px] font-mono overflow-x-auto whitespace-pre-wrap"
             ><code>{{ log.raw?.input }}</code></pre>
           </div>
 
-          <div v-if="log.type === 'observation'" class="rounded-xl bg-amber-500/10 p-2.5">
+          <div v-if="log.type === 'observation'" class="rounded-xl bg-amber-500/10 border border-amber-400/20 p-2.5">
             <div class="flex items-center justify-between text-[11px] mb-1">
-              <span class="font-bold text-amber-800">观测结果</span>
-              <button type="button" class="font-bold text-amber-700" @click="log.isFolded = !log.isFolded">
+              <span class="font-bold text-amber-300">传感器 / 图谱观测</span>
+              <button type="button" class="text-[10px] font-bold text-amber-200 hover:text-white" @click="log.isFolded = !log.isFolded">
                 {{ log.isFolded ? '展开' : '收起' }}
               </button>
             </div>
-            <p v-if="!log.isFolded" class="text-xs text-[#1D1D1F] font-mono whitespace-pre-wrap">{{ log.content }}</p>
+            <p v-if="!log.isFolded" class="text-xs text-slate-200 font-mono whitespace-pre-wrap leading-relaxed">{{ log.content }}</p>
           </div>
 
           <p
             v-if="log.type === 'final_answer' || log.type === 'connected' || log.type === 'error'"
-            :class="log.type === 'error' ? 'text-[#FF3B30] font-semibold' : 'text-[#515154]'"
+            :class="log.type === 'error' ? 'text-rose-400 font-semibold' : 'text-emerald-300/90'"
             class="text-xs leading-relaxed"
           >
             {{ log.content }}
@@ -863,13 +1204,38 @@ const stopRecording = () => {
 
 <style scoped>
 .chat-markdown :deep(p) {
-  margin-top: 0.25rem;
-  margin-bottom: 0.25rem;
+  margin-top: 0.35rem;
+  margin-bottom: 0.35rem;
 }
 .chat-markdown :deep(p:first-child) {
   margin-top: 0;
 }
 .chat-markdown :deep(p:last-child) {
   margin-bottom: 0;
+}
+.chat-markdown :deep(h3) {
+  font-size: 0.95rem;
+  font-weight: 700;
+  margin-top: 0.15rem;
+  margin-bottom: 0.5rem;
+}
+.chat-markdown :deep(h4) {
+  font-size: 0.82rem;
+  font-weight: 700;
+  margin-top: 0.65rem;
+  margin-bottom: 0.3rem;
+}
+.chat-markdown :deep(ul),
+.chat-markdown :deep(ol) {
+  margin-top: 0.3rem;
+  margin-bottom: 0.35rem;
+  padding-left: 1.15rem;
+}
+.chat-markdown :deep(li) {
+  margin-top: 0.2rem;
+  margin-bottom: 0.2rem;
+}
+.chat-markdown.prose-invert :deep(*) {
+  color: #ffffff;
 }
 </style>

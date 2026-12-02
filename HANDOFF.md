@@ -17,6 +17,10 @@
 2. **重构工业建筑精工级微缩 3D 智慧猪舍数字沙盘 (`frontend/src/components/SmartBarn3DStage.vue` & `frontend/src/pages/RemoteControl.vue`)**:
    - 摒弃简陋白盒模型，升级为深空黑曜石聚光底座、5 榀重钢门式刚架与人字钢桁架屋盖、舍外立式锥底镀锌自动料塔、程序化漏缝混凝土栏面、多横杆 304 不锈钢护栏、双联导流筒负压排风机、保育暖光圆锥体积光束及真实三维金华两头乌猪群，消除地面掠射眩光并与下方全部远程智控开关实时双向联动。
 
+3. **全站交互与视觉细节零死角闭环精修 (`PigBot.vue`, `Alerts.vue`, `GrowthCurve.vue`, `Monitor.vue`, `Login.vue`, `vite.config.js`, `ai-service/main.py`)**:
+   - **PigBOT 临床专案无缝衔接与黑曜石双模态舱**: 修复非标准 Tailwind 类名导致的气泡内边距塌陷（升级为 `px-5 py-3.5` 丰满 iMessage 立体气泡）；支持从 `/anatomy` 一键携带病猪与中文解剖靶区自动发起临床推演；将右侧面板升级为 `#0A0C10` 深空黑曜石 3D 问诊剧场（自适应窄侧栏视距无裁切 + 6 大靶区胶囊）与 ReAct 工程黑匣子；内置金华两头乌驻场兽医知识图谱与 6 步 ReAct 应急推演核，彻底消除网关未绑定/离线时的 `500` 报错。
+   - **全站深空 3D 光影统一与实况监控增强**: 将 `Alerts.vue`、`GrowthCurve.vue`、`Login.vue` 的 3D 舞台全面统一为 `#0A0C10` 深空高反差剧场；修复 `Monitor.vue` 第 3 通道视频源并叠加 `YOLOv10m` 实时双目遥测 HUD；为 `ai-service/main.py` 增加非生产环境无 MySQL 容错启动保护并配置 Vite `manualChunks` 将主业务包由 `2.15 MB` 降至 `209 KB`。
+
 3. **全面升级 Apple Liquid Glass 设计系统与 Awwwards 空间交互叙事**:
    - **持久母题底座 (`LiquidBackdrop.vue` & `useSpringTilt.ts` & `index.css`)**: 实现随路由自动换景融色的动态散景光球背景场、语义化阻尼跟随光标、多层镜面高光液态玻璃卡片（`.apple-glass`）、高频长列表零重度滤镜轻量光学卡片（`.apple-glass-lite` + `content-visibility: auto`）以及物理阻尼弹簧透视微倾（`v-spring-tilt`）与磁吸胶囊按钮（`v-magnetic`）。
    - **全页面无损重写**:

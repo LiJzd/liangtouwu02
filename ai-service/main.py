@@ -95,7 +95,14 @@ async def lifespan(app: FastAPI):
     
     # 待优化：模型单例加载逻辑
     
-    await init_db()
+    db_ready = False
+    try:
+        await init_db()
+        db_ready = True
+    except Exception as e:
+        if _is_production():
+            raise
+        logger.warning(f"本地开发模式未检测到可用 MySQL，已跳过 QQ 订阅数据库初始化（核心 AI 与 RAG 路由正常服务）: {e}")
     
     # 启动时自动检测/热重构两头乌 RAG 向量数据库
     try:
@@ -106,8 +113,9 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.error(f"lifespan 阶段初始化两头乌 RAG 向量数据库发生异常: {e}", exc_info=True)
 
-    app.state.bot_stop_event = asyncio.Event()
-    app.state.bot_task = asyncio.create_task(scheduler_loop(app.state.bot_stop_event))
+    if db_ready:
+        app.state.bot_stop_event = asyncio.Event()
+        app.state.bot_task = asyncio.create_task(scheduler_loop(app.state.bot_stop_event))
     
     logger.info("Service initialized, ready for requests.")
     yield

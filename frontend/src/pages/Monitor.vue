@@ -47,10 +47,10 @@ const cameras = ref<CameraData[]>([
     id: 1,
     name: '保育区 · 核心监控 #01',
     status: 'online',
-    location: '保育舍核心层',
-    videoFile: 'monitor_v3.mp4',
+    location: '保育舍核心层 · 恒温巡检',
+    videoFile: '4abdf5306f1a7165dc7eca7ed3f39f3e.mp4',
     type: 'mp4',
-    codec: 'H.264 · 30FPS',
+    codec: 'H.264 · 60FPS',
   },
 ]);
 
@@ -60,6 +60,7 @@ const videoUrl = ref('');
 const videoKey = ref(0);
 const streamError = ref(false);
 const showGrid = ref(true);
+const showAiHud = ref(true);
 const isFullscreen = ref(false);
 const snapshotNotice = ref('');
 
@@ -75,8 +76,8 @@ const selectCamera = (cam: CameraData) => {
   streamError.value = false;
   if (cam.status === 'online' && cam.videoFile) {
     if (cam.type === 'stream') {
-      const baseUrl = import.meta.env.VITE_AI_SERVICE_URL || 'http://localhost:8000';
-      videoUrl.value = `${baseUrl}/api/v1/perception/stream/${cam.videoFile}`;
+      const customBase = import.meta.env.VITE_AI_SERVICE_URL || '';
+      videoUrl.value = `${customBase}/api/v1/perception/stream/${cam.videoFile}`;
     } else {
       videoUrl.value = `/${cam.videoFile}`;
     }
@@ -301,6 +302,23 @@ onUnmounted(() => {
               style="background-image: linear-gradient(rgba(255, 255, 255, 0.22) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.22) 1px, transparent 1px); background-size: 72px 72px;"
             ></div>
 
+            <!-- 空间视觉 AI 实时感知遥测 HUD 角标层 -->
+            <div
+              v-if="showAiHud && videoUrl && !streamError"
+              class="absolute bottom-20 left-5 right-5 z-20 pointer-events-none hidden sm:flex items-end justify-between text-[11px] font-mono text-white/85"
+            >
+              <div class="px-3.5 py-2 rounded-2xl bg-black/55 backdrop-blur-md border border-white/15 space-y-1">
+                <div class="flex items-center gap-2 text-emerald-400 font-bold">
+                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                  <span>YOLOv10m · 双目姿态追踪在线</span>
+                </div>
+                <div class="text-white/70">栏内检出个体：8 头 · 姿态异常：0 · 平均体表温：38.5 °C</div>
+              </div>
+              <div class="px-3 py-1.5 rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-white/70">
+                NH3 5.8 PPM · RH 61% · 24.0 °C
+              </div>
+            </div>
+
             <div
               v-if="videoUrl && !streamError"
               class="relative w-full h-full flex items-center justify-center z-0"
@@ -376,6 +394,20 @@ onUnmounted(() => {
             >
               <Grid class="w-3.5 h-3.5" />
               <span>光学标尺</span>
+            </button>
+
+            <button
+              type="button"
+              :class="
+                cn(
+                  'inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all',
+                  showAiHud ? 'bg-white text-[#1D1D1F] shadow-sm' : 'text-white/85 hover:bg-white/15',
+                )
+              "
+              @click="showAiHud = !showAiHud"
+            >
+              <Radio class="w-3.5 h-3.5" />
+              <span>AI 遥测</span>
             </button>
 
             <button

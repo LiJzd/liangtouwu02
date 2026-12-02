@@ -1041,24 +1041,26 @@ onUnmounted(() => {
     <template v-else>
       <!-- 顶部：左侧 3D 两头乌月龄体态全息预览 + 右侧 4 项核心指标 -->
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-        <div class="lg:col-span-5 apple-glass !rounded-[30px] p-4 flex flex-col justify-between min-h-[240px] relative overflow-hidden">
+        <div class="lg:col-span-5 apple-glass-dark !bg-[#0A0C10] !rounded-[30px] p-4 flex flex-col justify-between min-h-[248px] relative overflow-hidden border border-white/10">
           <div class="relative z-20 flex items-center justify-between">
-            <span class="apple-pill !py-1 !px-3 text-[11px]">
+            <span class="px-3 py-1 rounded-full bg-white/[0.08] border border-white/10 text-[11px] font-mono text-slate-200">
               {{ selectedPig.current_month }} 月龄体态 · 背膘生长带锁定
             </span>
             <button
               type="button"
-              class="apple-pill !py-1 !px-3 text-[11px] cursor-pointer"
+              class="px-3 py-1 rounded-full bg-white/[0.1] hover:bg-white/[0.18] border border-white/10 text-[11px] font-mono text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer"
               @click="pigExploded = !pigExploded"
             >
-              <Layers class="w-3 h-3" />
-              <span>{{ pigExploded ? '复原' : '拆解背膘' }}</span>
+              <Layers class="w-3 h-3 text-emerald-400" />
+              <span>{{ pigExploded ? '复原活体' : '层析背膘' }}</span>
             </button>
           </div>
 
-          <div class="w-full h-44">
+          <div class="w-full h-48">
             <AnatomyPig3D
               compact
+              dark-theater
+              hide-internal-tooltip
               :exploded="pigExploded"
               :selected-part="activeAnatomyPart"
               :growth-scale="pigGrowthScale"
