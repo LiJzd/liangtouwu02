@@ -24,7 +24,19 @@ export type OrganStyle =
   | 'intestine'
   | 'kidney';
 
-export type DiagnosisViewMode = 'living' | 'xray' | 'horology';
+export type DiagnosisViewMode = 'blueprint' | 'living' | 'xray' | 'horology';
+
+export interface ProjectedAnchor {
+  key: string;
+  partId: PigPartId;
+  label: string;
+  enLabel: string;
+  nx: number; // 0..1 screen X
+  ny: number; // 0..1 screen Y
+  side: 'left' | 'right';
+  isAlert: boolean;
+  visible: boolean;
+}
 
 export interface PigAnatomyPartMeta {
   id: PigPartId;
@@ -44,66 +56,66 @@ export const PIG_ANATOMY_PARTS: PigAnatomyPartMeta[] = [
     name: '颅脑与耳根测温区',
     shortName: '颅脑耳标',
     enName: 'CRANIAL & NEURAL CORE',
-    sensor: 'RFID 超高频耳标 + 红外热成像测温',
+    sensor: 'RFID 超高频耳标 + 红外热成像',
     metricLabel: '实时耳根体温',
     metricValue: '38.6 °C',
     normalRange: '38.0 – 39.5 °C',
-    desc: '内嵌真实生猪颅骨、下颌齿列、双半球沟回大脑与颈动脉分支，稽留高热时触发一级红光预警。',
+    desc: '内嵌扫描颅骨、下颌齿列与双半球沟回大脑，稽留高热时触发红宝石预警。',
   },
   {
     id: 'thorax',
     name: '心肺血管胸腔机芯',
     shortName: '心肺胸腔',
-    enName: 'CARDIOPULMONARY & VASCULAR',
-    sensor: '声学咳嗽阵列 + 胸廓呼吸视觉监测',
+    enName: 'CARDIOPULMONARY ENGINE',
+    sensor: '声学咳嗽阵列 + 胸廓视觉监测',
     metricLabel: '呼吸 / 心率耦合',
-    metricValue: '22 次/分 · 74 BPM',
+    metricValue: '22 /MIN · 74 BPM',
     normalRange: '18 – 30 次/分',
-    desc: '由 15 对真实肋骨笼护卫，集成双峰搏动心脏、全身红蓝主干动静脉网、环状气管与左右六叶双肺。',
+    desc: '15 对肋骨笼护卫下的双峰搏动心脏、主干动静脉网、环状气管与六叶双肺。',
   },
   {
     id: 'dorsal',
     name: '玉雪背膘与中轴脊柱',
     shortName: '雪白背膘',
-    enName: 'DORSAL LOIN & VERTEBRAE',
-    sensor: '双目深度相机 3D 点云无接触估重',
+    enName: 'DORSAL & VERTEBRAL AXIS',
+    sensor: '双目深度相机 3D 点云估重',
     metricLabel: 'Gompertz 背膘厚',
     metricValue: '24.8 mm',
     normalRange: '22.0 – 28.0 mm',
-    desc: '金华两头乌标志性“玉雪中躯”，下方贯穿真实扫描全段颈胸腰骶尾椎与中枢脊髓神经束。',
+    desc: '金华两头乌标志性玉雪中躯，下方贯穿全段颈胸腰骶尾椎与中枢脊髓束。',
   },
   {
     id: 'abdomen',
-    name: '肝胆胃脾与螺旋肠道',
+    name: '肝胆胃脾与螺旋结肠',
     shortName: '肝胃肠道',
-    enName: 'HEPATIC & SPIRAL GI SYSTEM',
-    sensor: '精准饲喂站采食频次 + 饮水流量计',
-    metricLabel: '日采食 / 料肉转化',
+    enName: 'HEPATIC & SPIRAL COLON',
+    sensor: '精准饲喂站采食 + 饮水流量计',
+    metricLabel: '日采食 / 料肉比',
     metricValue: '2.48 kg/日',
-    normalRange: '料肉比 1.5:1',
-    desc: '严丝合缝咬合四叶穹窿大肝脏、胆囊、J型大胃囊、伴行脾脏及生猪特有的圆锥螺旋结肠与空回肠团。',
+    normalRange: 'FCR 1.5:1',
+    desc: '精密咬合四叶穹窿肝脏、J型胃囊、脾脏及生猪特有的圆锥螺旋结肠团。',
   },
   {
     id: 'limbs',
     name: '肩胛骨盆与四肢偶蹄',
     shortName: '肩胛四肢',
-    enName: 'SCAPULA, PELVIS & LIMBS',
-    sensor: '骨骼关键点步态追踪 (Pose AI)',
-    metricLabel: '步态对称度评分',
-    metricValue: '96.4 分',
-    normalRange: '≥ 85 分正常',
-    desc: '完整配准波兰科学院博物馆级扫描肩胛骨、髋骨骨盆、肱骨、桡尺骨、股骨、胫腓骨与分趾偶蹄骨。',
+    enName: 'APPENDICULAR SKELETON',
+    sensor: 'Pose AI 步态关键点追踪',
+    metricLabel: '步态对称度',
+    metricValue: '96.4 PT',
+    normalRange: '≥ 85 PT',
+    desc: '完整配准肩胛骨、髋骨骨盆、肱骨、股骨、胫腓骨与分趾偶蹄关节。',
   },
   {
     id: 'caudal',
     name: '乌金丰臀与双肾泌尿系',
     shortName: '乌金尾臀',
-    enName: 'CAUDAL HAM & RENAL AXIS',
-    sensor: '行为姿态视觉识别 + 代谢监测',
-    metricLabel: '活跃度与泌尿代谢',
-    metricValue: '活跃正常',
-    normalRange: '无夹尾 / 脱水',
-    desc: '外覆金华火腿核心乌金圆臀与卷尾，内藏左右对称腰部蚕豆双肾、双侧输尿管与盆腔膀胱总成。',
+    enName: 'CAUDAL & RENAL SYSTEM',
+    sensor: '行为姿态识别 + 饮水代谢监测',
+    metricLabel: '活跃与代谢态',
+    metricValue: 'NOMINAL',
+    normalRange: '无应激 / 脱水',
+    desc: '外覆乌金圆臀，内藏左右对称蚕豆双肾、双侧输尿管与盆腔膀胱总成。',
   },
 ];
 
@@ -121,7 +133,6 @@ export interface LoadedOrganSpec {
   label: string;
   latin: string;
   style: OrganStyle;
-  layerOffsetZ: number;
   microExplode: THREE.Vector3;
   centroid: THREE.Vector3;
   geometry: THREE.BufferGeometry;
@@ -134,20 +145,31 @@ export interface CachedPigAsset {
   partCentroids: Record<PigPartId, THREE.Vector3>;
   skinTexture: THREE.Texture;
   roughnessTexture: THREE.Texture;
+  visceraAlbedo: THREE.Texture;
+  visceraNormal: THREE.Texture;
 }
 
 let sharedAssetPromise: Promise<CachedPigAsset> | null = null;
 
-function loadGLTFStyleTexture(url: string, isSRGB: boolean): Promise<THREE.Texture> {
+function loadTex(
+  url: string,
+  opts: { srgb?: boolean; flipY?: boolean; repeat?: number } = {},
+): Promise<THREE.Texture> {
   return new Promise((resolve, reject) => {
     new THREE.TextureLoader().load(
       url,
       (tex) => {
-        tex.flipY = false;
-        tex.colorSpace = isSRGB ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+        tex.flipY = opts.flipY ?? false;
+        tex.colorSpace = opts.srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
         tex.anisotropy = 8;
-        tex.wrapS = THREE.ClampToEdgeWrapping;
-        tex.wrapT = THREE.ClampToEdgeWrapping;
+        if (opts.repeat) {
+          tex.wrapS = THREE.RepeatWrapping;
+          tex.wrapT = THREE.RepeatWrapping;
+          tex.repeat.set(opts.repeat, opts.repeat);
+        } else {
+          tex.wrapS = THREE.ClampToEdgeWrapping;
+          tex.wrapT = THREE.ClampToEdgeWrapping;
+        }
         tex.needsUpdate = true;
         resolve(tex);
       },
@@ -157,22 +179,19 @@ function loadGLTFStyleTexture(url: string, isSRGB: boolean): Promise<THREE.Textu
   });
 }
 
-/**
- * 全局单例加载 v3.0 博物馆级金华两头乌三维解剖资产：
- * - Grab3D CC0 写实真猪拓扑 + 原生 UV 烘焙正宗乌头乌尾雪白身 PBR 双贴图
- * - Z-Anatomy (Z-PIG) 真实扫描生猪全身骨骼 (颅骨下颌齿列 / 全脊椎15对肋笼 / 肩胛骨盆四肢偶蹄)
- * - 9 大严丝合缝咬合立体脏器与全身红蓝主干动静脉、中枢脊髓神经系
- */
 export function loadRealJinhuaPigAsset(): Promise<CachedPigAsset> {
   if (sharedAssetPromise) return sharedAssetPromise;
 
   sharedAssetPromise = (async () => {
-    const [metaResp, binResp, skinTexture, roughnessTexture] = await Promise.all([
-      fetch('/models/jinhua_pig_meta.json'),
-      fetch('/models/jinhua_pig_3d.bin'),
-      loadGLTFStyleTexture('/models/jinhua_pig_skin.jpg', true),
-      loadGLTFStyleTexture('/models/jinhua_pig_roughness.jpg', false),
-    ]);
+    const [metaResp, binResp, skinTexture, roughnessTexture, visceraAlbedo, visceraNormal] =
+      await Promise.all([
+        fetch('/models/jinhua_pig_meta.json'),
+        fetch('/models/jinhua_pig_3d.bin'),
+        loadTex('/models/jinhua_pig_skin.jpg', { srgb: true, flipY: false }),
+        loadTex('/models/jinhua_pig_roughness.jpg', { srgb: false, flipY: false }),
+        loadTex('/models/viscera_albedo.jpg', { srgb: true, flipY: true, repeat: 2.5 }),
+        loadTex('/models/viscera_normal.jpg', { srgb: false, flipY: true, repeat: 2.5 }),
+      ]);
 
     const meta = await metaResp.json();
     const arrayBuffer = await binResp.arrayBuffer();
@@ -202,13 +221,20 @@ export function loadRealJinhuaPigAsset(): Promise<CachedPigAsset> {
           3,
         ),
       );
-      geo.setAttribute(
-        'normal',
-        new THREE.BufferAttribute(
-          new Float32Array(arrayBuffer, info.normal.offset, info.normal.count),
-          3,
-        ),
-      );
+      const nrmArr = new Float32Array(arrayBuffer, info.normal.offset, info.normal.count);
+      // 净化扫描网格简化残留的零长度法线顶点，彻底杜绝 WebGL normalize(0)=NaN 传染全屏 Bloom 帧缓冲！
+      for (let i = 0; i < nrmArr.length; i += 3) {
+        const nx = nrmArr[i];
+        const ny = nrmArr[i + 1];
+        const nz = nrmArr[i + 2];
+        const lenSq = nx * nx + ny * ny + nz * nz;
+        if (!(lenSq > 1e-6)) {
+          nrmArr[i] = 0;
+          nrmArr[i + 1] = 1;
+          nrmArr[i + 2] = 0;
+        }
+      }
+      geo.setAttribute('normal', new THREE.BufferAttribute(nrmArr, 3));
       geo.setAttribute(
         'uv',
         new THREE.BufferAttribute(
@@ -247,13 +273,38 @@ export function loadRealJinhuaPigAsset(): Promise<CachedPigAsset> {
           3,
         ),
       );
-      geo.setAttribute(
-        'normal',
-        new THREE.BufferAttribute(
-          new Float32Array(arrayBuffer, info.normal.offset, info.normal.count),
-          3,
-        ),
-      );
+      const nrmArr = new Float32Array(arrayBuffer, info.normal.offset, info.normal.count);
+      // 净化扫描网格简化残留的零长度法线顶点，彻底杜绝 WebGL normalize(0)=NaN 传染全屏 Bloom 帧缓冲！
+      for (let i = 0; i < nrmArr.length; i += 3) {
+        const nx = nrmArr[i];
+        const ny = nrmArr[i + 1];
+        const nz = nrmArr[i + 2];
+        const lenSq = nx * nx + ny * ny + nz * nz;
+        if (!(lenSq > 1e-6)) {
+          nrmArr[i] = 0;
+          nrmArr[i + 1] = 1;
+          nrmArr[i + 2] = 0;
+        }
+      }
+      geo.setAttribute('normal', new THREE.BufferAttribute(nrmArr, 3));
+      if (info.uv) {
+        geo.setAttribute(
+          'uv',
+          new THREE.BufferAttribute(
+            new Float32Array(arrayBuffer, info.uv.offset, info.uv.count),
+            2,
+          ),
+        );
+      }
+      if (info.color) {
+        geo.setAttribute(
+          'color',
+          new THREE.BufferAttribute(
+            new Float32Array(arrayBuffer, info.color.offset, info.color.count),
+            3,
+          ),
+        );
+      }
       geo.setIndex(readIndex(info));
       geo.computeBoundingSphere();
 
@@ -264,7 +315,6 @@ export function loadRealJinhuaPigAsset(): Promise<CachedPigAsset> {
         label: info.label as string,
         latin: info.latin as string,
         style: info.style as OrganStyle,
-        layerOffsetZ: Number(info.layerOffsetZ || 0),
         microExplode: new THREE.Vector3(
           info.microExplode[0],
           info.microExplode[1],
@@ -287,6 +337,8 @@ export function loadRealJinhuaPigAsset(): Promise<CachedPigAsset> {
       partCentroids,
       skinTexture,
       roughnessTexture,
+      visceraAlbedo,
+      visceraNormal,
     };
   })();
 
@@ -297,6 +349,10 @@ export function loadRealJinhuaPigAsset(): Promise<CachedPigAsset> {
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 
 const ALL_SYSTEMS: AnatomySystemId[] = [
   'skin',
@@ -312,6 +368,7 @@ const props = withDefaults(
   defineProps<{
     exploded?: boolean;
     explodeProgress?: number;
+    scrollProgress?: number; // 0..1 滚轮叙事驱动进度（Prägen 级镜头旋转与层析联动）
     viewMode?: DiagnosisViewMode;
     visibleSystems?: AnatomySystemId[];
     selectedPart?: PigPartId | null;
@@ -322,10 +379,12 @@ const props = withDefaults(
     compact?: boolean;
     darkTheater?: boolean;
     enableZoom?: boolean;
+    hideInternalTooltip?: boolean;
   }>(),
   {
     exploded: false,
     explodeProgress: undefined,
+    scrollProgress: undefined,
     viewMode: undefined,
     visibleSystems: () => [
       'skin',
@@ -344,33 +403,39 @@ const props = withDefaults(
     compact: false,
     darkTheater: false,
     enableZoom: false,
+    hideInternalTooltip: false,
   },
 );
 
 const emit = defineEmits<{
   (e: 'selectPart', partId: PigPartId): void;
   (e: 'selectOrgan', payload: { key: string; partId: PigPartId; label: string; latin: string }): void;
+  (e: 'anchorsUpdate', anchors: ProjectedAnchor[]): void;
   (e: 'update:exploded', val: boolean): void;
 }>();
 
 const wrapRef = ref<HTMLDivElement | null>(null);
 const webglReady = ref(false);
 const modelLoaded = ref(false);
-const hoveredInfo = ref<{ partId: PigPartId; label: string; latin?: string } | null>(null);
+const hoveredInfo = ref<{ partId: PigPartId; label: string } | null>(null);
 const fallbackImgUrl = '/models/jinhua_pig_cutout.png';
 
 const effectiveExplode = computed(() => {
+  if (typeof props.scrollProgress === 'number') {
+    // 滚轮 0..0.18 为活体，0.18..0.52 进入蓝宝石骨骼透视，0.52..1.0 进入精密机芯全爆炸！
+    return Math.max(0, Math.min(1, (props.scrollProgress - 0.14) / 0.82));
+  }
   if (typeof props.explodeProgress === 'number') {
     return Math.max(0, Math.min(1, props.explodeProgress));
   }
-  return props.exploded ? 0.85 : 0;
+  return props.exploded ? 0.88 : 0;
 });
 
 const effectiveMode = computed<DiagnosisViewMode>(() => {
   if (props.viewMode) return props.viewMode;
   const ex = effectiveExplode.value;
   if (ex <= 0.02) return 'living';
-  if (ex <= 0.56) return 'xray';
+  if (ex <= 0.46) return 'xray';
   return 'horology';
 });
 
@@ -398,9 +463,6 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
   return t * t * (3 - 2 * t);
 }
 
-/**
- * 根据外皮局部三维命中点自动推断 6 大生理传感区（使外皮保持 100% 完整流线不断头的同时支持精确分区点选！）
- */
 function classifyOuterPointToPart(localPt: THREE.Vector3): PigPartId {
   if (localPt.x > 0.46) return 'head';
   if (localPt.x < -0.76 && localPt.y > -0.22) return 'caudal';
@@ -410,111 +472,171 @@ function classifyOuterPointToPart(localPt: THREE.Vector3): PigPartId {
   return 'abdomen';
 }
 
-function createOrganMaterial(style: OrganStyle): {
+/**
+ * 自定义 GLSL 瑞士蓝宝石表镜边缘光与工程线框扫描着色器 (Zero Center Fog, Pure Sapphire Rim!)
+ * 中心正对视线处 alpha=0 (100% 清澈显露内部骨雕 AO 与红宝石脏器)，轮廓掠射角处折射冷银冰晶高光！
+ */
+function createSapphireCrystalShader(darkMode: boolean): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+      uIntensity: { value: darkMode ? 0.85 : 0.55 },
+      uRimColor: { value: new THREE.Color(darkMode ? '#93C5FD' : '#0284C7') },
+      uScanColor: { value: new THREE.Color(darkMode ? '#E2E8F0' : '#0F172A') },
+      uBlueprintMix: { value: 0 },
+      uGridFade: { value: 1.0 },
+    },
+    vertexShader: `
+      varying vec3 vNormalView;
+      varying vec3 vPosView;
+      varying vec3 vLocalPos;
+      void main() {
+        vLocalPos = position;
+        vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+        vPosView = -mvPos.xyz;
+        vNormalView = normalize(normalMatrix * normal);
+        gl_Position = projectionMatrix * mvPos;
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+      uniform float uIntensity;
+      uniform vec3 uRimColor;
+      uniform vec3 uScanColor;
+      uniform float uBlueprintMix;
+      uniform float uGridFade;
+      varying vec3 vNormalView;
+      varying vec3 vPosView;
+      varying vec3 vLocalPos;
+
+      void main() {
+        vec3 N = normalize(vNormalView + vec3(0.0, 0.0, 1e-5));
+        vec3 V = normalize(vPosView + vec3(0.0, 0.0, 1e-5));
+        float ndotv = clamp(abs(dot(N, V)), 0.0, 1.0);
+
+        // 刀锋般锐利的蓝宝石水晶菲涅尔轮廓光 (中心 0.0 零雾化！)
+        float fresnel = pow(1.0 - ndotv, 4.0);
+
+        // 精密建筑等高线微网格 (机芯全爆炸时自动淡出网格，凸显内部骨雕与脏器纯粹感)
+        float gridX = smoothstep(0.972, 0.996, abs(sin(vLocalPos.x * 26.0)));
+        float gridY = smoothstep(0.978, 0.996, abs(sin(vLocalPos.y * 26.0)));
+        float contour = max(gridX, gridY) * (0.05 * uGridFade + 0.55 * uBlueprintMix);
+
+        // 缓慢流淌的微米激光扫描波
+        float scanPos = sin(uTime * 0.75) * 1.35;
+        float scanLine = exp(-pow((vLocalPos.x - scanPos) / 0.06, 2.0)) * 0.22 * uGridFade;
+
+        float alpha = clamp((fresnel * 0.82 + contour + scanLine * fresnel * 2.2) * uIntensity, 0.0, 0.85);
+        vec3 col = mix(uRimColor, uScanColor, clamp(scanLine * 2.0 + uBlueprintMix * 0.5, 0.0, 1.0));
+        gl_FragColor = vec4(col * (0.45 + alpha * 1.15), alpha);
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    blending: darkMode ? THREE.AdditiveBlending : THREE.NormalBlending,
+    side: THREE.FrontSide,
+  });
+}
+
+/**
+ * 奢华制表/博物馆塑化标本级低饱和高质感 PBR 材质
+ * 注意：采用预烘焙三维体素 AO 顶点色 + 标量微血管/浆膜粗糙度调制贴图，
+ * 彻底杜绝柱面 UV 接缝处片元偏导 dFdx(vUv)=0 引发的切线空间 NaN 泛光黑屏！
+ */
+function createLuxuryOrganMaterial(
+  style: OrganStyle,
+  visceraAlbedo: THREE.Texture,
+  _visceraNormal: THREE.Texture,
+): {
   mat: THREE.MeshPhysicalMaterial;
   baseColor: THREE.Color;
 } {
+  if (style === 'bone') {
+    // 159 块真实扫描骨骼：自带预烘焙骨缝凹槽与体素 AO 顶点色，叠加暖铂金骨瓷清漆高光
+    const baseColor = new THREE.Color('#FFFDF9');
+    const mat = new THREE.MeshPhysicalMaterial({
+      color: baseColor.clone(),
+      vertexColors: true,
+      roughness: 0.34,
+      metalness: 0.14,
+      clearcoat: 0.42,
+      clearcoatRoughness: 0.2,
+    });
+    return { mat, baseColor };
+  }
+
   const presets: Record<
-    OrganStyle,
+    Exclude<OrganStyle, 'bone'>,
     {
       hex: string;
       roughness: number;
       metalness: number;
       clearcoat: number;
-      clearcoatRoughness: number;
-      sheen: number;
-      sheenHex: string;
+      useVesselMap: boolean;
     }
   > = {
-    bone: {
-      hex: '#EFE6D5',
-      roughness: 0.34,
-      metalness: 0.06,
-      clearcoat: 0.32,
-      clearcoatRoughness: 0.24,
-      sheen: 0.2,
-      sheenHex: '#FFFBEB',
-    },
     heart: {
-      hex: '#C81E32',
-      roughness: 0.18,
-      metalness: 0.03,
-      clearcoat: 0.95,
-      clearcoatRoughness: 0.08,
-      sheen: 0.45,
-      sheenHex: '#FDA4AF',
+      hex: '#9E1B32', // 深勃艮第动脉心肌红宝石色
+      roughness: 0.24,
+      metalness: 0.08,
+      clearcoat: 0.94,
+      useVesselMap: true,
     },
     vein: {
-      hex: '#2563EB',
-      roughness: 0.22,
-      metalness: 0.06,
-      clearcoat: 0.9,
-      clearcoatRoughness: 0.1,
-      sheen: 0.35,
-      sheenHex: '#93C5FD',
+      hex: '#2563EB', // 皇家钴蓝腔静脉支干
+      roughness: 0.26,
+      metalness: 0.22,
+      clearcoat: 0.86,
+      useVesselMap: false,
     },
     lung: {
-      hex: '#E57F84',
-      roughness: 0.3,
-      metalness: 0.01,
-      clearcoat: 0.68,
-      clearcoatRoughness: 0.16,
-      sheen: 0.58,
-      sheenHex: '#FFE4E6',
-    },
-    trachea: {
-      hex: '#DCE6EC',
-      roughness: 0.26,
+      hex: '#B86B77', // 沉稳灰玫瑰塑化肺叶质感 + 微血管小叶网纹
+      roughness: 0.34,
       metalness: 0.05,
       clearcoat: 0.72,
-      clearcoatRoughness: 0.15,
-      sheen: 0.25,
-      sheenHex: '#FFFFFF',
+      useVesselMap: true,
+    },
+    trachea: {
+      hex: '#DBD5CA', // 冷调软骨环钛灰象牙色
+      roughness: 0.28,
+      metalness: 0.16,
+      clearcoat: 0.65,
+      useVesselMap: false,
     },
     liver: {
-      hex: '#7F1D26',
-      roughness: 0.16,
-      metalness: 0.04,
-      clearcoat: 0.96,
-      clearcoatRoughness: 0.07,
-      sheen: 0.35,
-      sheenHex: '#F87171',
+      hex: '#6E1E2A', // 醇厚黑樱桃绛红镜面肝包膜
+      roughness: 0.18,
+      metalness: 0.08,
+      clearcoat: 0.98,
+      useVesselMap: true,
     },
     stomach: {
-      hex: '#DF8B76',
-      roughness: 0.26,
-      metalness: 0.01,
-      clearcoat: 0.8,
-      clearcoatRoughness: 0.14,
-      sheen: 0.42,
-      sheenHex: '#FFEDD5',
+      hex: '#B47D70', // 温润暖古铜肌胃壁
+      roughness: 0.28,
+      metalness: 0.06,
+      clearcoat: 0.82,
+      useVesselMap: true,
     },
     intestine: {
-      hex: '#E49B8B',
-      roughness: 0.25,
-      metalness: 0.01,
+      hex: '#AD786E', // 博物馆塑化级沉稳暖玫瑰褐螺旋结肠质感
+      roughness: 0.28,
+      metalness: 0.06,
       clearcoat: 0.84,
-      clearcoatRoughness: 0.13,
-      sheen: 0.45,
-      sheenHex: '#FFE4E6',
+      useVesselMap: true,
     },
     brain: {
-      hex: '#F0B4BC',
-      roughness: 0.28,
-      metalness: 0.02,
+      hex: '#CCA0A4', // 细腻冷粉灰皮质层 + 脊髓香槟丝泽
+      roughness: 0.3,
+      metalness: 0.08,
       clearcoat: 0.78,
-      clearcoatRoughness: 0.15,
-      sheen: 0.5,
-      sheenHex: '#FCE7F3',
+      useVesselMap: true,
     },
     kidney: {
-      hex: '#9B2C36',
-      roughness: 0.2,
-      metalness: 0.03,
+      hex: '#7F2330', // 深暗红肾皮质
+      roughness: 0.22,
+      metalness: 0.08,
       clearcoat: 0.9,
-      clearcoatRoughness: 0.1,
-      sheen: 0.35,
-      sheenHex: '#FCA5A5',
+      useVesselMap: true,
     },
   };
 
@@ -522,13 +644,13 @@ function createOrganMaterial(style: OrganStyle): {
   const baseColor = new THREE.Color(cfg.hex);
   const mat = new THREE.MeshPhysicalMaterial({
     color: baseColor.clone(),
+    vertexColors: true,
+    map: cfg.useVesselMap ? visceraAlbedo : null,
+    roughnessMap: cfg.useVesselMap ? visceraAlbedo : null,
     roughness: cfg.roughness,
     metalness: cfg.metalness,
     clearcoat: cfg.clearcoat,
-    clearcoatRoughness: cfg.clearcoatRoughness,
-    sheen: cfg.sheen,
-    sheenRoughness: 0.52,
-    sheenColor: new THREE.Color(cfg.sheenHex),
+    clearcoatRoughness: 0.11,
   });
   return { mat, baseColor };
 }
@@ -537,6 +659,7 @@ watch(
   () => [
     props.exploded,
     props.explodeProgress,
+    props.scrollProgress,
     props.viewMode,
     props.visibleSystems,
     props.selectedPart,
@@ -573,136 +696,106 @@ onMounted(async () => {
   const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const initW = wrap.clientWidth || 720;
   const initH = wrap.clientHeight || 480;
-  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  renderer.setPixelRatio(dpr);
   renderer.setSize(initW, initH);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = props.darkTheater ? 1.22 : 1.08;
+  renderer.toneMappingExposure = props.darkTheater ? 1.06 : 1.02;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   wrap.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(28, initW / Math.max(1, initH), 0.1, 100);
+  const camera = new THREE.PerspectiveCamera(26, initW / Math.max(1, initH), 0.1, 100);
 
   let currentAspectFit = 1.0;
   const updateCameraAspect = (w: number, h: number) => {
     const aspect = w / Math.max(1, h);
     camera.aspect = aspect;
-    currentAspectFit = Math.max(0.58, Math.min(1.06, aspect / 1.32));
+    currentAspectFit = Math.max(0.58, Math.min(1.08, aspect / 1.35));
     camera.updateProjectionMatrix();
   };
   updateCameraAspect(initW, initH);
 
-  // 医疗手术无影灯 + 博物馆环形柔光环境贴图
+  // 电影级后处理管线：仅对超阈值高光与红宝石病灶核心施加克制微辉光 (threshold=0.98 杜绝白毛雾化过曝！)
+  let composer: EffectComposer | null = null;
+  let bloomPass: UnrealBloomPass | null = null;
+  if (props.darkTheater) {
+    scene.background = new THREE.Color('#0A0C10');
+    composer = new EffectComposer(renderer);
+    composer.setPixelRatio(dpr);
+    composer.setSize(initW, initH);
+    composer.addPass(new RenderPass(scene, camera));
+    bloomPass = new UnrealBloomPass(new THREE.Vector2(initW, initH), 0.14, 0.32, 0.98);
+    composer.addPass(bloomPass);
+    composer.addPass(new OutputPass());
+  }
+
+  // 奢侈品腕表摄影棚级高反差戏剧布光 (Chiaroscuro Lighting — 极低环境光 + 锐利主光 + 双色刀锋轮廓逆光！)
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environment = envTex;
-  scene.environmentIntensity = props.darkTheater ? 0.72 : 0.6;
+  scene.environmentIntensity = props.darkTheater ? 0.24 : 0.42;
 
   const hemiLight = new THREE.HemisphereLight(
-    0xffffff,
-    props.darkTheater ? 0x1e293b : 0xe2e8f0,
-    props.darkTheater ? 1.15 : 1.32,
+    0xf8fafc,
+    props.darkTheater ? 0x090d14 : 0xcbd5e1,
+    props.darkTheater ? 0.32 : 0.78,
   );
   scene.add(hemiLight);
 
-  const keyLight = new THREE.DirectionalLight(0xffffff, props.darkTheater ? 2.1 : 1.65);
-  keyLight.position.set(3.8, 5.6, 4.8);
+  // 主雕塑顶侧聚光灯：雕刻强烈的立体明暗交界线与骨缝深影，同时保证雪白背毛层次分明不过曝
+  const keyLight = new THREE.DirectionalLight(0xfffaf0, props.darkTheater ? 1.88 : 1.75);
+  keyLight.position.set(2.8, 5.2, 3.6);
   keyLight.castShadow = true;
   keyLight.shadow.mapSize.set(1024, 1024);
   keyLight.shadow.bias = -0.0005;
   scene.add(keyLight);
 
-  const rimLight = new THREE.DirectionalLight(
-    props.darkTheater ? 0x38bdf8 : 0xe0f2fe,
-    props.darkTheater ? 1.45 : 1.0,
-  );
-  rimLight.position.set(-4.0, 2.8, -3.8);
-  scene.add(rimLight);
+  // 左后方冰银蓝刀锋轮廓光 (勾勒头骨、脊柱棘突与表皮边缘)
+  const coolRimLight = new THREE.DirectionalLight(0x93c5fd, props.darkTheater ? 1.65 : 0.95);
+  coolRimLight.position.set(-4.2, 2.6, -3.8);
+  scene.add(coolRimLight);
 
-  const fillFrontLight = new THREE.DirectionalLight(0xfff1f2, props.darkTheater ? 0.95 : 0.55);
-  fillFrontLight.position.set(0.5, -1.2, 5.2);
-  scene.add(fillFrontLight);
+  // 右下方微暖香槟金反射补光 (赋予心脏与肝脏底部温润次表面血色反光)
+  const warmBounceLight = new THREE.DirectionalLight(0xfde68a, props.darkTheater ? 0.62 : 0.35);
+  warmBounceLight.position.set(2.2, -3.0, -2.0);
+  scene.add(warmBounceLight);
 
-  // 底部医疗级全息光学测绘圆盘与精密刻度圈
-  const pedestalGroup = new THREE.Group();
-  pedestalGroup.position.y = -0.855;
-  scene.add(pedestalGroup);
+  // 极简克制的地面径向消隐暗影台（绝不画俗气的绿圈！）
+  const floorGroup = new THREE.Group();
+  floorGroup.position.y = -0.855;
+  scene.add(floorGroup);
 
-  const shadowMat = new THREE.MeshStandardMaterial({
-    color: props.darkTheater ? 0x0f172a : 0xdbe3ec,
-    roughness: 0.85,
+  const ringLineGeo = new THREE.BufferGeometry();
+  const ringPts: number[] = [];
+  for (let i = 0; i <= 128; i++) {
+    const a = (i / 128) * Math.PI * 2;
+    ringPts.push(Math.cos(a) * 1.65, 0, Math.sin(a) * 0.95);
+  }
+  ringLineGeo.setAttribute('position', new THREE.Float32BufferAttribute(ringPts, 3));
+  const ringLineMat = new THREE.LineBasicMaterial({
+    color: props.darkTheater ? 0x334155 : 0x94a3b8,
     transparent: true,
-    opacity: props.darkTheater ? 0.55 : 0.32,
+    opacity: props.darkTheater ? 0.28 : 0.22,
   });
-  const shadowPlane = new THREE.Mesh(new THREE.CircleGeometry(2.15, 72), shadowMat);
-  shadowPlane.rotation.x = -Math.PI * 0.5;
-  shadowPlane.receiveShadow = true;
-  pedestalGroup.add(shadowPlane);
-
-  const outerScanRing = new THREE.Mesh(
-    new THREE.RingGeometry(1.78, 1.805, 108),
-    new THREE.MeshBasicMaterial({
-      color: 0x10b981,
-      side: THREE.DoubleSide,
-      transparent: true,
-      opacity: props.darkTheater ? 0.48 : 0.3,
-    }),
-  );
-  outerScanRing.rotation.x = -Math.PI * 0.5;
-  outerScanRing.position.y = 0.004;
-  pedestalGroup.add(outerScanRing);
-
-  const innerScanRing = new THREE.Mesh(
-    new THREE.RingGeometry(1.22, 1.232, 96),
-    new THREE.MeshBasicMaterial({
-      color: 0x38bdf8,
-      side: THREE.DoubleSide,
-      transparent: true,
-      opacity: props.darkTheater ? 0.28 : 0.16,
-    }),
-  );
-  innerScanRing.rotation.x = -Math.PI * 0.5;
-  innerScanRing.position.y = 0.005;
-  pedestalGroup.add(innerScanRing);
+  floorGroup.add(new THREE.Line(ringLineGeo, ringLineMat));
 
   const pigRoot = new THREE.Group();
   scene.add(pigRoot);
 
-  // 瑞士制表级同轴平行导轨层（4根四角等距水平激光滑轨 + 器官微距定位销）
-  const horologyRailsGroup = new THREE.Group();
-  horologyRailsGroup.visible = false;
-  pigRoot.add(horologyRailsGroup);
+  // 内部病灶红宝石点光源（当某颗器官异常时，从胸腹腔内部透出柔和绯红次表面血光照明邻近肋骨！）
+  const rubyInternalLight = new THREE.PointLight(0xff1e38, 0, 1.6);
+  pigRoot.add(rubyInternalLight);
 
-  const extraDisposables: Array<{ dispose: () => void }> = [shadowMat];
-
-  // 四条平行贯穿 Z 轴的同轴层析滑轨线 (连接表皮壳 <-> 真骨骼层 <-> 脏器机芯层 <-> 底座层)
-  const railAnchorXY = [
-    [0.88, 0.26],
-    [0.26, 0.38],
-    [-0.45, 0.36],
-    [-0.45, -0.22],
-  ];
-  const railPts: number[] = [];
-  for (const [rx, ry] of railAnchorXY) {
-    railPts.push(rx, ry, -0.88, rx, ry, 1.05);
-  }
-  const railGeo = new THREE.BufferGeometry();
-  railGeo.setAttribute('position', new THREE.Float32BufferAttribute(railPts, 3));
-  const railMat = new THREE.LineBasicMaterial({
-    color: 0x38bdf8,
-    transparent: true,
-    opacity: 0,
-    depthWrite: false,
-  });
-  horologyRailsGroup.add(new THREE.LineSegments(railGeo, railMat));
-  extraDisposables.push(railGeo, railMat);
+  const sapphireMat = createSapphireCrystalShader(props.darkTheater);
+  const extraDisposables: Array<{ dispose: () => void }> = [ringLineGeo, ringLineMat, sapphireMat];
 
   interface ShellEntry {
     key: 'shell_left' | 'shell_right';
-    mesh: THREE.Mesh;
-    mat: THREE.MeshPhysicalMaterial;
-    layerOffsetZ: number;
+    solidMesh: THREE.Mesh;
+    crystalMesh: THREE.Mesh;
+    solidMat: THREE.MeshPhysicalMaterial;
   }
 
   interface OrganEntry {
@@ -716,44 +809,32 @@ onMounted(async () => {
     mat: THREE.MeshPhysicalMaterial;
     baseColor: THREE.Color;
     centroid: THREE.Vector3;
-    layerOffsetZ: number;
     microExplode: THREE.Vector3;
   }
 
   const shellEntries: ShellEntry[] = [];
   const organEntries: OrganEntry[] = [];
-  let partAnchors: Record<PigPartId, THREE.Vector3> | null = null;
+
+  // 精密拉丝钛丝爆炸轴线 (连接分离的器官质心与原解剖锚点)
   let pinLinesGeo: THREE.BufferGeometry | null = null;
   let pinLinesMat: THREE.LineBasicMaterial | null = null;
+  let pinMesh: THREE.LineSegments | null = null;
 
-  // 三维病灶锁定双环脉冲光标 + 局部热成像体积柔光球
-  const lockRingGroup = new THREE.Group();
-  lockRingGroup.visible = false;
-  pigRoot.add(lockRingGroup);
-
-  const innerLockRing = new THREE.Mesh(
-    new THREE.RingGeometry(0.24, 0.268, 64),
-    new THREE.MeshBasicMaterial({
-      color: 0xff3b30,
-      side: THREE.DoubleSide,
-      transparent: true,
-      opacity: 0.9,
-      depthTest: false,
-    }),
-  );
-  const outerLockRing = new THREE.Mesh(
-    new THREE.TorusGeometry(0.34, 0.007, 12, 64),
-    new THREE.MeshBasicMaterial({
-      color: 0xff3b30,
-      transparent: true,
-      opacity: 0.52,
-      depthTest: false,
-    }),
-  );
-  lockRingGroup.add(innerLockRing, outerLockRing);
-
-  const alertHotspotGlow = new THREE.PointLight(0xff2d20, 0, 1.35);
-  pigRoot.add(alertHotspotGlow);
+  // 需要实时投射输出 2D 屏幕坐标供 Prägen 风格 `[+]` 水平引线浮动字追踪的核心结构表
+  const CALLOUT_DEFS: Array<{
+    key: string;
+    label: string;
+    enLabel: string;
+    side: 'left' | 'right';
+  }> = [
+    { key: 'skel_skull', label: '颅骨与热感中枢', enLabel: 'CRANIUM & NEURAL', side: 'right' },
+    { key: 'organ_lungs', label: '左右六叶呼吸双肺', enLabel: 'PULMONARY LOBES', side: 'right' },
+    { key: 'organ_heart', label: '搏动心脏与主动脉', enLabel: 'COR & AORTIC ARCH', side: 'right' },
+    { key: 'skel_axial', label: '15对胸肋与中轴脊柱', enLabel: 'THORACIC RIBCAGE', side: 'left' },
+    { key: 'organ_liver', label: '四叶穹窿肝脏', enLabel: 'HEPATIC DOME', side: 'left' },
+    { key: 'organ_intestines', label: '圆锥螺旋结肠团', enLabel: 'SPIRAL COLON', side: 'left' },
+    { key: 'organ_kidneys', label: '腰部蚕豆双肾', enLabel: 'RENAL SYSTEM', side: 'left' },
+  ];
 
   try {
     const asset = await loadRealJinhuaPigAsset();
@@ -762,40 +843,47 @@ onMounted(async () => {
       return;
     }
 
-    partAnchors = asset.partCentroids;
-
     for (const sSpec of asset.shells) {
-      const mat = new THREE.MeshPhysicalMaterial({
+      const solidMat = new THREE.MeshPhysicalMaterial({
         map: asset.skinTexture,
         roughnessMap: asset.roughnessTexture,
         vertexColors: Boolean(sSpec.geometry.getAttribute('color')),
         color: new THREE.Color('#FFFFFF'),
-        roughness: 0.62,
+        roughness: 0.68,
         metalness: 0.02,
-        sheen: 0.28,
+        sheen: 0.14,
         sheenRoughness: 0.68,
-        sheenColor: new THREE.Color('#FFF1F2'),
-        clearcoat: 0.12,
+        sheenColor: new THREE.Color('#CBD5E1'),
+        clearcoat: 0.08,
         clearcoatRoughness: 0.35,
         side: THREE.DoubleSide,
       });
 
-      const mesh = new THREE.Mesh(sSpec.geometry, mat);
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      mesh.userData = { isShell: true, shellKey: sSpec.key };
-      pigRoot.add(mesh);
+      const solidMesh = new THREE.Mesh(sSpec.geometry, solidMat);
+      solidMesh.castShadow = true;
+      solidMesh.receiveShadow = true;
+      solidMesh.userData = { isShell: true };
+      pigRoot.add(solidMesh);
+
+      const crystalMesh = new THREE.Mesh(sSpec.geometry, sapphireMat);
+      crystalMesh.visible = false;
+      crystalMesh.renderOrder = 4;
+      pigRoot.add(crystalMesh);
 
       shellEntries.push({
         key: sSpec.key,
-        mesh,
-        mat,
-        layerOffsetZ: sSpec.layerOffsetZ,
+        solidMesh,
+        crystalMesh,
+        solidMat,
       });
     }
 
     for (const oSpec of asset.organs) {
-      const { mat, baseColor } = createOrganMaterial(oSpec.style);
+      const { mat, baseColor } = createLuxuryOrganMaterial(
+        oSpec.style,
+        asset.visceraAlbedo,
+        asset.visceraNormal,
+      );
       const mesh = new THREE.Mesh(oSpec.geometry, mat);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
@@ -820,7 +908,6 @@ onMounted(async () => {
         mat,
         baseColor,
         centroid: oSpec.centroid.clone(),
-        layerOffsetZ: oSpec.layerOffsetZ,
         microExplode: oSpec.microExplode.clone(),
       });
     }
@@ -831,74 +918,73 @@ onMounted(async () => {
       new THREE.BufferAttribute(new Float32Array(organEntries.length * 2 * 3), 3),
     );
     pinLinesMat = new THREE.LineBasicMaterial({
-      color: 0x10b981,
+      color: 0x94a3b8,
       transparent: true,
       opacity: 0,
       depthWrite: false,
     });
-    horologyRailsGroup.add(new THREE.LineSegments(pinLinesGeo, pinLinesMat));
+    pinMesh = new THREE.LineSegments(pinLinesGeo, pinLinesMat);
+    pigRoot.add(pinMesh);
     extraDisposables.push(pinLinesGeo, pinLinesMat);
 
     modelLoaded.value = true;
   } catch (err) {
-    console.error('[AnatomyPig3D] 加载 v3.0 博物馆级三维解剖资产失败:', err);
+    console.error('[AnatomyPig3D] 加载 v4.0 电影级 AO 解剖资产失败:', err);
   }
 
   const PART_ANGLES: Record<PigPartId, { yaw: number; pitch: number }> = {
-    head: { yaw: -0.46, pitch: 0.1 },
-    thorax: { yaw: -0.32, pitch: 0.12 },
-    dorsal: { yaw: -0.25, pitch: 0.26 },
-    abdomen: { yaw: -0.18, pitch: 0.1 },
-    limbs: { yaw: -0.35, pitch: -0.04 },
-    caudal: { yaw: 0.42, pitch: 0.12 },
+    head: { yaw: -0.58, pitch: 0.1 },
+    thorax: { yaw: -0.52, pitch: 0.14 },
+    dorsal: { yaw: -0.38, pitch: 0.24 },
+    abdomen: { yaw: -0.44, pitch: 0.12 },
+    limbs: { yaw: -0.48, pitch: -0.02 },
+    caudal: { yaw: 0.42, pitch: 0.14 },
   };
 
   let curExplode = effectiveExplode.value;
-  let curYaw = -0.36;
-  let curPitch = 0.11;
-  let targetYaw = -0.36;
-  let targetPitch = 0.11;
-  let velYaw = 0;
-  let velPitch = 0;
+  let curYaw = -0.35;
+  let curPitch = 0.08;
+  let userYawOffset = 0;
+  let userPitchOffset = 0;
+  let targetYaw = -0.35;
+  let targetPitch = 0.08;
+  let mouseNormX = 0;
+  let mouseNormY = 0;
   let zoomDistMul = 1.0;
   let targetZoomMul = 1.0;
-  const curLookAt = new THREE.Vector3(0, -0.04, 0);
-  const targetLookAt = new THREE.Vector3(0, -0.04, 0);
+  const curLookAt = new THREE.Vector3(0, -0.02, 0);
+  const targetLookAt = new THREE.Vector3(0, -0.02, 0);
   let autoSpin = !props.darkTheater;
   let idleTimer: ReturnType<typeof setTimeout> | null = null;
 
   resetCameraFn = () => {
-    targetYaw = -0.38;
+    userYawOffset = 0;
+    userPitchOffset = 0;
+    targetYaw = -0.42;
     targetPitch = 0.12;
     targetZoomMul = 1.0;
-    targetLookAt.set(0, -0.04, 0);
+    targetLookAt.set(0, -0.02, 0);
   };
 
   syncStateFn = () => {
     const gScale = Math.max(0.75, Math.min(1.15, props.growthScale || 1));
     pigRoot.scale.setScalar(gScale);
-    if (renderer) {
-      renderer.toneMappingExposure = props.darkTheater ? 1.22 : 1.08;
-    }
 
-    // 若锁定了具体单颗器官，镜头焦点平滑飞向该器官并提供适度推进特写！
     if (props.focusedOrganKey) {
       const targetOrg = organEntries.find((o) => o.key === props.focusedOrganKey);
       if (targetOrg) {
         autoSpin = false;
-        targetYaw = PART_ANGLES[targetOrg.partId]?.yaw ?? -0.34;
-        targetPitch = PART_ANGLES[targetOrg.partId]?.pitch ?? 0.12;
-        if (props.enableZoom) {
-          targetZoomMul = 0.76;
-        }
+        targetYaw = PART_ANGLES[targetOrg.partId]?.yaw ?? -0.5;
+        targetPitch = PART_ANGLES[targetOrg.partId]?.pitch ?? 0.14;
+        targetZoomMul = 0.78;
         return;
       }
     }
 
     targetZoomMul = 1.0;
-    targetLookAt.set(0, -0.04, 0);
+    targetLookAt.set(0, -0.02, 0);
 
-    if (props.selectedPart && PART_ANGLES[props.selectedPart]) {
+    if (typeof props.scrollProgress !== 'number' && props.selectedPart && PART_ANGLES[props.selectedPart]) {
       autoSpin = false;
       targetYaw = PART_ANGLES[props.selectedPart].yaw;
       targetPitch = PART_ANGLES[props.selectedPart].pitch;
@@ -912,7 +998,6 @@ onMounted(async () => {
   };
   syncStateFn();
 
-  // 射线拾取：优先拾取可见的内部立体器官/真骨骼，活体闭合模式下精准将外皮坐标映射至 6 大分区！
   const raycaster = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
   const invRootMat = new THREE.Matrix4();
@@ -943,12 +1028,9 @@ onMounted(async () => {
       }
     }
 
-    // 活体闭合态下拾取完整真猪外皮
-    const opaqueShells = shellEntries
-      .filter((s) => s.mesh.visible && s.mat.opacity > 0.45)
-      .map((s) => s.mesh);
-    if (opaqueShells.length > 0) {
-      const sHits = raycaster.intersectObjects(opaqueShells, false);
+    const solidShells = shellEntries.filter((s) => s.solidMesh.visible).map((s) => s.solidMesh);
+    if (solidShells.length > 0) {
+      const sHits = raycaster.intersectObjects(solidShells, false);
       if (sHits.length > 0) {
         invRootMat.copy(pigRoot.matrixWorld).invert();
         localHitPt.copy(sHits[0].point).applyMatrix4(invRootMat);
@@ -958,7 +1040,7 @@ onMounted(async () => {
           organKey: null,
           partId: pid,
           label: pMeta?.name || pid,
-          latin: pMeta?.enName,
+          latin: pMeta?.enName || '',
         };
       }
     }
@@ -972,8 +1054,6 @@ onMounted(async () => {
     autoSpin = false;
     lx = e.clientX;
     ly = e.clientY;
-    velYaw = 0;
-    velPitch = 0;
     try {
       wrap.setPointerCapture(e.pointerId);
     } catch {
@@ -982,6 +1062,12 @@ onMounted(async () => {
   };
 
   const onPointerMove = (e: PointerEvent) => {
+    const rect = wrap.getBoundingClientRect();
+    if (rect.width && rect.height) {
+      mouseNormX = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      mouseNormY = ((e.clientY - rect.top) / rect.height) * 2 - 1;
+    }
+
     if (down) {
       const dx = e.clientX - lx;
       const dy = e.clientY - ly;
@@ -989,18 +1075,19 @@ onMounted(async () => {
       lx = e.clientX;
       ly = e.clientY;
       if (moved) {
-        velYaw = dx * 0.009;
-        velPitch = dy * 0.0065;
-        targetYaw += velYaw;
-        targetPitch = Math.max(-0.48, Math.min(0.68, targetPitch + velPitch));
+        if (typeof props.scrollProgress === 'number') {
+          userYawOffset += dx * 0.0085;
+          userPitchOffset = Math.max(-0.4, Math.min(0.45, userPitchOffset + dy * 0.006));
+        } else {
+          targetYaw += dx * 0.0085;
+          targetPitch = Math.max(-0.45, Math.min(0.62, targetPitch + dy * 0.006));
+        }
       }
       return;
     }
 
     const hit = pickAt(e.clientX, e.clientY);
-    hoveredInfo.value = hit
-      ? { partId: hit.partId, label: hit.label, latin: hit.latin }
-      : null;
+    hoveredInfo.value = hit ? { partId: hit.partId, label: hit.label } : null;
     wrap.style.cursor = hit ? 'pointer' : 'grab';
   };
 
@@ -1018,26 +1105,19 @@ onMounted(async () => {
             key: hit.organKey,
             partId: hit.partId,
             label: hit.label,
-            latin: hit.latin || '',
+            latin: hit.latin,
           });
         }
         return;
       }
     }
-
-    if (!props.darkTheater) {
-      if (idleTimer) clearTimeout(idleTimer);
-      idleTimer = setTimeout(() => {
-        autoSpin = true;
-      }, 5500);
-    }
   };
 
   const onWheel = (e: WheelEvent) => {
-    if (!props.enableZoom) return;
+    // 若由外部滚轮叙事容器驱动 (scrollProgress)，不拦截原生滚轮以便丝滑驱动章节推进！
+    if (!props.enableZoom || typeof props.scrollProgress === 'number') return;
     e.preventDefault();
-    const delta = e.deltaY * 0.0009;
-    targetZoomMul = Math.max(0.42, Math.min(1.55, targetZoomMul + delta));
+    targetZoomMul = Math.max(0.48, Math.min(1.5, targetZoomMul + e.deltaY * 0.0009));
   };
 
   wrap.addEventListener('pointerdown', onPointerDown);
@@ -1051,6 +1131,8 @@ onMounted(async () => {
     const h = wrap.clientHeight || 480;
     updateCameraAspect(w, h);
     renderer.setSize(w, h);
+    composer?.setSize(w, h);
+    bloomPass?.setSize(w, h);
   };
   window.addEventListener('resize', onResize, { passive: true });
 
@@ -1066,17 +1148,17 @@ onMounted(async () => {
     io.observe(wrap);
   }
 
-  const ALERT_ORGAN_COLOR = new THREE.Color('#FF2438');
-  const ALERT_EMISSIVE = new THREE.Color('#FF1E2D');
-  const FOCUS_EMISSIVE = new THREE.Color('#10B981');
+  const RUBY_ALERT_COLOR = new THREE.Color('#E11D48');
+  const RUBY_EMISSIVE = new THREE.Color('#BE123C');
+  const GOLD_FOCUS_EMISSIVE = new THREE.Color('#64748B');
   const BLACK = new THREE.Color('#000000');
-  const WHITE = new THREE.Color('#FFFFFF');
-  const XRAY_TINT = new THREE.Color('#BAE6FD');
 
   let rafId: number | null = null;
   let prevNow = performance.now();
+  let frameCounter = 0;
   const tempA = new THREE.Vector3();
   const tempB = new THREE.Vector3();
+  const projVec = new THREE.Vector3();
 
   const animate = (now: number) => {
     rafId = requestAnimationFrame(animate);
@@ -1085,118 +1167,110 @@ onMounted(async () => {
     const dt = Math.min(0.08, Math.max(0.001, (now - prevNow) / 1000));
     prevNow = now;
     const t = now * 0.001;
-    const damp = 1.0 - Math.exp(-dt * 8.5);
+    const damp = 1.0 - Math.exp(-dt * 7.5);
+
+    sapphireMat.uniforms.uTime.value = t;
 
     const mode = effectiveMode.value;
     const targetEx =
-      mode === 'living'
+      mode === 'living' || mode === 'blueprint'
         ? 0
         : mode === 'xray'
-          ? Math.min(0.35, Math.max(0.18, effectiveExplode.value))
-          : Math.max(0.45, effectiveExplode.value);
+          ? Math.min(0.32, Math.max(0.15, effectiveExplode.value))
+          : Math.max(0.42, effectiveExplode.value);
 
     curExplode += (targetEx - curExplode) * damp;
     if (targetEx === 0 && curExplode < 0.004) curExplode = 0;
 
+    // Prägen Hätlen 式滚轮驱动黄金角度运镜：从侧身雕塑 (-0.24 rad) 丝滑转向最具机械纵深感的 42° 腕表爆炸斜角 (-0.68 rad)！
+    if (typeof props.scrollProgress === 'number' && !props.focusedOrganKey) {
+      const sp = Math.max(0, Math.min(1, props.scrollProgress));
+      const choreoYaw = -0.22 - smoothstep(0.08, 0.85, sp) * 0.48 + userYawOffset;
+      const choreoPitch = 0.05 + smoothstep(0.15, 0.85, sp) * 0.16 + userPitchOffset;
+      targetYaw = choreoYaw;
+      targetPitch = choreoPitch;
+    } else if (!down && autoSpin && !reducedMotion) {
+      targetYaw += (Math.sin(t * 0.38) * 0.36 - 0.28 - targetYaw) * 0.015;
+    }
+
+    // 叠加上细腻克制的鼠标微视差镜头呼吸 (Mouse Parallax Sway)
+    const parallaxYaw = reducedMotion ? 0 : mouseNormX * 0.045;
+    const parallaxPitch = reducedMotion ? 0 : mouseNormY * 0.028;
+
+    curYaw += (targetYaw + parallaxYaw - curYaw) * damp;
+    curPitch += (targetPitch + parallaxPitch - curPitch) * damp;
+    pigRoot.rotation.y = curYaw;
+    pigRoot.rotation.x = curPitch;
+
     zoomDistMul += (targetZoomMul - zoomDistMul) * damp;
 
-    // 当聚焦单颗器官时，平滑追踪移动后的器官世界锚点
     if (props.focusedOrganKey) {
       const fOrg = organEntries.find((o) => o.key === props.focusedOrganKey);
       if (fOrg) {
         tempA.copy(fOrg.centroid).add(fOrg.mesh.position);
-        targetLookAt.copy(tempA).multiplyScalar(0.55);
+        targetLookAt.copy(tempA).multiplyScalar(0.5);
       }
     }
     curLookAt.lerp(targetLookAt, damp);
 
-    const baseZ = props.compact ? 5.45 : props.darkTheater ? 7.85 : 5.35;
-    const horologySpreadZoom = mode === 'horology' ? 1.0 + curExplode * 0.18 : 1.0;
+    const baseZ = props.compact ? 5.5 : props.darkTheater ? 7.65 : 5.35;
+    const spreadZoom = 1.0 + curExplode * 0.16;
     camera.position.set(
-      curLookAt.x + 0.06,
-      curLookAt.y + 0.28 + (mode === 'horology' ? curExplode * 0.14 : 0),
-      (baseZ * horologySpreadZoom * zoomDistMul) / currentAspectFit,
+      curLookAt.x,
+      curLookAt.y + 0.16 + curExplode * 0.08,
+      (baseZ * spreadZoom * zoomDistMul) / currentAspectFit,
     );
     camera.lookAt(curLookAt);
 
-    if (!down) {
-      velYaw *= 0.92;
-      velPitch *= 0.9;
-      if (autoSpin && !reducedMotion) {
-        const gentleSway = Math.sin(t * 0.42) * 0.44 - 0.24;
-        targetYaw += (gentleSway - targetYaw) * 0.016;
-      } else {
-        targetYaw += velYaw;
-      }
-      targetPitch += velPitch;
-    }
-
-    // 在钟表同轴层析模式下，自动微调至最具层次感的等轴测斜前角（若用户未手动拖拽偏离太远）
-    curYaw += (targetYaw - curYaw) * 0.09;
-    curPitch += (targetPitch - curPitch) * 0.09;
-    pigRoot.rotation.y = curYaw;
-    pigRoot.rotation.x = curPitch;
-
-    const breathWave = reducedMotion ? 0 : Math.sin(t * 2.1);
-    pigRoot.position.y = breathWave * 0.01;
+    const breathWave = reducedMotion ? 0 : Math.sin(t * 2.0);
+    pigRoot.position.y = breathWave * 0.008;
 
     const sysSet = new Set(props.visibleSystems || ALL_SYSTEMS);
     const skinEnabled = sysSet.has('skin');
     const alertPartSet = new Set(props.alertParts || []);
     const alertKeySet = new Set(props.alertOrganKeys || []);
-    const redPulse = 0.4 + (Math.sin(t * 5.2) * 0.5 + 0.5) * 0.6;
+    const rubyPulse = 0.45 + (Math.sin(t * 3.8) * 0.5 + 0.5) * 0.55;
 
-    // 74 BPM 真实生理双峰心跳 (Lub-Dub)
-    const beatPhase = (t * 1.23) % 1.0;
+    const beatPhase = (t * 1.22) % 1.0;
     const systole =
       Math.exp(-Math.pow((beatPhase - 0.14) / 0.055, 2)) +
-      0.55 * Math.exp(-Math.pow((beatPhase - 0.30) / 0.065, 2));
-    const heartScale = reducedMotion ? 1.0 : 1.0 + systole * 0.075;
-    const lungScale = reducedMotion ? 1.0 : 1.0 + breathWave * 0.036;
+      0.5 * Math.exp(-Math.pow((beatPhase - 0.30) / 0.065, 2));
+    const heartScale = reducedMotion ? 1.0 : 1.0 + systole * 0.065;
+    const lungScale = reducedMotion ? 1.0 : 1.0 + breathWave * 0.028;
 
-    // 计算钟表级骨骼与全套脏器径向/轴向精密分离量 (microFactor)
-    const horologyFactor = mode === 'horology' ? smoothstep(0.25, 1.0, curExplode) : 0;
-    const microFactor = mode === 'horology' ? smoothstep(0.22, 1.0, curExplode) : 0;
-    const internalsActive = !skinEnabled || mode !== 'living' || curExplode > 0.02;
+    const microFactor = smoothstep(0.28, 1.0, curExplode);
+    const isCrystalState = mode === 'blueprint' || mode === 'xray' || mode === 'horology' || curExplode > 0.03;
+    const internalsActive = !skinEnabled || (mode !== 'living' && mode !== 'blueprint') || curExplode > 0.03;
 
-    // 1. 更新左右两半完整流线真猪外壳（0% 严丝合缝水密闭合；X光与钟表层析态化作蓝宝石幽灵水晶罩，360° 零视线遮挡！）
+    sapphireMat.uniforms.uBlueprintMix.value = mode === 'blueprint' ? 1.0 : 0.0;
+    sapphireMat.uniforms.uGridFade.value = Math.max(0.0, 1.0 - microFactor * 1.15);
+    sapphireMat.uniforms.uIntensity.value =
+      mode === 'blueprint'
+        ? 0.95
+        : props.darkTheater
+          ? 0.72 - microFactor * 0.48
+          : 0.48;
+
     for (const sEntry of shellEntries) {
-      sEntry.mesh.visible = skinEnabled;
-      if (!skinEnabled) continue;
-
-      if (mode === 'living' && curExplode <= 0.02) {
-        sEntry.mesh.position.set(0, 0, 0);
-        sEntry.mat.transparent = false;
-        sEntry.mat.opacity = 1.0;
-        sEntry.mat.depthWrite = true;
-        sEntry.mat.color.copy(WHITE);
-        sEntry.mat.emissive.copy(BLACK);
-        sEntry.mat.emissiveIntensity = 0;
-      } else if (mode === 'xray') {
-        const isFrontHalf = sEntry.key === 'shell_left';
-        sEntry.mesh.position.set(0, 0, isFrontHalf ? 0.02 : -0.01);
-        sEntry.mat.transparent = true;
-        sEntry.mat.depthWrite = false;
-        sEntry.mat.opacity = isFrontHalf ? 0.13 : props.darkTheater ? 0.26 : 0.36;
-        sEntry.mat.color.copy(isFrontHalf ? XRAY_TINT : WHITE);
-        sEntry.mat.emissive.setHex(isFrontHalf ? 0x0ea5e9 : 0x000000);
-        sEntry.mat.emissiveIntensity = isFrontHalf ? 0.07 : 0;
+      if (!skinEnabled) {
+        sEntry.solidMesh.visible = false;
+        sEntry.crystalMesh.visible = false;
+        continue;
+      }
+      if (!isCrystalState) {
+        sEntry.solidMesh.visible = true;
+        sEntry.crystalMesh.visible = false;
+        sEntry.solidMesh.position.set(0, 0, 0);
       } else {
-        // 瑞士制表三维机芯拆解模式：左右两半水晶外壳向两侧微展并保持高透幽灵轮廓，360° 任意旋转绝不遮挡中央悬浮骨骼与9大内脏！
-        const zGlassShift = (sEntry.key === 'shell_left' ? 0.36 : -0.36) * horologyFactor;
-        sEntry.mesh.position.set(0, 0, zGlassShift);
-        sEntry.mat.transparent = true;
-        sEntry.mat.depthWrite = false;
-        sEntry.mat.opacity = props.darkTheater ? 0.11 : 0.18;
-        sEntry.mat.color.copy(XRAY_TINT);
-        sEntry.mat.emissive.setHex(0x38bdf8);
-        sEntry.mat.emissiveIntensity = 0.06;
+        // 切换为 0 中心灰雾的 GLSL 蓝宝石边缘光轮廓壳！
+        sEntry.solidMesh.visible = false;
+        sEntry.crystalMesh.visible = true;
+        const zSplit = (sEntry.key === 'shell_left' ? 0.18 : -0.18) * microFactor;
+        sEntry.crystalMesh.position.set(0, 0, zSplit);
       }
     }
 
-    // 2. 更新 Z-PIG 真实扫描全身骨骼与 9 大饱满立体内脏动静脉机芯
-    let lockTargetPos: THREE.Vector3 | null = null;
-    let lockIsAlert = false;
+    let alertLightAnchor: THREE.Vector3 | null = null;
     const pinAttr = pinLinesGeo?.getAttribute('position') as THREE.BufferAttribute | undefined;
 
     organEntries.forEach((oEntry, idx) => {
@@ -1210,15 +1284,8 @@ onMounted(async () => {
         return;
       }
 
-      // 精密钟表径向/轴向三维空间分层展开
-      const layerZ = oEntry.layerOffsetZ * horologyFactor;
-      oEntry.mesh.position.set(
-        oEntry.microExplode.x * microFactor,
-        oEntry.microExplode.y * microFactor,
-        layerZ + oEntry.microExplode.z * microFactor,
-      );
+      oEntry.mesh.position.copy(oEntry.microExplode).multiplyScalar(microFactor * 1.24);
 
-      // 生理双峰心跳与双肺呼吸节律
       if (oEntry.key === 'organ_heart') {
         oEntry.mesh.scale.setScalar(heartScale);
         oEntry.mesh.position.addScaledVector(oEntry.centroid, 1.0 - heartScale);
@@ -1227,49 +1294,35 @@ onMounted(async () => {
         oEntry.mesh.position.y += oEntry.centroid.y * (1.0 - lungScale);
       }
 
-      const isExplicitOrganAlert = alertKeySet.has(oEntry.key);
+      const isExplicitAlert = alertKeySet.has(oEntry.key);
       const isPartAlert =
         alertKeySet.size === 0 &&
         alertPartSet.has(oEntry.partId) &&
-        // 当存在胸腹脏器告警时，优先高亮内部病变软组织器官而非肋骨，保证病灶一目了然
         (oEntry.system !== 'skeletal' || oEntry.partId === 'limbs' || oEntry.partId === 'dorsal');
-      const isAlert = isExplicitOrganAlert || isPartAlert;
-
-      const isFocused =
-        props.focusedOrganKey === oEntry.key ||
-        (!props.focusedOrganKey && props.selectedPart === oEntry.partId && oEntry.system !== 'skeletal');
+      const isAlert = isExplicitAlert || isPartAlert;
+      const isFocused = props.focusedOrganKey === oEntry.key;
       const isHovered = hoveredInfo.value?.label === oEntry.label;
 
-      // 当在 X-Ray 透视下检视胸腹内部脏器时，胸肋骨笼微微半透玉化以防遮挡心脏与肝脏细节
-      if (oEntry.key === 'skel_axial' && mode === 'xray' && sysSet.has('cardiovascular')) {
-        oEntry.mat.transparent = true;
-        oEntry.mat.opacity = 0.72;
-      } else {
-        oEntry.mat.transparent = false;
-        oEntry.mat.opacity = 1.0;
-      }
+      // 当处于单器官微距检视时，非目标器官柔和降暗突出主角！
+      const dimOthers = Boolean(props.focusedOrganKey && !isFocused);
+      oEntry.mat.transparent = dimOthers;
+      oEntry.mat.opacity = dimOthers ? 0.28 : 1.0;
 
       if (isAlert) {
-        oEntry.mat.color.copy(oEntry.baseColor).lerp(ALERT_ORGAN_COLOR, 0.62);
-        oEntry.mat.emissive.copy(ALERT_EMISSIVE);
-        oEntry.mat.emissiveIntensity = redPulse * 0.88;
-      } else if (isHovered || props.focusedOrganKey === oEntry.key) {
+        oEntry.mat.color.copy(oEntry.baseColor).lerp(RUBY_ALERT_COLOR, 0.58);
+        oEntry.mat.emissive.copy(RUBY_EMISSIVE);
+        oEntry.mat.emissiveIntensity = rubyPulse * 1.18;
+        if (!alertLightAnchor) {
+          alertLightAnchor = oEntry.centroid.clone().add(oEntry.mesh.position);
+        }
+      } else if (isFocused || isHovered) {
         oEntry.mat.color.copy(oEntry.baseColor);
-        oEntry.mat.emissive.copy(FOCUS_EMISSIVE);
-        oEntry.mat.emissiveIntensity = 0.36;
-      } else if (isFocused) {
-        oEntry.mat.color.copy(oEntry.baseColor);
-        oEntry.mat.emissive.copy(FOCUS_EMISSIVE);
-        oEntry.mat.emissiveIntensity = 0.16;
+        oEntry.mat.emissive.copy(GOLD_FOCUS_EMISSIVE);
+        oEntry.mat.emissiveIntensity = 0.38;
       } else {
         oEntry.mat.color.copy(oEntry.baseColor);
         oEntry.mat.emissive.copy(BLACK);
         oEntry.mat.emissiveIntensity = 0;
-      }
-
-      if (props.focusedOrganKey === oEntry.key || (!lockTargetPos && isAlert)) {
-        lockTargetPos = oEntry.centroid.clone().add(oEntry.mesh.position);
-        lockIsAlert = isAlert;
       }
 
       if (pinAttr) {
@@ -1281,50 +1334,53 @@ onMounted(async () => {
     });
 
     if (pinAttr) pinAttr.needsUpdate = true;
-
-    // 活体闭合态下的部位锚点锁定与局部热成像红晕照明
-    if (!lockTargetPos && partAnchors) {
-      const pid =
-        props.selectedPart || (props.alertParts && props.alertParts.length ? props.alertParts[0] : null);
-      if (pid && partAnchors[pid]) {
-        lockTargetPos = partAnchors[pid].clone();
-        lockIsAlert = alertPartSet.has(pid);
-      }
+    if (pinLinesMat && pinMesh) {
+      pinMesh.visible = microFactor > 0.05;
+      pinLinesMat.opacity = microFactor * 0.42;
     }
 
-    if (lockTargetPos && lockIsAlert) {
-      alertHotspotGlow.position.copy(lockTargetPos).add(new THREE.Vector3(0, 0, 0.28));
-      alertHotspotGlow.intensity = redPulse * 2.2;
+    if (alertLightAnchor) {
+      rubyInternalLight.position.copy(alertLightAnchor);
+      rubyInternalLight.intensity = rubyPulse * 2.4;
     } else {
-      alertHotspotGlow.intensity = 0;
+      rubyInternalLight.intensity = 0;
     }
 
-    // 同轴平行滑轨显隐
-    horologyRailsGroup.visible = horologyFactor > 0.02;
-    if (horologyRailsGroup.visible) {
-      railMat.opacity = horologyFactor * (props.darkTheater ? 0.38 : 0.28);
-      if (pinLinesMat) {
-        pinLinesMat.opacity = microFactor * (props.darkTheater ? 0.52 : 0.38);
-      }
-    }
-
-    if (lockTargetPos) {
-      lockRingGroup.visible = true;
-      lockRingGroup.position.lerp(lockTargetPos, 0.22);
-      lockRingGroup.lookAt(camera.position);
-      const hex = lockIsAlert ? 0xff3b30 : 0x10b981;
-      (innerLockRing.material as THREE.MeshBasicMaterial).color.setHex(hex);
-      (outerLockRing.material as THREE.MeshBasicMaterial).color.setHex(hex);
-      innerLockRing.scale.setScalar(0.92 + Math.sin(t * 4.2) * 0.08);
-      outerLockRing.rotation.z = t * 1.4;
+    if (composer) {
+      composer.render();
     } else {
-      lockRingGroup.visible = false;
+      renderer.render(scene, camera);
     }
 
-    outerScanRing.scale.setScalar(0.985 + Math.sin(t * 1.6) * 0.015);
-    innerScanRing.rotation.z = -t * 0.35;
-
-    renderer.render(scene, camera);
+    // 实时输出 Prägen Hätlen 风格 3D 屏幕投影坐标供外部 SVG 引出线与浮动字阻尼追踪！
+    frameCounter++;
+    if (props.darkTheater && frameCounter % 2 === 0 && organEntries.length > 0) {
+      pigRoot.updateMatrixWorld();
+      const projected: ProjectedAnchor[] = [];
+      for (const def of CALLOUT_DEFS) {
+        const entry = organEntries.find((o) => o.key === def.key);
+        if (!entry) continue;
+        projVec.copy(entry.centroid).add(entry.mesh.position).applyMatrix4(pigRoot.matrixWorld);
+        projVec.project(camera);
+        const nx = (projVec.x + 1) * 0.5;
+        const ny = (-projVec.y + 1) * 0.5;
+        const isAlert =
+          alertKeySet.has(entry.key) ||
+          (alertKeySet.size === 0 && alertPartSet.has(entry.partId));
+        projected.push({
+          key: def.key,
+          partId: entry.partId,
+          label: def.label,
+          enLabel: def.enLabel,
+          nx,
+          ny,
+          side: def.side,
+          isAlert,
+          visible: internalsActive && entry.mesh.visible && projVec.z < 1,
+        });
+      }
+      emit('anchorsUpdate', projected);
+    }
   };
 
   rafId = requestAnimationFrame(animate);
@@ -1339,9 +1395,10 @@ onMounted(async () => {
     window.removeEventListener('pointerup', onPointerUp);
     wrap.removeEventListener('wheel', onWheel);
     window.removeEventListener('resize', onResize);
-    shellEntries.forEach((e) => e.mat.dispose());
+    shellEntries.forEach((e) => e.solidMat.dispose());
     organEntries.forEach((e) => e.mat.dispose());
     extraDisposables.forEach((d) => d.dispose());
+    composer?.dispose();
     envTex.dispose();
     pmrem.dispose();
     renderer?.dispose();
@@ -1359,45 +1416,32 @@ onBeforeUnmount(() => {
     data-cursor="drag"
     class="relative w-full h-full select-none overflow-hidden flex items-center justify-center"
   >
-    <!-- 悬停器官或传感区的精密玻璃胶囊浮标（自动适配深空暗场与极光白场） -->
     <Transition
       enter-active-class="transition duration-200 ease-apple-spring"
-      enter-from-class="opacity-0 scale-90 translate-y-1"
-      enter-to-class="opacity-100 scale-100 translate-y-0"
+      enter-from-class="opacity-0 scale-95"
+      enter-to-class="opacity-100 scale-100"
       leave-active-class="transition duration-150 ease-in"
       leave-from-class="opacity-100"
       leave-to-class="opacity-0 scale-95"
     >
       <div
-        v-if="hoveredInfo"
-        class="pointer-events-none absolute top-3.5 left-1/2 -translate-x-1/2 z-20 rounded-full py-1.5 px-4 text-[11px] whitespace-nowrap flex items-center gap-2 backdrop-blur-xl border shadow-lg"
-        :class="
-          darkTheater
-            ? 'bg-slate-900/85 border-white/15 text-white'
-            : 'apple-pill !py-1.5 !px-3.5 text-[#1D1D1F]'
-        "
+        v-if="hoveredInfo && !hideInternalTooltip"
+        class="pointer-events-none absolute top-3.5 left-1/2 -translate-x-1/2 z-20 apple-pill !py-1.5 !px-3.5 text-[11px] whitespace-nowrap"
       >
         <span
-          class="w-2 h-2 rounded-full shrink-0"
-          :class="alertParts.includes(hoveredInfo.partId) ? 'bg-[#FF3B30] animate-ping' : 'bg-[#34C759]'"
+          class="w-1.5 h-1.5 rounded-full"
+          :class="alertParts.includes(hoveredInfo.partId) ? 'bg-[#FF3B30]' : 'bg-[#10B981]'"
         ></span>
-        <span class="font-bold">{{ hoveredInfo.label }}</span>
-        <span
-          v-if="hoveredInfo.latin"
-          class="font-mono text-[10px] opacity-70 hidden sm:inline"
-        >
-          ({{ hoveredInfo.latin }})
-        </span>
+        <span class="font-semibold text-[#1D1D1F]">{{ hoveredInfo.label }}</span>
       </div>
     </Transition>
 
-    <!-- 异步加载瞬间或无 WebGL/单测环境的高清真猪摄影标本兜底 -->
     <img
       v-if="!webglReady || !modelLoaded"
       :src="fallbackImgUrl"
       alt="金华两头乌三维标本"
       class="max-w-[78%] max-h-[78%] object-contain pointer-events-none transition-opacity duration-300"
-      :class="webglReady && !modelLoaded ? 'opacity-60 animate-pulse' : 'opacity-95'"
+      :class="webglReady && !modelLoaded ? 'opacity-40 animate-pulse' : 'opacity-95'"
     />
   </div>
 </template>

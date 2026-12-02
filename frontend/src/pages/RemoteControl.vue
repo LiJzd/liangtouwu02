@@ -172,52 +172,53 @@ onUnmounted(() => {
     <!-- =========================================================
          3D 可掀顶透视智慧猪舍沙盘舞台（与下方全部开关/滑块实时物理联动！）
          ========================================================= -->
-    <section class="apple-glass !rounded-[34px] p-5 sm:p-6 relative overflow-hidden">
-      <div class="relative z-20 flex flex-wrap items-center justify-between gap-3">
-        <div class="flex flex-wrap items-center gap-2">
+    <section class="apple-glass-dark !rounded-[32px] relative overflow-hidden border border-white/10 shadow-2xl">
+      <!-- 悬浮于深空沙盘顶部的极简控制条 -->
+      <div class="absolute top-4 inset-x-5 z-20 flex flex-wrap items-center justify-between gap-3 pointer-events-none">
+        <div class="pointer-events-auto flex flex-wrap items-center gap-2">
           <button
             type="button"
             :class="
               cn(
-                'apple-pill cursor-pointer !py-1.5',
-                roofOpen ? '!bg-[#1D1D1F] !text-white' : '',
+                'px-3.5 py-1.5 rounded-full text-xs font-mono tracking-wider border backdrop-blur-xl transition-all cursor-pointer inline-flex items-center gap-1.5',
+                roofOpen
+                  ? 'bg-white text-[#0B0E14] border-white font-semibold'
+                  : 'bg-slate-900/75 text-slate-200 border-white/15 hover:bg-slate-800',
               )
             "
             @click="roofOpen = !roofOpen"
           >
             <Eye class="w-3.5 h-3.5" />
-            <span>{{ roofOpen ? '已掀开玻璃屋顶（内部透视）' : '掀开猪舍屋顶透视内部' }}</span>
+            <span>{{ roofOpen ? '内部透视开启' : '闭合钢构屋盖' }}</span>
           </button>
 
           <button
             type="button"
             :class="
               cn(
-                'apple-pill cursor-pointer !py-1.5',
-                alertPenIndex !== null ? '!bg-[#FF3B30] !text-white' : '',
+                'px-3.5 py-1.5 rounded-full text-xs font-mono tracking-wider border backdrop-blur-xl transition-all cursor-pointer',
+                alertPenIndex !== null
+                  ? 'bg-rose-500/25 text-rose-200 border-rose-400/50'
+                  : 'bg-slate-900/75 text-slate-300 border-white/15 hover:bg-slate-800',
               )
             "
             @click="alertPenIndex = alertPenIndex === null ? 0 : null"
           >
-            <span>{{ alertPenIndex !== null ? '01栏发热区域标红中' : '模拟栏位异常标红' }}</span>
+            <span>{{ alertPenIndex !== null ? '[!] 01栏热应激锁定' : '[+] 模拟栏位异常' }}</span>
           </button>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-[#6E6E73]">
-          <span class="apple-pill !py-1 !px-3">
-            风机：{{ fanDevice?.state ? `${fanDevice.value}% 抽风` : '待机' }}
-          </span>
-          <span class="apple-pill !py-1 !px-3">
-            照明：{{ lightDevice?.state ? '暖光开启' : '关闭' }}
-          </span>
-          <span class="apple-pill !py-1 !px-3 tabular-nums">
-            环控：{{ tempDevice?.value }}°C
-          </span>
+        <div class="hidden md:flex items-center gap-4 px-4 py-1.5 rounded-full bg-slate-900/75 backdrop-blur-xl border border-white/12 text-[11px] font-mono tracking-wider text-slate-300">
+          <span>FAN {{ fanDevice?.state ? `${fanDevice.value}%` : 'OFF' }}</span>
+          <span class="text-slate-600">·</span>
+          <span>LIGHT {{ lightDevice?.state ? 'ON' : 'OFF' }}</span>
+          <span class="text-slate-600">·</span>
+          <span class="tabular-nums">HVAC {{ tempDevice?.value }}°C</span>
         </div>
       </div>
 
-      <!-- Three.js 3D 猪舍实时联动沙盘 -->
-      <div class="w-full h-[300px] sm:h-[360px] my-1">
+      <!-- Three.js 工业精工级深空 3D 猪舍沙盘 -->
+      <div class="w-full h-[380px] sm:h-[450px]">
         <SmartBarn3DStage
           :roof-open="roofOpen"
           :feeding-active="feedingStatus.active"

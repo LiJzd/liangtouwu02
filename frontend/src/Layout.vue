@@ -105,8 +105,11 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="min-h-[100dvh] flex flex-col">
-    <!-- 顶部 Apple VisionOS 风格悬浮液态玻璃灵动岛导航舱 -->
-    <header class="sticky top-0 z-50 px-4 sm:px-6 pt-4 pb-2 pointer-events-none">
+    <!-- 顶部 Apple VisionOS 风格悬浮液态玻璃灵动岛导航舱（/anatomy 全息剧场使用其自带的极简五点式顶栏） -->
+    <header
+      v-if="!currentPath.startsWith('/anatomy')"
+      class="sticky top-0 z-50 px-4 sm:px-6 pt-4 pb-2 pointer-events-none"
+    >
       <div class="max-w-[1520px] mx-auto flex items-center justify-between gap-3">
         <!-- 左岛：品牌圆章胶囊 -->
         <button

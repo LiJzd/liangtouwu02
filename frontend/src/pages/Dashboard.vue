@@ -309,106 +309,84 @@ function initMultiGasChart(el: HTMLElement) {
           </div>
         </div>
 
-        <!-- 中央 6 列：3D 金华两头乌解剖拆解与病灶标红主舞台 -->
-        <div class="lg:col-span-6 apple-glass !rounded-[34px] p-5 flex flex-col justify-between min-h-[440px] relative overflow-hidden">
-          <!-- 舞台顶部悬浮部位状态胶囊 + 一键放大进入独立全屏 3D 解剖舱 -->
+        <!-- 中央 6 列：深空黑曜石 3D 金华两头乌解剖聚光橱窗 -->
+        <div class="lg:col-span-6 apple-glass-dark !rounded-[34px] !bg-[#0A0C10] p-5 flex flex-col justify-between min-h-[450px] relative overflow-hidden border border-white/10">
+          <!-- 舞台顶部极简状态微标 + 全屏解剖直达入口 -->
           <div class="relative z-20 flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-2">
-              <div class="apple-pill !py-1.5 !px-3.5">
-                <Layers class="w-3.5 h-3.5 text-emerald-600" />
-                <span class="text-[#1D1D1F]">当前检视：{{ currentPartDetail.name }}</span>
+              <div class="px-3.5 py-1.5 rounded-full bg-white/[0.08] border border-white/12 text-xs font-mono tracking-wider text-slate-200 inline-flex items-center gap-2">
+                <Layers class="w-3.5 h-3.5 text-emerald-400" />
+                <span>{{ currentPartDetail.shortName }}</span>
               </div>
               <button
                 type="button"
-                class="apple-pill !py-1.5 !px-3 !bg-[#1D1D1F] !text-white hover:opacity-90 cursor-pointer"
+                class="px-3.5 py-1.5 rounded-full bg-[#CBD5E1] hover:bg-white text-[#0A0C10] text-[11px] font-mono font-bold tracking-wider transition-colors cursor-pointer"
                 @click="router.push('/anatomy')"
               >
-                <span>全屏解剖巨幕 ↗</span>
+                <span>全屏解剖剧场 ↗</span>
               </button>
             </div>
 
             <span
               v-if="activeAbnormal"
-              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#FF3B30] text-white text-xs font-bold shadow-lg shadow-red-500/30"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-rose-500/20 border border-rose-400/40 text-rose-200 text-[11px] font-mono font-semibold"
             >
-              <span class="w-2 h-2 rounded-full bg-white animate-ping"></span>
-              {{ activeAbnormal.pigId }} · {{ activeAbnormal.issue }} ({{ activeAbnormal.reading }})
+              <span class="w-1.5 h-1.5 rounded-full bg-rose-400 animate-ping"></span>
+              {{ activeAbnormal.pigId }} · {{ activeAbnormal.reading }}
             </span>
           </div>
 
-          <!-- Three.js 3D 可拆解标红两头乌 -->
+          <!-- Three.js 高反差深空 3D 舞台 -->
           <div class="relative flex-1 w-full min-h-[300px]">
             <AnatomyPig3D
               :explode-progress="explodeSlider / 100"
               :selected-part="selectedPart"
               :alert-parts="highlightedAlertParts"
+              dark-theater
+              hide-internal-tooltip
               @select-part="handle3DPartPick"
             />
           </div>
 
-          <!-- 底部 Apple 连续拆解滑块与 6 大部位胶囊直选条 -->
-          <div class="relative z-20 space-y-2.5 pt-2">
-            <div class="flex flex-wrap items-center justify-center gap-1.5">
+          <!-- 底部极简暗调控制条 -->
+          <div class="relative z-20 flex items-center gap-3 pt-2 px-3 py-2 rounded-full bg-white/[0.05] border border-white/10">
+            <div class="inline-flex items-center gap-1 shrink-0 text-[10px] font-mono tracking-wider">
               <button
-                v-for="part in PIG_ANATOMY_PARTS"
-                :key="part.id"
                 type="button"
-                :class="
-                  cn(
-                    'px-3 py-1 rounded-full text-[11px] font-semibold transition-all',
-                    highlightedAlertParts.includes(part.id)
-                      ? 'bg-[#FF3B30] text-white shadow-sm'
-                      : selectedPart === part.id
-                        ? 'bg-[#1D1D1F] text-white shadow-sm'
-                        : 'bg-white/75 text-[#515154] hover:bg-white hover:text-[#1D1D1F]',
-                  )
-                "
-                @click="handle3DPartPick(part.id)"
+                class="px-2.5 py-1 rounded-full transition-colors"
+                :class="explodeSlider === 0 ? 'bg-white text-[#0A0C10] font-bold' : 'text-slate-400 hover:text-white'"
+                @click="explodeSlider = 0"
               >
-                {{ part.shortName }}
+                活体
+              </button>
+              <button
+                type="button"
+                class="px-2.5 py-1 rounded-full transition-colors"
+                :class="explodeSlider > 0 && explodeSlider <= 55 ? 'bg-white text-[#0A0C10] font-bold' : 'text-slate-400 hover:text-white'"
+                @click="explodeSlider = 28"
+              >
+                透视
+              </button>
+              <button
+                type="button"
+                class="px-2.5 py-1 rounded-full transition-colors"
+                :class="explodeSlider > 55 ? 'bg-white text-[#0A0C10] font-bold' : 'text-slate-400 hover:text-white'"
+                @click="explodeSlider = 90"
+              >
+                机芯
               </button>
             </div>
-
-            <div class="apple-pill w-full !px-4 !py-2 flex items-center gap-2.5">
-              <span class="text-[11px] font-bold text-[#1D1D1F] shrink-0">机芯拆解</span>
-              <div class="hidden sm:inline-flex items-center gap-1 bg-black/[0.05] rounded-full p-0.5 shrink-0">
-                <button
-                  type="button"
-                  class="px-2 py-0.5 rounded-full text-[10px] font-bold transition-colors"
-                  :class="explodeSlider === 0 ? 'bg-[#1D1D1F] text-white' : 'text-[#515154] hover:text-[#1D1D1F]'"
-                  @click="explodeSlider = 0"
-                >
-                  活体
-                </button>
-                <button
-                  type="button"
-                  class="px-2 py-0.5 rounded-full text-[10px] font-bold transition-colors"
-                  :class="explodeSlider > 0 && explodeSlider <= 55 ? 'bg-[#1D1D1F] text-white' : 'text-[#515154] hover:text-[#1D1D1F]'"
-                  @click="explodeSlider = 28"
-                >
-                  透视
-                </button>
-                <button
-                  type="button"
-                  class="px-2 py-0.5 rounded-full text-[10px] font-bold transition-colors"
-                  :class="explodeSlider > 55 ? 'bg-[#1D1D1F] text-white' : 'text-[#515154] hover:text-[#1D1D1F]'"
-                  @click="explodeSlider = 90"
-                >
-                  层析
-                </button>
-              </div>
-              <input
-                v-model.number="explodeSlider"
-                type="range"
-                min="0"
-                max="100"
-                aria-label="调节 3D 两头乌部位拆解深度"
-                class="flex-1 accent-[#1D1D1F] h-1.5 bg-black/10 rounded-full cursor-pointer"
-              />
-              <span class="text-xs font-mono font-bold text-[#1D1D1F] w-10 text-right tabular-nums">
-                {{ explodeSlider }}%
-              </span>
-            </div>
+            <input
+              v-model.number="explodeSlider"
+              type="range"
+              min="0"
+              max="100"
+              aria-label="调节 3D 两头乌部位拆解深度"
+              class="flex-1 accent-slate-200 h-1 bg-white/15 rounded-full cursor-pointer"
+            />
+            <span class="text-[11px] font-mono text-slate-300 w-9 text-right tabular-nums">
+              {{ explodeSlider }}%
+            </span>
           </div>
         </div>
 
