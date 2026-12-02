@@ -79,7 +79,7 @@ describe('router auth guard', () => {
 
   it('guards every business route, not just the dashboard', async () => {
     const router = await freshRouter()
-    const routes = ['/monitor', '/growth-curve', '/daily-briefing',
+    const routes = ['/anatomy', '/monitor', '/growth-curve', '/daily-briefing',
       '/alerts', '/remote-control', '/pig-bot']
 
     for (const path of routes) {

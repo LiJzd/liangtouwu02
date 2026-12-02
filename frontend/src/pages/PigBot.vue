@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, onMounted, onBeforeUnmount, nextTick } from 'vue';
+import { useRoute } from 'vue-router';
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
 import {
@@ -62,6 +63,7 @@ const QUICK_PROMPTS: { text: string; part: PigPartId }[] = [
   { text: '两头乌育肥期采食下降与料肉比优化建议', part: 'abdomen' },
 ];
 
+const route = useRoute();
 const messages = ref<ChatMessage[]>([]);
 const inputMessage = ref('');
 const isSending = ref(false);
@@ -197,6 +199,13 @@ const resetConversation = () => {
 onMounted(() => {
   initWelcomeMessage();
   window.addEventListener(ALERT_RECEIVED_EVENT, handleRealtimeAlert as EventListener);
+
+  const qPigId = typeof route.query.pigId === 'string' ? route.query.pigId : '';
+  const qOrgan = typeof route.query.organ === 'string' ? route.query.organ : '';
+  const qIssue = typeof route.query.issue === 'string' ? route.query.issue : '';
+  if (qPigId || qOrgan) {
+    inputMessage.value = `请针对个体 ${qPigId || '当前病猪'} 的「${qOrgan || '目标脏器'}」异常（${qIssue || '临床预警'}）给出兽医鉴别诊断与精确给药/环控处方建议。`;
+  }
 
   let appendedCachedAlert = false;
   consumePendingPigBotAlerts().forEach(({ alert, cacheKey }) => {

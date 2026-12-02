@@ -13,7 +13,7 @@
 - [x] **M6: 前端适配、多渠道支持与旧 Social Gateway 平滑下线** (`pigbot-dsh/adapters/`, `controller.py`, A/B 灰度路由)
 - [x] **M7: 最终 100% E2E 验证与 Tier 5 对抗性覆盖加固** (`tests/e2e/`, 152/152 测试全通, `TEST_READY.md`)
 - [x] **M8: 全站 UI 升级重写（Apple Liquid Glass × 真实三维扫描两头乌可拆解/病灶标红数字孪生 × 3D 智慧猪舍沙盘）** (`frontend/src/`, 58/58 前端单测全通)
-- [x] **M9: 3D 金华两头乌升级为瑞士钟表机芯级实心双开表壳 + 10 大立体内脏与胸肋骨笼分层爆炸解剖系统** (`AnatomyPig3D.vue`, `jinhua_pig_3d.bin` v2.0, BSP 零锯齿切口与器官级病灶锁定)
+- [x] **M9: 打造独立全屏沉浸式 3D 解剖与病理诊断专页 (`/anatomy`) + 重制 CC0 写实两头乌与 Z-Anatomy (`Z-PIG`) 159 块真猪骨骼及 9 大脏器血管层析系统** (`AnatomyDiagnosis.vue`, `AnatomyPig3D.vue` v3.0, 58/58 单测全通)
 
 ### 中优先级 (P1)
 - [ ] 配置前端 Vite `manualChunks` 拆分 Three.js 与 ECharts 独立异步 Chunk

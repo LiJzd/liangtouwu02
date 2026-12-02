@@ -38,8 +38,8 @@ const stats = ref({
   deviceOnline: '99.8%',
 });
 
-// 3D 两头乌解剖拆解连续滑块 (0 ~ 100) 与异常病灶映射联动
-const explodeSlider = ref(78);
+// 3D 两头乌解剖拆解连续滑块 (0 ~ 100) 与异常病灶映射联动（默认展示高对比度 X光水晶透视内脏态）
+const explodeSlider = ref(28);
 const selectedPart = ref<PigPartId>('head');
 
 interface AbnormalFocusItem {
@@ -235,6 +235,15 @@ function initMultiGasChart(el: HTMLElement) {
           <button
             v-magnetic="6"
             type="button"
+            class="apple-btn-primary !py-2 !px-4 !text-xs"
+            @click="router.push('/anatomy')"
+          >
+            <Layers class="w-3.5 h-3.5" />
+            <span>全屏 3D 解剖诊断舱</span>
+          </button>
+          <button
+            v-magnetic="6"
+            type="button"
             class="apple-btn-emerald !py-2 !px-4 !text-xs"
             @click="router.push('/pig-bot')"
           >
@@ -302,11 +311,20 @@ function initMultiGasChart(el: HTMLElement) {
 
         <!-- 中央 6 列：3D 金华两头乌解剖拆解与病灶标红主舞台 -->
         <div class="lg:col-span-6 apple-glass !rounded-[34px] p-5 flex flex-col justify-between min-h-[440px] relative overflow-hidden">
-          <!-- 舞台顶部悬浮部位状态胶囊 -->
+          <!-- 舞台顶部悬浮部位状态胶囊 + 一键放大进入独立全屏 3D 解剖舱 -->
           <div class="relative z-20 flex flex-wrap items-center justify-between gap-2">
-            <div class="apple-pill !py-1.5 !px-3.5">
-              <Layers class="w-3.5 h-3.5 text-emerald-600" />
-              <span class="text-[#1D1D1F]">当前检视：{{ currentPartDetail.name }}</span>
+            <div class="flex items-center gap-2">
+              <div class="apple-pill !py-1.5 !px-3.5">
+                <Layers class="w-3.5 h-3.5 text-emerald-600" />
+                <span class="text-[#1D1D1F]">当前检视：{{ currentPartDetail.name }}</span>
+              </div>
+              <button
+                type="button"
+                class="apple-pill !py-1.5 !px-3 !bg-[#1D1D1F] !text-white hover:opacity-90 cursor-pointer"
+                @click="router.push('/anatomy')"
+              >
+                <span>全屏解剖巨幕 ↗</span>
+              </button>
             </div>
 
             <span
@@ -360,23 +378,23 @@ function initMultiGasChart(el: HTMLElement) {
                   :class="explodeSlider === 0 ? 'bg-[#1D1D1F] text-white' : 'text-[#515154] hover:text-[#1D1D1F]'"
                   @click="explodeSlider = 0"
                 >
-                  全闭
+                  活体
                 </button>
                 <button
                   type="button"
                   class="px-2 py-0.5 rounded-full text-[10px] font-bold transition-colors"
                   :class="explodeSlider > 0 && explodeSlider <= 55 ? 'bg-[#1D1D1F] text-white' : 'text-[#515154] hover:text-[#1D1D1F]'"
-                  @click="explodeSlider = 48"
+                  @click="explodeSlider = 28"
                 >
-                  掀壳
+                  透视
                 </button>
                 <button
                   type="button"
                   class="px-2 py-0.5 rounded-full text-[10px] font-bold transition-colors"
                   :class="explodeSlider > 55 ? 'bg-[#1D1D1F] text-white' : 'text-[#515154] hover:text-[#1D1D1F]'"
-                  @click="explodeSlider = 100"
+                  @click="explodeSlider = 90"
                 >
-                  精拆
+                  层析
                 </button>
               </div>
               <input

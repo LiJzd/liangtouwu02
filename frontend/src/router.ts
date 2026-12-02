@@ -38,6 +38,11 @@ const routes = [
                 component: Dashboard
             },
             {
+                path: 'anatomy',
+                name: 'AnatomyDiagnosis',
+                component: () => import('./pages/AnatomyDiagnosis.vue')
+            },
+            {
                 path: 'monitor',
                 name: 'Monitor',
                 component: Monitor

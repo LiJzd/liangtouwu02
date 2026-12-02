@@ -160,7 +160,9 @@ onMounted(async () => {
       if (unmounted) return;
       const miniPigSkinMat = new THREE.MeshStandardMaterial({
         map: asset.skinTexture,
-        roughness: 0.58,
+        roughnessMap: asset.roughnessTexture,
+        vertexColors: true,
+        roughness: 0.62,
       });
 
       const protoPig = new THREE.Group();
@@ -172,8 +174,8 @@ onMounted(async () => {
         const px = -1.35 + i * 0.92;
         for (let p = 0; p < 2; p++) {
           const pigClone = protoPig.clone();
-          pigClone.scale.setScalar(0.185);
-          pigClone.position.set(px + (p === 0 ? -0.15 : 0.16), -0.3, p === 0 ? -0.42 : 0.22);
+          pigClone.scale.setScalar(0.165);
+          pigClone.position.set(px + (p === 0 ? -0.15 : 0.16), -0.27, p === 0 ? -0.42 : 0.22);
           pigClone.rotation.y = p === 0 ? 1.25 : -1.45;
           barnGroup.add(pigClone);
         }

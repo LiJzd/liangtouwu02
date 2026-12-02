@@ -33,10 +33,10 @@ const password = ref('');
 const errorMessage = ref('');
 const submitting = ref(false);
 
-// 3D 两头乌交互叙事状态（支持全闭真猪 / 掀壳观脏 / 钟表机芯全爆炸三态切换）
-const explodeLevel = ref<number>(0.86);
-const activePart = ref<PigPartId>('thorax');
-const activeDemoAlert = ref<'fever' | 'limp' | 'thorax' | 'healthy'>('thorax');
+// 3D 两头乌交互叙事状态（默认展示圆润鲜活的正宗金华两头乌活体，支持一键 X光透视与同轴层析）
+const explodeLevel = ref<number>(0);
+const activePart = ref<PigPartId>('head');
+const activeDemoAlert = ref<'fever' | 'limp' | 'thorax' | 'healthy'>('healthy');
 
 const alertParts = computed<PigPartId[]>(() => {
   if (activeDemoAlert.value === 'fever') return ['head'];
@@ -214,36 +214,36 @@ async function handleSubmit() {
               "
               @click="explodeLevel = 0"
             >
-              <span>全闭真猪</span>
+              <span>活体真猪</span>
             </button>
             <button
               type="button"
               :class="
                 cn(
                   'px-3 py-1.5 rounded-full text-[11px] font-bold transition-all inline-flex items-center gap-1',
-                  explodeLevel > 0 && explodeLevel < 0.7
+                  explodeLevel > 0 && explodeLevel < 0.6
                     ? 'bg-[#1D1D1F] text-white shadow-sm'
                     : 'text-[#515154] hover:text-[#1D1D1F]',
                 )
               "
-              @click="explodeLevel = 0.48"
+              @click="explodeLevel = 0.3"
             >
-              <span>掀壳观脏</span>
+              <span>X光透视</span>
             </button>
             <button
               type="button"
               :class="
                 cn(
                   'px-3 py-1.5 rounded-full text-[11px] font-bold transition-all inline-flex items-center gap-1',
-                  explodeLevel >= 0.7
+                  explodeLevel >= 0.6
                     ? 'bg-[#1D1D1F] text-white shadow-sm'
                     : 'text-[#515154] hover:text-[#1D1D1F]',
                 )
               "
-              @click="explodeLevel = 0.92"
+              @click="explodeLevel = 0.88"
             >
               <Layers class="w-3 h-3" />
-              <span>机芯精拆</span>
+              <span>同轴层析</span>
             </button>
           </div>
 

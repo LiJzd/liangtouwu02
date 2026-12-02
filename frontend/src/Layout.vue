@@ -8,6 +8,7 @@ import {
   LayoutGrid,
   LogOut,
   Menu,
+  ScanEye,
   ShieldAlert,
   Sliders,
   Sparkles,
@@ -41,6 +42,7 @@ const currentUser = computed(() => {
 
 const navItems = [
   { id: 'dashboard', label: '空间总览', icon: LayoutGrid, path: '/dashboard' },
+  { id: 'anatomy', label: '全息解剖', icon: ScanEye, path: '/anatomy' },
   { id: 'monitor', label: '实况视窗', icon: Video, path: '/monitor' },
   { id: 'growth-curve', label: '生长全息', icon: TrendingUp, path: '/growth-curve' },
   { id: 'daily-briefing', label: '诊断特辑', icon: FileText, path: '/daily-briefing' },
