@@ -69,3 +69,17 @@
 - **原因**: 用户反馈“质感不足”；原页面装饰标签密集、字号层级过多（9–11px 小字大量出现）、灰字对比度不足，削弱了 Apple 玻璃与 3D 舞台本身的质感。
 - **影响**: 视觉层级更清晰、可读性提升；不涉及接口与业务逻辑，前端 58 项单测全部通过。
 - **是否可逆**: 可逆（样式与文案层改动）。
+
+### ADR-010: 双栈统一严格 JWT 验签、反向吊销内省与告警多租户物理隔离
+- **日期**: 2026-12-05
+- **决策**: 将 Python AI 服务入口 `require_identity` 中间件切换为统一调用 `security.auth.authenticate_headers()` 进行 HS256 密码学验签并通过 Java `GET /api/auth/me` 执行带短缓存的吊销内省（不可用时 fail-closed 返回 503），同时在入口施加 `GUEST` IoT 写拦截与 RAG 重建角色门禁；在 Java 侧通过迁移 `007_add_alert_tenant_id.sql` 为 `alert` 表引入 `tenant_id`，全链路隔离告警查询、仪表盘统计、删除与 SSE 广播，并将 `DELETE /alerts/*` 限制为 `ADMIN`、`POST /alerts` 限制为 `ADMIN`/`TECHNICIAN`。
+- **原因**: 此前 AI 网关仅检查 `Bearer ` 前缀未验签，且 `alert` 表与 SSE 通道缺少租户隔离，存在伪造凭证操控设备与跨租户信息泄露风险。
+- **影响**: 消除跨栈鉴权缺口与跨租户越权面；要求运行环境确保 Java `JWT_SECRET` 与 Python `PIGBOT_JWT_SECRET` 一致，且 `PIGBOT_JAVA_API_BASE_URL` 包含 `/api` 上下文路径。
+- **是否可逆**: 否（核心安全边界）。
+
+### ADR-011: 页间服务器 `/liangtouwu/` 子路径 HTTPS 隔离部署与 GitHub Actions CI/CD 自动化闭环
+- **日期**: 2026-12-05
+- **决策**: 在与既有“页间”共用 1.7Gi 内存主机的前提下，采用零侵入子路径 `/liangtouwu/`（新增独立 `/etc/nginx/paperlab-web/liangtouwu.conf`，复用已有 IP Let's Encrypt HTTPS 证书）、独立回环端口（Java `127.0.0.1:8082` + Python `127.0.0.1:8002`）、systemd `MemoryMax` 硬内存隔离与落盘文件型 H2（MySQL 兼容模式 + `JdbcTokenDenylist`）方案；前端以 `VITE_BASE_PATH` 统一前缀兼容根路径开发与子路径部署；配套 `.github/workflows/ci.yml`（三端并行门禁）与 `deploy.yml`（GitHub Secrets 鉴权 + 原子发布 + 健康检查自动回滚）。
+- **原因**: 避免修改页间主站配置、避免额外拉起重量级 MySQL/PyTorch 造成宿主机 OOM，同时直接穿透云安全组 443 端口获得可信 HTTPS 上下文并实现推送主干自动发布。
+- **影响**: 两头乌与页间零冲突共存，支持每次推送 `master` 全自动构建、部署、探活与失败回滚；未来迁往独立高配主机时仅需调整 `DEPLOY_BASE_PATH=/` 及外部 MySQL 数据源即可平滑切换。
+- **是否可逆**: 可逆。

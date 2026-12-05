@@ -18,14 +18,14 @@
 - [x] **M11: 全站细节闭环精修（PigBOT 临床会诊与黑曜石 ReAct 双保险引擎、气泡间距修复、全子页深空 3D 舞台统一、监控 AI 遥测 HUD、AI 服务本地无 MySQL 容错启动）** (`PigBot.vue`, `Alerts.vue`, `GrowthCurve.vue`, `Monitor.vue`, `Login.vue`, `ai-service/main.py`)
 - [x] **M12: 第一轮验收缺陷修复（认证流 SSE/MJPEG、巡检接口、租户隔离、8 个页面交互）**
 - [x] **M13: 按 gemini-frontend-design 技能完成全站质感优化（设计令牌、三档字号、去装饰、对比度、动效规范）**
-- [ ] **安全加固（第二轮审计 P0）**: AI 服务 `require_identity` 中间件真实验签；修复 `social_gateway/controller.py` 的 `trace_id` 先用后赋与 `file_to_text` 参数；临时文件清理
-  - 验收：伪造 Bearer 访问 `/api/v1/iot/device/control` 返回 401；语音问诊可正常转写
-- [ ] **告警租户隔离与 RBAC（P1）**: `alert` 表加 `tenant_id`（迁移脚本留档）、SSE 按租户分发、`DELETE /alerts/{id}` 与 `POST /alerts` 限管理员
-- [ ] **服务间认证（P1）**: 定时简报、生长曲线、告警仿真调用 AI 服务时携带服务账号 JWT
-- [ ] **前端（P2）**: AnatomyPig3D 加载期间卸载的 WebGL 资源释放；3D 入场动画起始偏左
+- [x] **M14: 安全加固（第二轮审计 P0）**: AI 服务 `require_identity` 中间件真实 JWT 验签与吊销内省 + 入口 RBAC；修复 `social_gateway/controller.py` 的 `trace_id`、`file_to_text` 2 参数调用与 `try...finally` 临时文件清理；新增 `test_security_middleware.py` 验证
+- [x] **M14-B: 告警租户隔离与 RBAC（P1）**: 新增 `007_add_alert_tenant_id.sql`/`007_rollback.sql` 迁移，实现告警查询/统计/删除/SSE 租户物理隔离，`DELETE /alerts/*` 限 `ADMIN`、`POST /alerts` 限 `ADMIN`/`TECHNICIAN`，修复 Spring Boot 3.2 5 处 `@PathVariable`/`@RequestParam` 缺名 500
+- [x] **M14-C: 服务间认证与前端稳定性（P1/P2）**: 定时简报、生长曲线、告警仿真补齐 JWT 透传与服务令牌签发；修复 `AnatomyPig3D` 异步卸载全量 WebGL 销毁与初始角度居中、`SmartBarn3DStage` 离屏暂停、IoT 布尔契约、本地时区日期及登出取消语音合成
+- [x] **M15: GitHub Actions CI/CD 流水线与页间服务器 HTTPS 隔离部署**: 搭建 `.github/workflows/ci.yml` + `deploy.yml` 并推至 GitHub `LiJzd/liangtouwu02`；前后端及 AI 服务独立部署至 `https://39.107.204.200/liangtouwu/` 并完成真机浏览器全链路验收
 
 ### 中优先级 (P1)
 - [x] 配置前端 Vite `manualChunks` 拆分 Three.js 与 ECharts 独立异步 Chunk（主业务包由 2.15MB 降至 209KB）
+- [ ] 在生产环境替换测试种子账号口令，并在 `/opt/liangtouwu/liangtouwu.env` 按需配置在线大模型/讯飞 TTS API Key
 - [ ] 持续完善微服务间契约测试覆盖率
 - [ ] 针对高并发视频感知推流进行性能调优
 
