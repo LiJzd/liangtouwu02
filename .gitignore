@@ -144,7 +144,9 @@ out
 
 # Gatsby
 .cache/
-public
+# 仅忽略根目录 Gatsby 构建输出，绝不忽略前端 Vite 静态资源目录 frontend/public/
+/public
+!frontend/public/
 
 # vuepress
 .vuepress/dist

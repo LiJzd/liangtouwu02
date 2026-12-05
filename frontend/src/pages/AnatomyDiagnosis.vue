@@ -7,13 +7,14 @@
  * - 3D 锚点实时屏幕投射 + 弹簧物理阻尼滞后追踪 (Spring-Damped Leader Lines) + 字符机械解码动效 (`[+]` Callouts)。
  */
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import AnatomyPig3D, {
   type AnatomySystemId,
   type PigPartId,
   type ProjectedAnchor,
 } from '../components/AnatomyPig3D.vue';
 
+const route = useRoute();
 const router = useRouter();
 
 // 开场 0.9s 精密蓝图校准动画 (致敬 Prägen 图 1 Blueprint Wireframe Intro)
@@ -94,6 +95,22 @@ const CASES: MinimalCaseSpec[] = [
     },
   },
   {
+    pigId: 'PIG-003',
+    tag: '后肢跛行',
+    part: 'limbs',
+    alertOrgans: ['skel_limbs', 'skel_axial'],
+    issueTitle: '后肢行走步态跛行 38.6°C',
+    organMetrics: {
+      skel_skull: 'EAR TAG 38.6 °C · NOMINAL',
+      organ_lungs: 'RESP 24/MIN · NOMINAL',
+      organ_heart: 'HR 78 BPM · NOMINAL',
+      skel_axial: 'GAIT SYMMETRY 62% · 后肢负重偏移 [ALERT]',
+      organ_liver: 'HEPATIC INDEX 96.4 · NOMINAL',
+      organ_intestines: 'FCR 1.53 · NOMINAL',
+      organ_kidneys: 'RENAL · NOMINAL',
+    },
+  },
+  {
     pigId: 'PIG-008',
     tag: '健康标本',
     part: 'dorsal',
@@ -111,7 +128,10 @@ const CASES: MinimalCaseSpec[] = [
   },
 ];
 
-const activeCaseId = ref('PIG-023');
+const initialPigId = typeof route.query.pigId === 'string' ? route.query.pigId.trim().toUpperCase() : '';
+const activeCaseId = ref(
+  CASES.some((c) => c.pigId === initialPigId) ? initialPigId : 'PIG-001',
+);
 const activeCase = computed(() => CASES.find((c) => c.pigId === activeCaseId.value) || CASES[0]);
 const activeAlertParts = computed<PigPartId[]>(() =>
   activeCase.value.alertOrgans.length ? [activeCase.value.part] : [],
