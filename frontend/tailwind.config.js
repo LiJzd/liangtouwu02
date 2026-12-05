@@ -61,25 +61,28 @@ export default {
         "4xl": "2.25rem",
         full: "9999px",
       },
+      // 单一字体家族：Inter 负责拉丁字母与数字，中文回落到各平台原生黑体
       fontFamily: {
         headline: [
-          "SF Pro Display",
           "Inter",
           "-apple-system",
           "BlinkMacSystemFont",
           "PingFang SC",
           "HarmonyOS Sans SC",
+          "MiSans",
           "Microsoft YaHei UI",
+          "Microsoft YaHei",
           "sans-serif",
         ],
         sans: [
-          "SF Pro Text",
           "Inter",
           "-apple-system",
           "BlinkMacSystemFont",
           "PingFang SC",
           "HarmonyOS Sans SC",
+          "MiSans",
           "Microsoft YaHei UI",
+          "Microsoft YaHei",
           "sans-serif",
         ],
         mono: [

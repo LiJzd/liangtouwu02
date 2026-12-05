@@ -1,7 +1,38 @@
 # 🤝 交接文档 (HANDOFF.md)
 
-## 📌 当前状态
+## 📌 当前状态（2026-12-05 质感优化轮）
 - **当前分支**: `feat/production-auth-hardening`
+- **本轮目标**: 按 gemini-frontend-design 技能对全站做质感优化（排版体系、去装饰、对比度、动效规范），并修复验收中发现的租户泄漏
+- **测试状态**: `npx tsc --noEmit` 0 错误；Vite 生产构建通过；Vitest 7 套件 58/58 通过；`mvn test` 全部通过（上一轮）
+- **本地端口说明**: 本机 8080 被未知外部进程占用（返回 Go 风格 `404 page not found`），本轮后端改用 `--server.port=8081`，前端以 `VITE_JAVA_API_TARGET=http://127.0.0.1:8081` 启动，AI 服务以 `PIGBOT_JAVA_API_BASE_URL=http://127.0.0.1:8081` 启动
+
+## 🚀 本轮完成内容（质感优化）
+1. **设计令牌与排版体系**（`frontend/src/index.css`、`tailwind.config.js`、`index.html`）
+   - 单一字体家族：Inter（Google Fonts，`display=swap`）+ 各平台中文黑体回落；全局 `tabular-nums`
+   - 色彩令牌：背景 / 表面 / 正文 / 弱化正文 `#5F6368`（AA 对比度）/ 唯一强调色 `#047857`
+   - 字号令牌：页面主标题 `clamp(1.75rem…2.5rem)` 外，正文只用 18 / 14 / 13px 三档，高密度数据允许 12px
+   - 新增 `.page-header / .page-title / .page-subtitle / .section-title / .section-note / .segmented / .no-scrollbar`
+   - `.apple-pill` 等去掉 `transition: all`，静态胶囊不再有悬停位移；新增 `prefers-reduced-motion` 与 `:focus-visible`
+2. **全站批量规范化**（脚本见对话 scratch `design_codemod.py`）：`transition-all → transition`、9–11px 字号提升到 12px、`#86868B` 弱化字改为 `#6E6E73`、非代码场景 `font-mono → tabular-nums`、去掉全大写与超宽字距（/anatomy 例外，保留用户指定的 Prägen 制表风格）
+3. **逐页精修**：所有页面去掉英文眉标（ACT 01 / VISION-OS … 等）与装饰性胶囊、假“LIVE/REC”标记，改为“h1 + 一行说明”；
+   - Dashboard：6 张指标卡合并为单一玻璃面板 + 1px 分隔；通知流改为列表；头部只保留一个主按钮
+   - GrowthCurve：概况 4 卡合并为 2×2 数据面板；图表 / 报告切换改为 `.segmented`；修复日增重图例颜色
+   - Alerts：风险卡即筛选器（去掉重复的风险分段按钮）；非管理员不再显示删除/清空按钮
+   - Monitor：去掉与示范视频错位的合成检测框；摄像头真实在线/离线状态双向合并
+   - DailyBriefing / RemoteControl / PigBot / Login：文案改为直接、面向用户的中文；Login 标题不再 `<br>` 拆分
+   - Anatomy：底部“活体/透视/机芯爆炸”改为带白底选中态的分段控件；角落布局改到 2xl 以上，1280 宽不再重叠；补 `sr-only` h1
+   - Layout：品牌字标加大，角色显示为中文；1280 宽导航不再折行
+4. **后端租户泄漏真正修复**：上一轮 `PIG-900` 仍出现的原因是 `mvn -rf :liangtouwu-app` 打包时使用了本地仓库旧版 business 模块。已 `mvn clean package` 重新打包，`/api/pigs/abnormal` 与 `/api/pigs/list` 实测不再包含 `PIG-900`
+5. **其他**：简报日期改用本地时区（修复东八区 0–8 点跨日错位）
+
+## ⚠️ 已知问题 / 下一步建议
+- 3D 模型入场动画开头约 0.5 秒偏左，随后居中（AnatomyPig3D 入场插值），可后续优化
+- 第二轮代码审计中的 P0/P1 尚未处理：AI 服务中间件只校验 `Bearer ` 前缀未验签；`social_gateway/controller.py` 的 `trace_id` 先用后赋与 `file_to_text` 参数不匹配；告警表缺少租户列与单条删除 RBAC；定时简报 / 生长曲线 / 告警仿真调用 8000 未带认证头；`AnatomyPig3D` 加载期间卸载的 WebGL 泄漏
+- 打包后端时务必使用完整 reactor（`mvn clean package`），不要用 `-rf`
+
+---
+
+## 📜 上一轮（2026-12-02）记录
 - **本轮完成里程碑**: v4.0 致敬 Prägen Hätlen 瑞士高定腕表官网美学的极简全屏滚轮机芯爆炸画卷 (`/anatomy`，90% 碳黑负空间留白 + 弹簧阻尼/失重相位悬浮 `1px` 水平引出线 `[+]`/`[!]` + 预烘焙三维骨缝体素 AO 阴影 PBR 骨骼与脏器) + 微缩工业建筑 3D 智慧猪舍沙盘 (`/remote-control`)
 - **完成时间**: 2026-12-02
 - **测试状态**: 前端 7 个测试套件 58/58 全部通过（100% 通过率，0 失败，0 告警），`tsc --noEmit` 与 Vite 生产构建 0 错误

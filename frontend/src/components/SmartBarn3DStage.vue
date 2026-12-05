@@ -691,7 +691,7 @@ onBeforeUnmount(() => {
       v-if="!webglReady"
       class="flex flex-col items-center gap-2 text-center p-6 text-slate-400"
     >
-      <p class="text-xs font-mono uppercase tracking-widest text-emerald-400">
+      <p class="text-xs tabular-nums text-emerald-400">
         3D ARCHITECTURAL BARN TWIN READY
       </p>
       <p class="text-xs">下方饲喂、供水、风机、照明与温控开关实时同步至此 3D 猪舍沙盘</p>

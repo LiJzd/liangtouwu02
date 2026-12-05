@@ -186,7 +186,8 @@ const triggerNew = async () => {
   if (triggering.value) return;
 
   const traceId = `briefing_${Date.now()}`;
-  const todayStr = new Date().toISOString().split('T')[0];
+  const now = new Date();
+  const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   triggering.value = true;
   isStreaming.value = true;
   isGenerating.value = true;
@@ -309,42 +310,40 @@ onUnmounted(() => {
 
 <template>
   <div class="space-y-6 pb-6">
-    <!-- Apple Editorial 杂志特辑刊头 -->
-    <header class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+    <!-- 页面标题区 -->
+    <header class="page-header">
       <div>
-        <span class="awwwards-label text-emerald-700 block mb-1">
-          EDITORIAL INTELLIGENCE BRIEFING
-        </span>
-        <h1 class="awwwards-display text-3xl sm:text-4xl text-[#1D1D1F]">
-          牧场每日诊断特辑
-        </h1>
+        <h1 class="page-title">每日健康简报</h1>
+        <p class="page-subtitle">AI 汇总全场体温、采食、饮水与舍内环境，给出当天的处置建议。</p>
       </div>
 
       <div class="flex flex-wrap items-center gap-2.5">
-        <div
+        <p
           v-if="isStreaming || streamStatus"
-          class="apple-pill"
+          class="inline-flex items-center gap-2 section-note"
+          role="status"
         >
           <span v-if="isStreaming" class="w-2 h-2 rounded-full bg-[#34C759] animate-pulse"></span>
           <span>{{ streamStatus }}</span>
-        </div>
+        </p>
 
-        <div
+        <p
           v-if="streamError"
-          class="apple-pill !text-[#FF3B30]"
+          class="inline-flex items-center gap-1.5 text-sm font-semibold text-[#D70015]"
+          role="alert"
         >
-          <AlertCircle class="w-3.5 h-3.5" />
+          <AlertCircle class="w-4 h-4" />
           <span>{{ streamError }}</span>
-        </div>
+        </p>
 
         <button
           v-if="isStreaming && !isSkipping"
           type="button"
-          class="apple-pill !bg-[#FF9F0A] !text-white cursor-pointer"
+          class="apple-pill"
           @click="skipAnimation"
         >
-          <FastForward class="w-3.5 h-3.5" />
-          <span>加速加载</span>
+          <FastForward class="w-4 h-4" />
+          <span>立即显示全文</span>
         </button>
 
         <button
@@ -356,7 +355,7 @@ onUnmounted(() => {
         >
           <Loader2 v-if="triggering" class="w-4 h-4 animate-spin" />
           <Sparkles v-else class="w-4 h-4 text-emerald-400" />
-          <span>{{ triggering ? 'AI 正在执行扫描…' : '启动今日智能诊断' }}</span>
+          <span>{{ triggering ? '正在生成…' : '生成今日简报' }}</span>
         </button>
       </div>
     </header>
@@ -366,10 +365,10 @@ onUnmounted(() => {
       <!-- 左侧时间轴胶囊栈 -->
       <aside class="lg:col-span-3 apple-glass p-4 flex flex-col overflow-hidden">
         <div class="px-2 pt-1 pb-3 flex items-center justify-between shrink-0">
-          <span class="text-xs font-bold text-[#6E6E73] flex items-center gap-1.5">
-            <History class="w-3.5 h-3.5" /> 历史特辑归档
-          </span>
-          <span class="text-[11px] font-mono text-[#86868B] tabular-nums">{{ history.length }} 期</span>
+          <h2 class="section-note font-semibold flex items-center gap-1.5">
+            <History class="w-4 h-4" /> 往期简报
+          </h2>
+          <span class="section-note tabular-nums">{{ history.length }} 期</span>
         </div>
 
         <div class="flex-1 overflow-y-auto space-y-2 pr-1 custom-scrollbar">
@@ -381,11 +380,11 @@ onUnmounted(() => {
             v-for="item in history"
             :key="item.id"
             type="button"
-            :class="
-              cn(
-                'w-full text-left p-3.5 rounded-2xl transition-all duration-300 ease-apple-spring',
+            :aria-pressed="selectedBriefing?.id === item.id"
+            :class="cn(
+                'w-full text-left p-3.5 rounded-2xl transition duration-200 ease-apple-spring',
                 selectedBriefing?.id === item.id
-                  ? 'bg-[#1D1D1F] text-white shadow-lg scale-[1.01]'
+                  ? 'bg-[#1D1D1F] text-white shadow-lg'
                   : 'bg-white/65 hover:bg-white text-[#1D1D1F]',
               )
             "
@@ -396,7 +395,7 @@ onUnmounted(() => {
               <FileText class="w-3.5 h-3.5 opacity-60" />
             </div>
             <p
-              class="text-[11px] line-clamp-2 leading-relaxed"
+              class="text-xs line-clamp-2 leading-relaxed"
               :class="selectedBriefing?.id === item.id ? 'text-white/75' : 'text-[#6E6E73]'"
             >
               {{ item.summary || '全场综合诊断简报' }}
@@ -409,48 +408,47 @@ onUnmounted(() => {
       <div class="lg:col-span-9 flex flex-col xl:flex-row gap-6 min-h-0 overflow-hidden">
         <section class="flex-1 apple-glass !rounded-[34px] flex flex-col min-h-[420px] overflow-hidden">
           <div class="px-6 py-4 border-b border-black/[0.06] flex items-center justify-between shrink-0">
-            <div class="flex items-center gap-2.5">
+            <div class="flex items-center gap-2.5 min-w-0">
               <span
-                :class="[
-                  'w-2.5 h-2.5 rounded-full',
-                  isStreaming ? 'bg-[#34C759] pulse-indicator' : 'bg-[#86868B]',
-                ]"
+                v-if="isViewingStreamingDraft"
+                class="w-2 h-2 rounded-full bg-[#34C759] pulse-indicator shrink-0"
               ></span>
-              <h2 class="text-sm font-bold text-[#1D1D1F] tabular-nums">
-                {{ selectedBriefing?.briefingDate ? `${selectedBriefing.briefingDate} · 驻场研报` : '特辑正文阅读舱' }}
+              <h2 class="section-title tabular-nums truncate">
+                {{ selectedBriefing?.briefingDate ? `${selectedBriefing.briefingDate} 简报` : '简报正文' }}
               </h2>
             </div>
 
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-2 shrink-0">
               <button
                 v-if="activeMarkdown"
                 type="button"
-                class="apple-pill !py-1 !px-3 cursor-pointer"
+                class="apple-pill !py-1.5 !px-3"
                 @click="copyReport"
               >
-                <Check v-if="copied" class="w-3.5 h-3.5 text-[#34C759]" />
-                <Copy v-else class="w-3.5 h-3.5" />
-                <span>{{ copied ? '已复制' : '复制' }}</span>
+                <Check v-if="copied" class="w-4 h-4 text-[#047857]" />
+                <Copy v-else class="w-4 h-4" />
+                <span class="hidden sm:inline">{{ copied ? '已复制' : '复制' }}</span>
               </button>
 
               <button
                 v-if="activeMarkdown"
                 type="button"
-                class="apple-pill !py-1 !px-3 cursor-pointer"
+                class="apple-pill !py-1.5 !px-3"
                 @click="downloadReport"
               >
-                <Download class="w-3.5 h-3.5" />
-                <span>导出</span>
+                <Download class="w-4 h-4" />
+                <span class="hidden sm:inline">导出</span>
               </button>
 
               <button
                 type="button"
-                class="apple-pill !py-1 !px-3 cursor-pointer"
+                class="apple-pill !py-1.5 !px-3"
+                :aria-pressed="showTraceDrawer"
                 @click="showTraceDrawer = !showTraceDrawer"
               >
-                <PanelRightClose v-if="showTraceDrawer" class="w-3.5 h-3.5" />
-                <PanelRightOpen v-else class="w-3.5 h-3.5" />
-                <span>推理链</span>
+                <PanelRightClose v-if="showTraceDrawer" class="w-4 h-4" />
+                <PanelRightOpen v-else class="w-4 h-4" />
+                <span class="hidden sm:inline">推理过程</span>
               </button>
             </div>
           </div>
@@ -468,26 +466,18 @@ onUnmounted(() => {
               <div class="w-16 h-16 rounded-3xl bg-white/80 shadow-sm flex items-center justify-center text-[#1D1D1F] mb-4">
                 <FileText class="w-7 h-7" />
               </div>
-              <h3 class="text-xl font-bold text-[#1D1D1F]">开启今日牧场数据叙事</h3>
-              <p class="text-xs text-[#6E6E73] mt-2 max-w-sm leading-relaxed">
-                从左侧胶片归档调阅历史研报，或立即唤醒驻场 AI 引擎实时撰写今日健康与环控诊断特辑。
+              <h3 class="section-title">还没有选择简报</h3>
+              <p class="section-note mt-2 max-w-sm">
+                从左侧打开往期简报，或让 AI 现在生成今天的简报。
               </p>
               <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
                 <button
                   v-if="history.length > 0"
                   type="button"
-                  class="apple-pill cursor-pointer !py-2.5 !px-5"
+                  class="apple-pill !py-2.5 !px-5"
                   @click="handleSelect(history[0])"
                 >
-                  查阅最新一期 ({{ history[0].briefingDate }})
-                </button>
-                <button
-                  type="button"
-                  :disabled="triggering"
-                  class="apple-btn-emerald !py-2.5 !px-5 !text-xs"
-                  @click="triggerNew"
-                >
-                  生成今日特辑
+                  打开最新一期（{{ history[0].briefingDate }}）
                 </button>
               </div>
             </div>
@@ -500,31 +490,28 @@ onUnmounted(() => {
           v-show="showTraceDrawer || isStreaming"
           class="w-full xl:w-72 apple-glass-dark p-4 flex flex-col overflow-hidden shrink-0 max-h-72 xl:max-h-none"
         >
-          <div class="pb-3 border-b border-white/10 flex items-center justify-between shrink-0">
-            <span class="text-xs font-bold text-white flex items-center gap-2">
-              <BrainCircuit :class="['w-4 h-4', isStreaming ? 'text-[#34C759] animate-pulse' : 'text-white/60']" />
-              Live Reasoning
-            </span>
-            <span class="text-[10px] font-mono text-white/45">TRACE</span>
+          <div class="pb-3 border-b border-white/10 flex items-center gap-2 shrink-0">
+            <BrainCircuit :class="['w-4 h-4', isStreaming ? 'text-[#34C759] animate-pulse' : 'text-white/60']" />
+            <h2 class="text-sm font-bold text-white">推理过程</h2>
           </div>
 
           <div ref="traceContainerRef" id="trace-container" class="flex-1 overflow-y-auto pt-3 space-y-3 custom-scrollbar-dark">
-            <div v-if="displayTraceLogs.length === 0 && !isStreaming" class="py-12 text-center text-xs text-white/45">
-              启动诊断后在此实时播报思维链
+            <div v-if="displayTraceLogs.length === 0 && !isStreaming" class="py-12 text-center text-sm text-white/55">
+              生成简报时，AI 的每一步分析会显示在这里
             </div>
 
             <div
               v-for="log in displayTraceLogs"
               :key="log.id"
-              class="rounded-2xl bg-white/[0.06] border border-white/10 p-3 space-y-1"
+              class="rounded-2xl bg-white/[0.06] p-3 space-y-1"
             >
-              <div class="flex items-center justify-between text-[10px]">
-                <span class="font-mono text-white/50 tabular-nums">{{ log.timestamp }}</span>
-                <span class="px-2 py-0.5 rounded-full bg-[#34C759]/20 text-[#34C759] font-mono uppercase">
-                  {{ log.status }}
+              <div class="flex items-center justify-between text-xs">
+                <span class="tabular-nums text-white/55">{{ log.timestamp }}</span>
+                <span class="text-[#4ADE80] font-semibold">
+                  {{ log.status === 'info' ? '分析' : '完成' }}
                 </span>
               </div>
-              <p class="text-xs text-white/90 font-mono leading-relaxed">{{ log.message }}</p>
+              <p class="text-sm text-white/90 leading-relaxed">{{ log.message }}</p>
             </div>
           </div>
         </aside>

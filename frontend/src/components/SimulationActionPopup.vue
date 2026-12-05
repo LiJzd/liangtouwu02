@@ -63,10 +63,10 @@ onBeforeUnmount(() => {
 
         <div class="flex-1 min-w-0">
           <div class="flex items-center gap-2">
-            <span class="text-[10px] font-mono uppercase tracking-widest text-emerald-400 font-bold">
+            <span class="text-xs tabular-nums text-emerald-400 font-bold">
               AI AUTO-DISPATCH
             </span>
-            <span class="text-[11px] text-white/50 truncate">· {{ detail.target }}</span>
+            <span class="text-xs text-white/50 truncate">· {{ detail.target }}</span>
           </div>
           <p class="text-xs sm:text-sm font-semibold text-white truncate mt-0.5">
             {{ detail.action }}

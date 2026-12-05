@@ -257,83 +257,91 @@ onUnmounted(() => {
 
 <template>
   <div class="space-y-7 pb-8">
-    <!-- 顶部叙事头 -->
-    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+    <!-- 页面标题区 -->
+    <div class="page-header">
       <div>
-        <span class="awwwards-label text-emerald-700 block mb-1">
-          ISOMETRIC 3D BARN DIORAMA · APPLE CONTROL CENTER
-        </span>
-        <h1 class="awwwards-display text-3xl sm:text-4xl text-[#1D1D1F]">
-          3D 智慧猪舍沙盘与远程智控
-        </h1>
+        <h1 class="page-title">猪舍设备控制</h1>
+        <p class="page-subtitle">风机、照明、空调、喂料和供水在这里统一控制，上方 3D 猪舍会实时反映每个设备的状态。</p>
       </div>
 
-      <div class="flex flex-wrap items-center gap-2.5">
-        <span
+      <div class="flex flex-wrap items-center gap-3">
+        <p
           v-if="resetToast"
-          class="apple-pill !text-emerald-700"
+          class="inline-flex items-center gap-1.5 text-sm font-semibold text-[#047857]"
+          role="status"
         >
-          <CheckCircle2 class="w-3.5 h-3.5" />
-          已恢复全部设备标准预设
-        </span>
+          <CheckCircle2 class="w-4 h-4" />
+          已恢复默认设置
+        </p>
 
         <button
-          v-magnetic="6"
           type="button"
-          class="apple-pill cursor-pointer"
+          class="apple-pill"
           @click="resetAllDevices"
         >
-          <RotateCcw class="w-3.5 h-3.5" />
-          <span>一键重置所有设备</span>
+          <RotateCcw class="w-4 h-4" />
+          <span>恢复默认设置</span>
         </button>
       </div>
     </div>
 
     <!-- =========================================================
-         3D 可掀顶透视智慧猪舍沙盘舞台（与下方全部开关/滑块实时物理联动！）
+         3D 可掀顶透视智慧猪舍沙盘舞台（与下方全部开关/滑块实时物理联动）
          ========================================================= -->
     <section class="apple-glass-dark !rounded-[32px] relative overflow-hidden border border-white/10 shadow-2xl">
-      <!-- 悬浮于深空沙盘顶部的极简控制条 -->
+      <!-- 沙盘顶部控制条 -->
       <div class="absolute top-4 inset-x-5 z-20 flex flex-wrap items-center justify-between gap-3 pointer-events-none">
         <div class="pointer-events-auto flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            :class="
-              cn(
-                'px-3.5 py-1.5 rounded-full text-xs font-mono tracking-wider border backdrop-blur-xl transition-all cursor-pointer inline-flex items-center gap-1.5',
-                roofOpen
-                  ? 'bg-white text-[#0B0E14] border-white font-semibold'
-                  : 'bg-slate-900/75 text-slate-200 border-white/15 hover:bg-slate-800',
-              )
-            "
-            @click="roofOpen = !roofOpen"
-          >
-            <Eye class="w-3.5 h-3.5" />
-            <span>{{ roofOpen ? '内部透视开启' : '闭合钢构屋盖' }}</span>
-          </button>
+          <div class="inline-flex items-center rounded-full p-1 bg-slate-900/75 backdrop-blur-xl" role="group" aria-label="屋顶显示">
+            <button
+              type="button"
+              :aria-pressed="roofOpen"
+              :class="cn(
+                  'inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-sm font-semibold transition-colors',
+                  roofOpen ? 'bg-white text-[#0B0E14]' : 'text-slate-300 hover:text-white',
+                )
+              "
+              @click="roofOpen = true"
+            >
+              <Eye class="w-4 h-4" />
+              <span>透视</span>
+            </button>
+            <button
+              type="button"
+              :aria-pressed="!roofOpen"
+              :class="cn(
+                  'px-3.5 py-1.5 rounded-full text-sm font-semibold transition-colors',
+                  !roofOpen ? 'bg-white text-[#0B0E14]' : 'text-slate-300 hover:text-white',
+                )
+              "
+              @click="roofOpen = false"
+            >
+              加盖
+            </button>
+          </div>
 
           <button
             type="button"
-            :class="
-              cn(
-                'px-3.5 py-1.5 rounded-full text-xs font-mono tracking-wider border backdrop-blur-xl transition-all cursor-pointer',
+            :aria-pressed="alertPenIndex !== null"
+            :class="cn(
+                'px-3.5 py-2 rounded-full text-sm font-semibold backdrop-blur-xl transition-colors',
                 alertPenIndex !== null
-                  ? 'bg-rose-500/25 text-rose-200 border-rose-400/50'
-                  : 'bg-slate-900/75 text-slate-300 border-white/15 hover:bg-slate-800',
+                  ? 'bg-rose-500/25 text-rose-100'
+                  : 'bg-slate-900/75 text-slate-300 hover:text-white',
               )
             "
             @click="alertPenIndex = alertPenIndex === null ? 0 : null"
           >
-            <span>{{ alertPenIndex !== null ? '[!] 01栏热应激锁定' : '[+] 模拟栏位异常' }}</span>
+            {{ alertPenIndex !== null ? '01 栏热应激：已标出' : '演示栏位异常' }}
           </button>
         </div>
 
-        <div class="hidden md:flex items-center gap-4 px-4 py-1.5 rounded-full bg-slate-900/75 backdrop-blur-xl border border-white/12 text-[11px] font-mono tracking-wider text-slate-300">
-          <span>FAN {{ fanDevice?.state ? `${fanDevice.value}%` : 'OFF' }}</span>
+        <div class="hidden md:flex items-center gap-4 px-4 py-2 rounded-full bg-slate-900/75 backdrop-blur-xl text-sm text-slate-300 tabular-nums">
+          <span>风机 {{ fanDevice?.state ? `${fanDevice.value}%` : '关' }}</span>
           <span class="text-slate-600">·</span>
-          <span>LIGHT {{ lightDevice?.state ? 'ON' : 'OFF' }}</span>
+          <span>照明 {{ lightDevice?.state ? '开' : '关' }}</span>
           <span class="text-slate-600">·</span>
-          <span class="tabular-nums">HVAC {{ tempDevice?.value }}°C</span>
+          <span>空调 {{ tempDevice?.value }}°C</span>
         </div>
       </div>
 
@@ -364,15 +372,14 @@ onUnmounted(() => {
               <Utensils class="w-5 h-5" />
             </div>
             <div>
-              <h2 class="text-lg font-bold text-[#1D1D1F]">自动喂食系统</h2>
-              <p class="text-xs text-[#6E6E73]">智能精准下料管线 · 联动上方 3D 琥珀饲喂管</p>
+              <h2 class="section-title">自动喂料</h2>
+              <p class="section-note">按计划定时下料，也可以手动立即投喂</p>
             </div>
           </div>
 
           <span
             class="px-3 py-1 rounded-full text-xs font-bold"
-            :class="
-              feedingStatus.active
+            :class="feedingStatus.active
                 ? 'bg-[#34C759]/15 text-emerald-700'
                 : 'bg-black/[0.05] text-[#6E6E73]'
             "
@@ -385,7 +392,7 @@ onUnmounted(() => {
           <div class="md:col-span-7 flex flex-col justify-between space-y-4">
             <div class="grid grid-cols-2 gap-3">
               <div class="rounded-2xl bg-white/75 p-4 border border-white">
-                <span class="text-[11px] text-[#6E6E73] flex items-center gap-1">
+                <span class="text-xs text-[#6E6E73] flex items-center gap-1">
                   <Clock class="w-3.5 h-3.5" /> 下次自动投喂
                 </span>
                 <p class="text-2xl font-bold text-[#1D1D1F] mt-1 tabular-nums">
@@ -393,7 +400,7 @@ onUnmounted(() => {
                 </p>
               </div>
               <div class="rounded-2xl bg-white/75 p-4 border border-white">
-                <span class="text-[11px] text-[#6E6E73] flex items-center gap-1">
+                <span class="text-xs text-[#6E6E73] flex items-center gap-1">
                   <Utensils class="w-3.5 h-3.5" /> 标准投喂量
                 </span>
                 <p class="text-2xl font-bold text-[#1D1D1F] mt-1 tabular-nums">
@@ -405,11 +412,11 @@ onUnmounted(() => {
             <div v-if="feedingStatus.active" class="rounded-2xl bg-emerald-500/10 p-3.5 space-y-2">
               <div class="flex justify-between text-xs font-bold text-emerald-800">
                 <span>管线精准下料进度</span>
-                <span class="font-mono tabular-nums">{{ feedingStatus.progress }}%</span>
+                <span class="tabular-nums">{{ feedingStatus.progress }}%</span>
               </div>
               <div class="w-full h-2 bg-white/80 rounded-full overflow-hidden">
                 <div
-                  class="h-full bg-gradient-to-r from-emerald-500 to-[#34C759] rounded-full transition-all duration-150"
+                  class="h-full bg-gradient-to-r from-emerald-500 to-[#34C759] rounded-full transition duration-150"
                   :style="{ width: `${feedingStatus.progress}%` }"
                 ></div>
               </div>
@@ -424,12 +431,12 @@ onUnmounted(() => {
             >
               <RefreshCw v-if="feedingStatus.active" class="w-4 h-4 animate-spin" />
               <Zap v-else class="w-4 h-4 text-[#FF9F0A]" />
-              <span>{{ feedingStatus.active ? '正在执行投喂操作…' : '立即启动手动投喂' }}</span>
+              <span>{{ feedingStatus.active ? '正在投喂…' : '立即投喂' }}</span>
             </button>
           </div>
 
           <div class="md:col-span-5 rounded-2xl bg-white/65 border border-white p-4 flex flex-col">
-            <h3 class="text-xs font-bold text-[#6E6E73] mb-3">今日投喂历史</h3>
+            <h3 class="section-note font-semibold mb-3">今日投喂记录</h3>
             <div class="space-y-2 overflow-y-auto max-h-44 custom-scrollbar">
               <div
                 v-for="(log, i) in feedingStatus.history"
@@ -438,9 +445,9 @@ onUnmounted(() => {
               >
                 <div>
                   <p class="text-xs font-bold text-[#1D1D1F] tabular-nums">{{ log.time }}</p>
-                  <p class="text-[11px] text-[#6E6E73]">完成配额：{{ log.amount }}</p>
+                  <p class="section-note">投喂 {{ log.amount }}</p>
                 </div>
-                <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/12 text-emerald-700 text-[11px] font-bold">
+                <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/12 text-emerald-700 text-xs font-bold">
                   {{ log.status }}
                 </span>
               </div>
@@ -458,13 +465,12 @@ onUnmounted(() => {
                 <Droplets class="w-5 h-5" />
               </div>
               <div>
-                <h2 class="text-lg font-bold text-[#1D1D1F]">自动供水中心</h2>
-                <p class="text-xs text-[#6E6E73]">联动 3D 沙盘蓝色恒压饮水管网</p>
+                <h2 class="section-title">供水</h2>
+                <p class="section-note">恒压饮水管网，关阀后压力与流量归零</p>
               </div>
             </div>
             <span
-              :class="[
-                'w-3 h-3 rounded-full mt-2',
+              :class="[ 'w-3 h-3 rounded-full mt-2',
                 wateringStatus.active ? 'bg-[#34C759] pulse-indicator' : 'bg-slate-300',
               ]"
             ></span>
@@ -472,14 +478,14 @@ onUnmounted(() => {
 
           <div class="grid grid-cols-2 gap-3 mt-5">
             <div class="rounded-2xl bg-white/75 p-4 border border-white">
-              <p class="text-[11px] text-[#6E6E73]">当前水压</p>
-              <p class="text-2xl font-bold text-[#1D1D1F] mt-1 tabular-nums transition-colors" :class="!wateringStatus.active ? 'text-[#86868B]' : ''">
+              <p class="section-note">当前水压</p>
+              <p class="text-2xl font-bold text-[#1D1D1F] mt-1 tabular-nums transition-colors" :class="!wateringStatus.active ? 'text-[#6E6E73]' : ''">
                 {{ effectiveWaterPressure }} <small class="text-xs font-normal text-[#6E6E73]">MPa</small>
               </p>
             </div>
             <div class="rounded-2xl bg-white/75 p-4 border border-white">
-              <p class="text-[11px] text-[#6E6E73]">实时流速</p>
-              <p class="text-2xl font-bold text-[#1D1D1F] mt-1 tabular-nums transition-colors" :class="!wateringStatus.active ? 'text-[#86868B]' : ''">
+              <p class="section-note">实时流速</p>
+              <p class="text-2xl font-bold text-[#1D1D1F] mt-1 tabular-nums transition-colors" :class="!wateringStatus.active ? 'text-[#6E6E73]' : ''">
                 {{ effectiveWaterFlow }} <small class="text-xs font-normal text-[#6E6E73]">L/min</small>
               </p>
             </div>
@@ -488,8 +494,8 @@ onUnmounted(() => {
           <!-- iOS 原生手感饱满胶囊开关 -->
           <div class="mt-4 rounded-2xl bg-white/75 border border-white p-4 flex items-center justify-between">
             <div>
-              <p class="text-xs font-bold text-[#1D1D1F]">供水总阀控制开关</p>
-              <p class="text-[11px] text-[#6E6E73] mt-0.5">
+              <p class="text-xs font-bold text-[#1D1D1F]">供水总阀</p>
+              <p class="text-xs text-[#6E6E73] mt-0.5">
                 当前处于 <strong :class="wateringStatus.active ? 'text-emerald-700' : 'text-[#6E6E73]'">{{ wateringStatus.active ? '开启稳压' : '关闭截断' }}</strong> 状态
               </p>
             </div>
@@ -498,8 +504,7 @@ onUnmounted(() => {
               role="switch"
               :aria-checked="wateringStatus.active"
               aria-label="供水控制开关"
-              :class="
-                cn(
+              :class="cn(
                   'w-12 h-7 rounded-full relative transition-colors duration-300 ease-apple-spring shrink-0',
                   wateringStatus.active ? 'bg-[#34C759]' : 'bg-black/15',
                 )
@@ -507,8 +512,7 @@ onUnmounted(() => {
               @click="wateringStatus.active = !wateringStatus.active"
             >
               <span
-                :class="
-                  cn(
+                :class="cn(
                     'absolute top-0.5 left-0.5 w-6 h-6 bg-white rounded-full shadow-md transition-transform duration-300 ease-apple-spring',
                     wateringStatus.active ? 'translate-x-5' : 'translate-x-0',
                   )
@@ -520,7 +524,7 @@ onUnmounted(() => {
 
         <div class="pt-4 mt-4 border-t border-black/[0.06]">
           <div class="flex justify-between text-xs mb-1.5">
-            <span class="text-[#6E6E73] font-medium">今日累积饮水消耗</span>
+            <span class="text-[#5F6368] font-medium">今日累计用水</span>
             <span class="font-bold text-[#1D1D1F] tabular-nums">{{ wateringStatus.dailyUsage }} m³</span>
           </div>
           <div class="h-8 w-full">
@@ -545,12 +549,11 @@ onUnmounted(() => {
         <div>
           <div class="flex items-start justify-between mb-5">
             <div
-              :class="
-                cn(
+              :class="cn(
                   'w-11 h-11 rounded-2xl flex items-center justify-center transition-colors',
                   device.state
                     ? 'bg-[#1D1D1F] text-white shadow-md'
-                    : 'bg-black/[0.05] text-[#86868B]',
+                    : 'bg-black/[0.05] text-[#6E6E73]',
                 )
               "
             >
@@ -565,8 +568,7 @@ onUnmounted(() => {
               role="switch"
               :aria-checked="device.state"
               :aria-label="`切换 ${device.name}`"
-              :class="
-                cn(
+              :class="cn(
                   'w-12 h-7 rounded-full relative transition-colors duration-300 ease-apple-spring',
                   device.state ? 'bg-[#34C759]' : 'bg-black/15',
                 )
@@ -574,8 +576,7 @@ onUnmounted(() => {
               @click="toggleDevice(device.id)"
             >
               <span
-                :class="
-                  cn(
+                :class="cn(
                     'absolute top-0.5 left-0.5 w-6 h-6 bg-white rounded-full shadow-md transition-transform duration-300 ease-apple-spring',
                     device.state ? 'translate-x-5' : 'translate-x-0',
                   )
@@ -584,10 +585,10 @@ onUnmounted(() => {
             </button>
           </div>
 
-          <h3 class="text-base font-bold text-[#1D1D1F]">{{ device.name }}</h3>
+          <h3 class="section-title">{{ device.name }}</h3>
           <p class="text-xs text-[#6E6E73] mt-0.5">
             {{ device.zone }} ·
-            <strong :class="device.state ? 'text-emerald-700' : 'text-[#86868B]'">
+            <strong :class="device.state ? 'text-emerald-700' : 'text-[#6E6E73]'">
               {{ device.state ? '运行中' : '已关闭' }}
             </strong>
           </p>
@@ -607,7 +608,7 @@ onUnmounted(() => {
               >
                 <Minus class="w-3 h-3" />
               </button>
-              <span class="font-mono font-bold text-[#1D1D1F] w-11 text-center tabular-nums">
+              <span class="tabular-nums font-bold text-[#1D1D1F] w-11 text-center tabular-nums">
                 {{ device.value }}{{ device.type === 'temp' ? '°C' : '%' }}
               </span>
               <button
@@ -623,7 +624,7 @@ onUnmounted(() => {
 
           <div class="w-full h-2 bg-black/[0.06] rounded-full overflow-hidden">
             <div
-              :class="cn('h-full rounded-full transition-all', device.state ? 'bg-[#1D1D1F]' : 'bg-slate-300')"
+              :class="cn('h-full rounded-full transition', device.state ? 'bg-[#1D1D1F]' : 'bg-slate-300')"
               :style="{ width: `${device.type === 'temp' ? Math.min(100, (device.value / 40) * 100) : device.value}%` }"
             ></div>
           </div>
@@ -631,12 +632,12 @@ onUnmounted(() => {
 
         <div v-else class="mt-5 pt-4 border-t border-black/[0.06] space-y-2.5 text-xs">
           <div class="flex items-center justify-between">
-            <span class="font-mono text-[11px] text-[#6E6E73] tabular-nums">
-              PAN {{ ptzState.pan >= 0 ? `+${ptzState.pan}` : ptzState.pan }}° · TILT {{ ptzState.tilt }}°
+            <span class="tabular-nums text-xs text-[#6E6E73] tabular-nums">
+              水平 {{ ptzState.pan >= 0 ? `+${ptzState.pan}` : ptzState.pan }}° · 俯仰 {{ ptzState.tilt }}°
             </span>
             <span
               class="inline-flex items-center gap-1 font-bold"
-              :class="device.state ? 'text-emerald-700' : 'text-[#86868B]'"
+              :class="device.state ? 'text-emerald-700' : 'text-[#6E6E73]'"
             >
               <CheckCircle2 v-if="device.state" class="w-3.5 h-3.5" />
               {{ device.state ? '链路正常' : '休眠待机' }}
@@ -645,28 +646,28 @@ onUnmounted(() => {
           <div class="grid grid-cols-4 gap-1.5">
             <button
               type="button"
-              class="py-1 rounded-lg bg-white hover:bg-slate-100 shadow-sm text-[11px] font-semibold text-[#1D1D1F]"
+              class="py-1 rounded-lg bg-white hover:bg-slate-100 shadow-sm text-xs font-semibold text-[#1D1D1F]"
               @click="nudgePtz(-15, 0)"
             >
               左旋
             </button>
             <button
               type="button"
-              class="py-1 rounded-lg bg-white hover:bg-slate-100 shadow-sm text-[11px] font-semibold text-[#1D1D1F]"
+              class="py-1 rounded-lg bg-white hover:bg-slate-100 shadow-sm text-xs font-semibold text-[#1D1D1F]"
               @click="nudgePtz(0, -6)"
             >
               俯视
             </button>
             <button
               type="button"
-              class="py-1 rounded-lg bg-white hover:bg-slate-100 shadow-sm text-[11px] font-semibold text-[#1D1D1F]"
+              class="py-1 rounded-lg bg-white hover:bg-slate-100 shadow-sm text-xs font-semibold text-[#1D1D1F]"
               @click="nudgePtz(15, 0)"
             >
               右旋
             </button>
             <button
               type="button"
-              class="py-1 rounded-lg bg-black/[0.05] hover:bg-black/[0.1] text-[11px] font-semibold text-[#515154]"
+              class="py-1 rounded-lg bg-black/[0.05] hover:bg-black/[0.1] text-xs font-semibold text-[#515154]"
               @click="nudgePtz(0, 0, true)"
             >
               归中

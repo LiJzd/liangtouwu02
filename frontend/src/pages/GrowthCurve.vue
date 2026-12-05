@@ -142,8 +142,8 @@ let gainChart: echarts.ECharts | null = null;
 const activeTab = ref<'growth' | 'gain'>('growth');
 
 const TABS = [
-  { key: 'growth', label: 'Gompertz 曲线拟合', icon: TrendingUp },
-  { key: 'gain', label: '日增重阶梯', icon: Zap },
+  { key: 'growth', label: '体重曲线', icon: TrendingUp },
+  { key: 'gain', label: '日增重', icon: Zap },
 ] as const;
 
 const isCurrentPig = (pigId: string) => selectedPig.value?.pigId === pigId;
@@ -677,7 +677,7 @@ const markdownToHtml = (markdown: string) => {
         }
         if (rowIndex === 0) {
           sections.push(
-            `<thead><tr>${cells.map((cell) => `<th class="px-3 py-2 text-left text-[11px] font-bold text-[#1D1D1F] border-b border-black/[0.06] bg-white/70">${renderInline(escapeHtml(cell))}</th>`).join('')}</tr></thead><tbody>`,
+            `<thead><tr>${cells.map((cell) => `<th class="px-3 py-2 text-left text-xs font-bold text-[#1D1D1F] border-b border-black/[0.06] bg-white/70">${renderInline(escapeHtml(cell))}</th>`).join('')}</tr></thead><tbody>`,
           );
         } else {
           sections.push(
@@ -823,7 +823,10 @@ const renderGainChart = () => {
       animationDuration: 800,
       grid: { top: 44, right: 20, bottom: 30, left: 48 },
       legend: {
-        data: ['日增重(kg/天)', '均值基准'],
+        data: [
+          { name: '日增重(kg/天)', itemStyle: { color: '#34C759' } },
+          { name: '均值基准', itemStyle: { color: '#6E6E73' } },
+        ],
         top: 6,
         textStyle: { color: '#6E6E73', fontSize: 12 },
         icon: 'circle',
@@ -930,25 +933,29 @@ onUnmounted(() => {
 <template>
   <div class="space-y-6 pb-8">
     <!-- 顶部标题栏 -->
-    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-      <div class="flex items-center gap-3.5">
+    <div class="page-header">
+      <div class="flex items-start gap-3.5">
         <button
           v-if="selectedPig"
           type="button"
           aria-label="返回列表"
-          class="w-10 h-10 rounded-full apple-glass flex items-center justify-center text-[#1D1D1F] hover:scale-105 transition-transform shrink-0"
+          class="mt-1 w-10 h-10 rounded-full apple-glass flex items-center justify-center text-[#1D1D1F] hover:scale-105 transition-transform shrink-0"
           @click="backToList"
         >
           <ArrowLeft class="w-4 h-4" />
         </button>
 
         <div>
-          <span class="awwwards-label text-emerald-700 block mb-1">
-            GOMPERTZ GROWTH KINETICS & 3D MORPHOLOGY
-          </span>
-          <h1 class="awwwards-display text-3xl sm:text-4xl text-[#1D1D1F]">
-            {{ selectedPig ? `${selectedPig.pigId} · 生长全息舱` : '两头乌个体生长全息档案' }}
+          <h1 class="page-title">
+            {{ selectedPig ? `${selectedPig.pigId} 生长档案` : '个体生长档案' }}
           </h1>
+          <p class="page-subtitle">
+            {{
+              selectedPig
+                ? `${selectedPig.area} · ${selectedPig.current_month} 月龄。实测体重与 Gompertz 模型预测对照，推算出栏时间。`
+                : '选择一头猪，查看它的体重曲线、日增重和 AI 生长建议。'
+            }}
+          </p>
         </div>
       </div>
 
@@ -960,17 +967,17 @@ onUnmounted(() => {
           @click="loadPigs"
         >
           <RefreshCw :class="['w-3.5 h-3.5', isLoadingPigs && 'animate-spin']" />
-          <span>刷新耳标库</span>
+          <span>刷新列表</span>
         </button>
 
         <button
           v-if="selectedPig && isGeneratingReport && !isSkipping"
           type="button"
-          class="apple-btn-emerald !py-2 !px-4 !text-xs"
+          class="apple-btn-emerald !py-2 !px-4 !text-sm"
           @click="skipAnimation"
         >
-          <FastForward class="w-3.5 h-3.5" />
-          <span>加速加载曲线与报告</span>
+          <FastForward class="w-4 h-4" />
+          <span>立即显示结果</span>
         </button>
       </div>
     </div>
@@ -981,17 +988,17 @@ onUnmounted(() => {
       <div class="apple-glass !rounded-3xl sm:!rounded-full px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div class="flex flex-col sm:flex-row sm:items-center gap-3 flex-1">
           <div class="relative flex-1 max-w-sm">
-            <Search class="w-4 h-4 text-[#86868B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search class="w-4 h-4 text-[#6E6E73] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               v-model="searchInput"
               type="search"
-              placeholder="搜索耳标 ID (如 PIG001) 或舍区…"
-              class="w-full pl-10 pr-4 py-1.5 rounded-full bg-white/80 focus:bg-white text-xs text-[#1D1D1F] placeholder:text-[#86868B] outline-none border border-black/[0.05] focus:border-emerald-500 transition"
+              placeholder="搜索耳标，如 PIG001，或输入猪舍"
+              class="w-full pl-10 pr-4 py-2 rounded-full bg-white/80 focus:bg-white text-sm text-[#1D1D1F] placeholder:text-[#6E6E73] outline-none border border-black/[0.05] focus:border-emerald-500 transition"
             />
           </div>
 
           <div class="relative w-full sm:w-40">
-            <Filter class="w-3.5 h-3.5 text-[#86868B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Filter class="w-3.5 h-3.5 text-[#6E6E73] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <select
               v-model="selectedAreaFilter"
               aria-label="按猪舍筛选"
@@ -1002,8 +1009,8 @@ onUnmounted(() => {
           </div>
         </div>
 
-        <span class="text-xs font-semibold text-[#6E6E73] px-2 tabular-nums">
-          共 <strong class="text-[#1D1D1F]">{{ filteredPigsList.length }}</strong> 头在栏个体
+        <span class="section-note px-2 tabular-nums">
+          共 <strong class="text-[#1D1D1F]">{{ filteredPigsList.length }}</strong> 头
         </span>
       </div>
 
@@ -1031,16 +1038,11 @@ onUnmounted(() => {
         >
           <div class="flex items-start justify-between">
             <div>
-              <div class="flex items-center gap-2">
-                <span class="text-lg font-bold text-[#1D1D1F] font-mono tracking-tight">
-                  {{ pig.pigId }}
-                </span>
-                <span class="px-2 py-0.5 rounded-full bg-black/[0.05] text-[10px] font-bold text-[#515154]">
-                  {{ pig.breed }}
-                </span>
-              </div>
-              <p class="text-xs text-[#6E6E73] mt-1 flex items-center gap-1">
-                <MapPin class="w-3 h-3" />
+              <span class="text-lg font-bold text-[#1D1D1F] tabular-nums tracking-[-0.02em]">
+                {{ pig.pigId }}
+              </span>
+              <p class="section-note mt-0.5 flex items-center gap-1">
+                <MapPin class="w-3.5 h-3.5" />
                 <span>{{ pig.area }}</span>
               </p>
             </div>
@@ -1050,20 +1052,20 @@ onUnmounted(() => {
             </div>
           </div>
 
-          <div class="grid grid-cols-2 gap-2.5 mt-5 pt-4 border-t border-black/[0.05]">
-            <div class="rounded-2xl bg-black/[0.03] px-3.5 py-2.5">
-              <span class="text-[10px] font-semibold text-[#6E6E73] block">月龄</span>
-              <span class="text-xl font-bold text-[#1D1D1F] tabular-nums">
-                {{ pig.current_month }} <small class="text-xs font-normal text-[#6E6E73]">月</small>
-              </span>
+          <dl class="grid grid-cols-2 mt-5 pt-4 border-t border-black/[0.06]">
+            <div>
+              <dt class="section-note">月龄</dt>
+              <dd class="text-xl font-bold text-[#1D1D1F] tabular-nums">
+                {{ pig.current_month }}<span class="ml-0.5 text-sm font-medium text-[#6E6E73]">月</span>
+              </dd>
             </div>
-            <div class="rounded-2xl bg-emerald-500/10 px-3.5 py-2.5">
-              <span class="text-[10px] font-semibold text-emerald-800 block">实测体重</span>
-              <span class="text-xl font-bold text-emerald-700 tabular-nums">
-                {{ pig.current_weight_kg }} <small class="text-xs font-normal">kg</small>
-              </span>
+            <div class="pl-4 border-l border-black/[0.06]">
+              <dt class="section-note">体重</dt>
+              <dd class="text-xl font-bold text-[#047857] tabular-nums">
+                {{ pig.current_weight_kg }}<span class="ml-0.5 text-sm font-medium text-[#6E6E73]">kg</span>
+              </dd>
             </div>
-          </div>
+          </dl>
         </button>
       </div>
     </template>
@@ -1073,17 +1075,15 @@ onUnmounted(() => {
       <!-- 顶部：左侧 3D 两头乌月龄体态全息预览 + 右侧 4 项核心指标 -->
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
         <div class="lg:col-span-5 apple-glass-dark !bg-[#0A0C10] !rounded-[30px] p-4 flex flex-col justify-between min-h-[248px] relative overflow-hidden border border-white/10">
-          <div class="relative z-20 flex items-center justify-between">
-            <span class="px-3 py-1 rounded-full bg-white/[0.08] border border-white/10 text-[11px] font-mono text-slate-200">
-              {{ selectedPig.current_month }} 月龄体态 · 背膘生长带锁定
-            </span>
+          <div class="relative z-20 flex items-center justify-between gap-2">
+            <p class="text-sm font-semibold text-slate-100">{{ selectedPig.current_month }} 月龄体型</p>
             <button
               type="button"
-              class="px-3 py-1 rounded-full bg-white/[0.1] hover:bg-white/[0.18] border border-white/10 text-[11px] font-mono text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+              class="px-3 py-1.5 rounded-full bg-white/[0.1] hover:bg-white/[0.18] text-xs font-semibold text-white inline-flex items-center gap-1.5 transition-colors"
               @click="pigExploded = !pigExploded"
             >
-              <Layers class="w-3 h-3 text-emerald-400" />
-              <span>{{ pigExploded ? '复原活体' : '层析背膘' }}</span>
+              <Layers class="w-3.5 h-3.5 text-emerald-400" />
+              <span>{{ pigExploded ? '还原整体' : '拆解查看背膘' }}</span>
             </button>
           </div>
 
@@ -1100,51 +1100,47 @@ onUnmounted(() => {
           </div>
         </div>
 
-        <div class="lg:col-span-7 grid grid-cols-2 gap-4">
-          <div v-spring-tilt class="apple-glass p-5 flex flex-col justify-between">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-semibold text-[#6E6E73]">当前实测体重</span>
-              <Scale class="w-4 h-4 text-[#6E6E73]" />
+        <div class="lg:col-span-7 apple-glass p-6">
+          <h2 class="section-title">生长概况</h2>
+          <dl class="mt-4 grid grid-cols-2 gap-x-8 border-t border-black/[0.06]">
+            <div class="py-4 border-b border-black/[0.06]">
+              <dt class="section-note font-semibold flex items-center gap-1.5">
+                <Scale class="w-4 h-4 text-[#6E6E73]" /> 当前体重
+              </dt>
+              <dd class="mt-1.5 text-[1.75rem] leading-none font-bold tracking-[-0.03em] text-[#1D1D1F] tabular-nums">
+                {{ stats?.currentWeight ?? '--' }}<span class="ml-1 text-sm font-medium text-[#6E6E73]">kg</span>
+              </dd>
             </div>
-            <p class="awwwards-display text-3xl sm:text-4xl text-[#1D1D1F] mt-2 tabular-nums">
-              {{ stats?.currentWeight ?? '--' }} <span class="text-xs font-normal text-[#6E6E73]">kg</span>
-            </p>
-          </div>
-
-          <div v-spring-tilt class="apple-glass p-5 flex flex-col justify-between">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-semibold text-[#6E6E73]">预测净增重</span>
-              <TrendingUp class="w-4 h-4 text-emerald-600" />
+            <div class="py-4 border-b border-black/[0.06]">
+              <dt class="section-note font-semibold flex items-center gap-1.5">
+                <TrendingUp class="w-4 h-4 text-[#047857]" /> 预计还会增重
+              </dt>
+              <dd class="mt-1.5 text-[1.75rem] leading-none font-bold tracking-[-0.03em] text-[#047857] tabular-nums">
+                {{ stats?.predGain ?? '--' }}<span class="ml-1 text-sm font-medium text-[#6E6E73]">kg</span>
+              </dd>
             </div>
-            <p class="awwwards-display text-3xl sm:text-4xl text-emerald-600 mt-2 tabular-nums">
-              {{ stats?.predGain ?? '--' }} <span class="text-xs font-normal text-[#6E6E73]">kg</span>
-            </p>
-          </div>
-
-          <div v-spring-tilt class="apple-glass p-5 flex flex-col justify-between">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-semibold text-[#6E6E73]">预测出栏跨度</span>
-              <Calendar class="w-4 h-4 text-[#0071E3]" />
+            <div class="py-4">
+              <dt class="section-note font-semibold flex items-center gap-1.5">
+                <Calendar class="w-4 h-4 text-[#0059B3]" /> 距离出栏
+              </dt>
+              <dd class="mt-1.5 text-[1.75rem] leading-none font-bold tracking-[-0.03em] text-[#1D1D1F] tabular-nums">
+                {{ stats?.predDuration ?? '--' }}<span class="ml-1 text-sm font-medium text-[#6E6E73]">个月</span>
+              </dd>
             </div>
-            <p class="awwwards-display text-3xl sm:text-4xl text-[#1D1D1F] mt-2 tabular-nums">
-              {{ stats?.predDuration ?? '--' }} <span class="text-xs font-normal text-[#6E6E73]">月</span>
-            </p>
-          </div>
-
-          <div v-spring-tilt class="apple-glass p-5 flex flex-col justify-between">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-semibold text-[#6E6E73]">平均日增重</span>
-              <Zap class="w-4 h-4 text-[#FF9F0A]" />
+            <div class="py-4">
+              <dt class="section-note font-semibold flex items-center gap-1.5">
+                <Zap class="w-4 h-4 text-[#C2410C]" /> 平均日增重
+              </dt>
+              <dd class="mt-1.5 text-[1.75rem] leading-none font-bold tracking-[-0.03em] text-[#1D1D1F] tabular-nums">
+                <template v-if="isGeneratingReport && !historicalPoints.length">
+                  <span class="text-sm font-medium text-[#6E6E73]">计算中…</span>
+                </template>
+                <template v-else>
+                  {{ stats?.avgDailyGain ?? '--' }}<span class="ml-1 text-sm font-medium text-[#6E6E73]">kg/天</span>
+                </template>
+              </dd>
             </div>
-            <p class="awwwards-display text-3xl sm:text-4xl text-[#0071E3] mt-2 tabular-nums">
-              <template v-if="isGeneratingReport && !historicalPoints.length">
-                <span class="text-sm text-[#86868B] animate-pulse">推演中…</span>
-              </template>
-              <template v-else>
-                {{ stats?.avgDailyGain ?? '--' }} <span class="text-xs font-normal text-[#6E6E73]">kg/天</span>
-              </template>
-            </p>
-          </div>
+          </dl>
         </div>
       </div>
 
@@ -1152,26 +1148,18 @@ onUnmounted(() => {
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 min-h-[480px]">
         <div class="lg:col-span-7 apple-glass p-5 sm:p-6 flex flex-col">
           <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
-            <div class="inline-flex bg-black/[0.05] p-1 rounded-full">
+            <div class="segmented" role="group" aria-label="切换图表">
               <button
                 v-for="tab in TABS"
                 :key="tab.key"
                 type="button"
-                :class="
-                  cn(
-                    'inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold transition-all',
-                    activeTab === tab.key
-                      ? 'bg-white text-[#1D1D1F] shadow-sm'
-                      : 'text-[#6E6E73] hover:text-[#1D1D1F]',
-                  )
-                "
+                :aria-pressed="activeTab === tab.key"
                 @click="switchTab(tab.key)"
               >
                 <component :is="tab.icon" class="w-3.5 h-3.5" />
                 <span>{{ tab.label }}</span>
               </button>
             </div>
-            <span class="text-[11px] font-mono text-[#86868B]">DUAL-TRACK MATH GUARD</span>
           </div>
 
           <div class="relative flex-1 min-h-[360px]">
@@ -1195,7 +1183,7 @@ onUnmounted(() => {
               v-else-if="activeTab === 'gain' && historicalPoints.length < 2 && !isGeneratingReport"
               class="absolute inset-0 z-10 flex flex-col items-center justify-center px-6 text-center"
             >
-              <History class="w-9 h-9 text-[#86868B] mb-2" />
+              <History class="w-9 h-9 text-[#6E6E73] mb-2" />
               <p class="text-xs font-semibold text-[#6E6E73]">需要至少 2 个月历史记录才能计算日增重</p>
             </div>
 
@@ -1205,26 +1193,26 @@ onUnmounted(() => {
         </div>
 
         <div class="lg:col-span-5 apple-glass p-5 sm:p-6 flex flex-col max-h-[560px] lg:max-h-none overflow-hidden">
-          <div class="flex items-center justify-between pb-3.5 border-b border-black/[0.06] shrink-0">
-            <div class="flex items-center gap-2">
-              <Sparkles class="w-4 h-4 text-emerald-600" />
-              <h3 class="text-sm font-bold text-[#1D1D1F]">AI 专家生长诊断报告</h3>
-            </div>
+          <div class="flex items-center justify-between gap-3 pb-3.5 border-b border-black/[0.06] shrink-0">
+            <h2 class="section-title flex items-center gap-2">
+              <Sparkles class="w-4 h-4 text-[#047857]" />
+              AI 生长建议
+            </h2>
 
-            <div v-if="displayTraceLogs.length > 0" class="inline-flex bg-black/[0.05] p-0.5 rounded-full text-[11px]">
+            <div v-if="displayTraceLogs.length > 0" class="segmented" role="group" aria-label="切换报告视图">
               <button
                 type="button"
-                :class="cn('px-3 py-1 rounded-full font-semibold', rightPanelView === 'report' ? 'bg-white text-[#1D1D1F] shadow-sm' : 'text-[#6E6E73]')"
+                :aria-pressed="rightPanelView === 'report'"
                 @click="rightPanelView = 'report'"
               >
                 报告
               </button>
               <button
                 type="button"
-                :class="cn('px-3 py-1 rounded-full font-semibold', rightPanelView === 'trace' ? 'bg-white text-[#1D1D1F] shadow-sm' : 'text-[#6E6E73]')"
+                :aria-pressed="rightPanelView === 'trace'"
                 @click="rightPanelView = 'trace'"
               >
-                思维链 ({{ displayTraceLogs.length }})
+                推理过程 {{ displayTraceLogs.length }}
               </button>
             </div>
           </div>
@@ -1239,12 +1227,12 @@ onUnmounted(() => {
                 :key="log.id"
                 class="rounded-2xl bg-white/80 p-3.5 shadow-sm space-y-1"
               >
-                <div class="flex items-center justify-between text-[11px]">
+                <div class="flex items-center justify-between text-xs">
                   <span class="font-bold text-[#1D1D1F] flex items-center gap-1.5">
                     <BrainCircuit class="w-3.5 h-3.5 text-emerald-600" />
                     {{ log.agent || log.title || 'AI 推理' }}
                   </span>
-                  <span class="font-mono text-[#86868B] tabular-nums">{{ log.timestamp }}</span>
+                  <span class="tabular-nums text-[#6E6E73] tabular-nums">{{ log.timestamp }}</span>
                 </div>
                 <p class="text-xs text-[#515154] leading-relaxed whitespace-pre-wrap">{{ log.content }}</p>
               </div>
@@ -1257,7 +1245,7 @@ onUnmounted(() => {
               <p class="text-xs font-semibold text-[#6E6E73]">{{ streamStatus || 'AI 正在生成分析…' }}</p>
             </div>
 
-            <div v-else class="h-full min-h-[240px] flex flex-col items-center justify-center text-[#86868B]">
+            <div v-else class="h-full min-h-[240px] flex flex-col items-center justify-center text-[#6E6E73]">
               <FileText class="w-9 h-9 mb-2 opacity-50" />
               <p class="text-xs font-semibold">暂无分析报告</p>
             </div>

@@ -376,7 +376,7 @@ const buildAlertChatContent = (alert: Alert) => {
     `- 报警编号：\`#${String(alert.id).padStart(4, '0')}\``,
     `- 触发时间：${alert.timestamp}`,
     '',
-    '右侧 3D 解剖模特已同步标红对应部位，您可以直接向我询问处置预案。',
+    '3D 模型已标出对应部位，您可以直接向我询问处置方案。',
   ].join('\n');
 };
 
@@ -416,7 +416,7 @@ const initWelcomeMessage = () => {
       id: Date.now().toString(),
       role: 'assistant',
       content:
-        '您好！我是两头乌数字牧场的空间智能兽医专家 **PigBOT**。\n您可以**点击右侧深空 3D 两头乌任意解剖脏器或部位提问**，或直接发送文字、体态照片与语音消息进行多模态临床会诊。',
+        '您好！我是两头乌数字牧场的空间智能兽医专家 **PigBOT**。\n您可以**点击 3D 两头乌模型的任意部位提问**，也可以直接发送文字、照片或语音。',
       timestamp: formatClockTime(),
     },
   ];
@@ -851,22 +851,18 @@ const stopRecording = () => {
 
           <div class="min-w-0">
             <div class="flex items-center gap-2 flex-wrap">
-              <h1 class="text-base font-bold text-[#1D1D1F] truncate">PigBOT · 空间兽医智能体</h1>
-              <span class="hidden sm:inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-gradient-to-r from-emerald-500/15 via-sky-500/15 to-indigo-500/15 text-[10px] font-bold text-[#1D1D1F]">
-                <Sparkles class="w-3 h-3 text-emerald-600" />
-                Multimodal Intelligence
-              </span>
+              <h1 class="text-lg font-bold tracking-[-0.02em] text-[#1D1D1F] truncate">PigBOT 兽医助手</h1>
               <!-- 临床专案上下文联动胶囊 -->
               <span
                 v-if="activeClinicalContext"
-                class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-500/12 text-rose-700 text-[10px] font-mono font-bold"
+                class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-500/12 text-rose-700 text-xs tabular-nums font-bold"
               >
-                <span class="w-1.5 h-1.5 rounded-full bg-rose-500 animate-ping"></span>
+                <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
                 {{ activeClinicalContext.pigId }} · {{ activeClinicalContext.issue }}
               </span>
             </div>
-            <p class="text-xs text-[#6E6E73] truncate mt-0.5">
-              支持图片视觉辨识、语音流录入、耳标遥测检索与右侧深空 3D 病灶点选会诊
+            <p class="section-note line-clamp-2 sm:truncate mt-0.5">
+              可以发文字、照片或语音，也可以直接点选右侧 3D 模型的部位提问
             </p>
           </div>
         </div>
@@ -878,7 +874,7 @@ const stopRecording = () => {
             @click="router.push('/anatomy')"
           >
             <ScanEye class="w-3.5 h-3.5 text-emerald-600" />
-            <span class="hidden sm:inline">全屏解剖画卷</span>
+            <span class="hidden sm:inline">全屏 3D 诊断</span>
           </button>
           <button
             type="button"
@@ -903,14 +899,13 @@ const stopRecording = () => {
           class="flex flex-col"
           :class="msg.role === 'user' ? 'items-end' : 'items-start'"
         >
-          <span class="text-[10px] font-semibold text-[#86868B] mb-1.5 px-2 tabular-nums">
+          <span class="text-xs font-semibold text-[#6E6E73] mb-1.5 px-2 tabular-nums">
             {{ msg.role === 'assistant' ? 'PigBOT' : '你' }} · {{ msg.timestamp }}
           </span>
 
           <div
-            :class="
-              cn(
-                'max-w-[86%] sm:max-w-[78%] px-5 py-3.5 text-sm leading-relaxed transition-all',
+            :class="cn(
+                'max-w-[86%] sm:max-w-[78%] px-5 py-3.5 text-sm leading-relaxed transition',
                 msg.role === 'user'
                   ? 'bg-gradient-to-b from-[#007AFF] to-[#0062CC] text-white rounded-[24px] rounded-br-[6px] shadow-lg shadow-blue-500/20'
                   : 'bg-white/95 text-[#1D1D1F] rounded-[24px] rounded-bl-[6px] shadow-md border border-white',
@@ -920,7 +915,7 @@ const stopRecording = () => {
             <template v-if="!msg.isTyping">
               <div
                 v-if="msg.audio"
-                class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold mb-2"
+                class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold mb-2"
                 :class="msg.role === 'user' ? 'bg-white/20 text-white' : 'bg-emerald-500/12 text-emerald-700'"
               >
                 <Volume2 class="w-3.5 h-3.5" />
@@ -952,16 +947,16 @@ const stopRecording = () => {
 
         <!-- 快捷胶囊建议 -->
         <div v-if="messages.length <= 1 && !isSending" class="pt-3">
-          <p class="text-xs font-bold text-[#6E6E73] mb-3 px-1">一键发起典型病灶临床推演：</p>
+          <p class="section-note font-semibold mb-3 px-1">常见问题，点击即可提问</p>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <button
               v-for="item in QUICK_PROMPTS"
               :key="item.text"
               type="button"
-              class="text-left p-4 rounded-2xl bg-white/80 hover:bg-white border border-white shadow-sm transition-all hover:scale-[1.01] group"
+              class="text-left p-4 rounded-2xl bg-white/80 hover:bg-white border border-white shadow-sm transition hover:scale-[1.01] group"
               @click="applyQuickPrompt(item)"
             >
-              <span class="inline-block text-[10px] font-mono font-bold uppercase tracking-wider text-emerald-700 bg-emerald-500/10 px-2 py-0.5 rounded-full mb-1.5">
+              <span class="inline-block text-xs tabular-nums font-bold text-emerald-700 bg-emerald-500/10 px-2 py-0.5 rounded-full mb-1.5">
                 {{ item.tag }}
               </span>
               <p class="text-xs font-semibold text-[#1D1D1F] group-hover:text-emerald-900 leading-relaxed">
@@ -1013,7 +1008,7 @@ const stopRecording = () => {
           </div>
         </div>
 
-        <p v-if="micErrorTip" class="text-[11px] font-semibold text-[#FF3B30] px-2">
+        <p v-if="micErrorTip" class="text-xs font-semibold text-[#FF3B30] px-2">
           {{ micErrorTip }}
         </p>
 
@@ -1031,9 +1026,8 @@ const stopRecording = () => {
           <button
             type="button"
             :aria-label="isRecording ? '停止录音' : '语音输入'"
-            :class="
-              cn(
-                'w-9 h-9 rounded-full flex items-center justify-center transition-all shrink-0 mb-0.5',
+            :class="cn(
+                'w-9 h-9 rounded-full flex items-center justify-center transition shrink-0 mb-0.5',
                 isRecording
                   ? 'bg-[#FF3B30] text-white animate-pulse shadow-md shadow-red-500/30'
                   : 'hover:bg-black/[0.06] text-[#515154] hover:text-[#1D1D1F]',
@@ -1052,9 +1046,9 @@ const stopRecording = () => {
             :placeholder="
               isRecording
                 ? '正在倾听语音，再次点击麦克风完成录制…'
-                : '向 PigBOT 描述症状、耳标号，或点击右侧 3D 脏器部位提问…'
+                : '描述症状或耳标号'
             "
-            class="flex-1 bg-transparent border-none outline-none resize-none overflow-y-hidden py-2 px-1 text-sm leading-5 text-[#1D1D1F] placeholder:text-[#86868B] max-h-28"
+            class="flex-1 bg-transparent border-none outline-none resize-none overflow-y-hidden py-2 px-1 text-sm leading-5 text-[#1D1D1F] placeholder:text-[#6E6E73] max-h-28"
             @input="syncTextareaHeight"
             @keydown="handleKeydown"
           ></textarea>
@@ -1063,7 +1057,7 @@ const stopRecording = () => {
             type="button"
             aria-label="发送"
             :disabled="!canSend"
-            class="w-9 h-9 rounded-full bg-[#1D1D1F] hover:bg-black text-white flex items-center justify-center shadow-md transition-all disabled:opacity-30 shrink-0 mb-0.5"
+            class="w-9 h-9 rounded-full bg-[#1D1D1F] hover:bg-black text-white flex items-center justify-center shadow-md transition disabled:opacity-30 shrink-0 mb-0.5"
             @click="handleSend"
           >
             <Loader2 v-if="isSending" class="w-4 h-4 animate-spin" />
@@ -1080,34 +1074,32 @@ const stopRecording = () => {
         <div class="inline-flex bg-white/[0.06] p-1 rounded-full border border-white/[0.08]">
           <button
             type="button"
-            :class="
-              cn(
-                'px-2.5 sm:px-3.5 py-1.5 rounded-full text-[11px] sm:text-xs font-bold transition-all whitespace-nowrap',
+            :class="cn(
+                'px-2.5 sm:px-3.5 py-1.5 rounded-full text-xs sm:text-xs font-bold transition whitespace-nowrap',
                 sideMode === 'anatomy' ? 'bg-white text-[#0A0C10] shadow-sm' : 'text-slate-400 hover:text-white',
               )
             "
             @click="sideMode = 'anatomy'"
           >
-            3D 点选问诊模特
+            3D 模型
           </button>
           <button
             type="button"
-            :class="
-              cn(
-                'px-2.5 sm:px-3.5 py-1.5 rounded-full text-[11px] sm:text-xs font-bold transition-all tabular-nums whitespace-nowrap',
+            :class="cn(
+                'px-2.5 sm:px-3.5 py-1.5 rounded-full text-xs sm:text-xs font-bold transition tabular-nums whitespace-nowrap',
                 sideMode === 'trace' ? 'bg-white text-[#0A0C10] shadow-sm' : 'text-slate-400 hover:text-white',
               )
             "
             @click="sideMode = 'trace'"
           >
-            ReAct 推理链 ({{ traceLogs.length }})
+            推理过程 {{ traceLogs.length }}
           </button>
         </div>
 
         <button
           v-if="sideMode === 'anatomy'"
           type="button"
-          class="px-2.5 sm:px-3 py-1.5 rounded-full bg-white/[0.08] hover:bg-white/[0.15] border border-white/10 text-[11px] font-mono text-slate-200 inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          class="px-2.5 sm:px-3 py-1.5 rounded-full bg-white/[0.08] hover:bg-white/[0.15] border border-white/10 text-xs tabular-nums text-slate-200 inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
           @click="modelExploded = !modelExploded"
         >
           <Layers class="w-3 h-3 text-emerald-400 shrink-0" />
@@ -1127,8 +1119,8 @@ const stopRecording = () => {
             :alert-parts="modelAlertParts"
             @select-part="handle3DPartAsk"
           />
-          <span class="pointer-events-none absolute top-3 left-3 px-2.5 py-1 rounded-full bg-white/[0.06] border border-white/10 text-[10px] font-mono tracking-wider text-slate-300">
-            CLICK ORGAN TO DIAGNOSE
+          <span class="pointer-events-none absolute top-3 left-3.5 text-sm text-slate-300">
+            点击部位即可提问
           </span>
         </div>
 
@@ -1139,9 +1131,8 @@ const stopRecording = () => {
               v-for="part in PIG_ANATOMY_PARTS"
               :key="part.id"
               type="button"
-              :class="
-                cn(
-                  'px-2.5 py-2 rounded-xl text-[11px] font-semibold transition-all border text-center truncate',
+              :class="cn(
+                  'px-2.5 py-2 rounded-xl text-xs font-semibold transition border text-center truncate',
                   modelPart === part.id
                     ? 'bg-rose-500/20 border-rose-400/50 text-rose-200'
                     : 'bg-white/[0.04] hover:bg-white/[0.09] border-white/[0.06] text-slate-300',
@@ -1152,8 +1143,8 @@ const stopRecording = () => {
               {{ part.shortName }}
             </button>
           </div>
-          <p class="text-[11px] text-slate-400 text-center">
-            点击 3D 模型或上方靶区自动生成针对性临床问诊指令
+          <p class="text-sm text-slate-400 text-center">
+            选择部位后会自动填好问诊内容
           </p>
         </div>
       </div>
@@ -1171,15 +1162,10 @@ const stopRecording = () => {
           <div class="w-12 h-12 rounded-2xl bg-white/[0.05] border border-white/10 flex items-center justify-center mb-3">
             <Terminal class="w-5 h-5 text-emerald-400" />
           </div>
-          <p class="text-xs font-bold text-slate-200 tracking-wide">多智能体 ReAct 推理核待命</p>
-          <p class="text-[11px] text-slate-400 mt-1.5 leading-relaxed">
-            发送问诊后实时追踪意图消解、传感器遥测调取与两头乌临床图谱检索轨迹
+          <p class="text-sm font-semibold text-slate-200">还没有推理记录</p>
+          <p class="text-sm text-slate-400 mt-1.5 leading-relaxed max-w-[28ch]">
+            提问后，这里会逐步显示 AI 查询了哪些传感器数据和兽医资料
           </p>
-          <div class="mt-5 flex flex-wrap items-center justify-center gap-1.5 text-[10px] font-mono text-slate-400">
-            <span class="px-2.5 py-1 rounded-full bg-white/[0.04] border border-white/[0.07]">Supervisor</span>
-            <span class="px-2.5 py-1 rounded-full bg-white/[0.04] border border-white/[0.07]">IoTTelemetry</span>
-            <span class="px-2.5 py-1 rounded-full bg-white/[0.04] border border-white/[0.07]">VetGraphRAG</span>
-          </div>
         </div>
 
         <div
@@ -1187,7 +1173,7 @@ const stopRecording = () => {
           :key="log.id"
           class="rounded-2xl bg-white/[0.05] border border-white/[0.09] p-3.5 space-y-2"
         >
-          <div class="flex items-center justify-between text-[11px]">
+          <div class="flex items-center justify-between text-xs">
             <div class="flex items-center gap-1.5 min-w-0">
               <Wrench v-if="log.type === 'action'" class="w-3.5 h-3.5 text-sky-400 shrink-0" />
               <Eye v-else-if="log.type === 'observation'" class="w-3.5 h-3.5 text-amber-400 shrink-0" />
@@ -1196,7 +1182,7 @@ const stopRecording = () => {
               <BrainCircuit v-else class="w-3.5 h-3.5 text-emerald-400 shrink-0" />
               <span class="font-bold text-slate-100 truncate">{{ log.agent || log.title }}</span>
             </div>
-            <span class="font-mono text-[10px] text-slate-500 tabular-nums shrink-0 ml-2">{{ log.timestamp }}</span>
+            <span class="tabular-nums text-xs text-slate-500 tabular-nums shrink-0 ml-2">{{ log.timestamp }}</span>
           </div>
 
           <div
@@ -1207,10 +1193,10 @@ const stopRecording = () => {
 
           <div v-if="log.type === 'action'" class="space-y-1.5">
             <div class="flex items-center justify-between bg-black/40 border border-white/[0.06] px-3 py-1.5 rounded-xl">
-              <span class="text-[11px] font-mono font-bold text-sky-300 truncate">{{ log.raw?.tool }}</span>
+              <span class="text-xs tabular-nums font-bold text-sky-300 truncate">{{ log.raw?.tool }}</span>
               <button
                 type="button"
-                class="text-[10px] font-bold text-slate-300 hover:text-white inline-flex items-center gap-0.5 shrink-0 ml-2"
+                class="text-xs font-bold text-slate-300 hover:text-white inline-flex items-center gap-0.5 shrink-0 ml-2"
                 @click="log.isFolded = !log.isFolded"
               >
                 <span>{{ log.isFolded ? '参数' : '收起' }}</span>
@@ -1220,18 +1206,18 @@ const stopRecording = () => {
             </div>
             <pre
               v-if="!log.isFolded"
-              class="rounded-xl bg-black/60 border border-white/[0.06] text-emerald-300 p-2.5 text-[11px] font-mono overflow-x-auto whitespace-pre-wrap"
+              class="rounded-xl bg-black/60 border border-white/[0.06] text-emerald-300 p-2.5 text-xs tabular-nums overflow-x-auto whitespace-pre-wrap"
             ><code>{{ log.raw?.input }}</code></pre>
           </div>
 
           <div v-if="log.type === 'observation'" class="rounded-xl bg-amber-500/10 border border-amber-400/20 p-2.5">
-            <div class="flex items-center justify-between text-[11px] mb-1">
-              <span class="font-bold text-amber-300">传感器 / 图谱观测</span>
-              <button type="button" class="text-[10px] font-bold text-amber-200 hover:text-white" @click="log.isFolded = !log.isFolded">
+            <div class="flex items-center justify-between text-xs mb-1">
+              <span class="font-bold text-amber-300">查询结果</span>
+              <button type="button" class="text-xs font-bold text-amber-200 hover:text-white" @click="log.isFolded = !log.isFolded">
                 {{ log.isFolded ? '展开' : '收起' }}
               </button>
             </div>
-            <p v-if="!log.isFolded" class="text-xs text-slate-200 font-mono whitespace-pre-wrap leading-relaxed">{{ log.content }}</p>
+            <p v-if="!log.isFolded" class="text-xs text-slate-200 tabular-nums whitespace-pre-wrap leading-relaxed">{{ log.content }}</p>
           </div>
 
           <p

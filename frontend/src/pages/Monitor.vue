@@ -35,7 +35,7 @@ const cameras = ref<CameraData[]>([
     id: 2,
     name: '示范源 · 育肥舍全景实况',
     status: 'online',
-    location: '一号育肥示范栏 · 全景广角',
+    location: '一号育肥栏 · 全景',
     videoFile: '4abdf5306f1a7165dc7eca7ed3f39f3e.mp4',
     type: 'mp4',
     codec: 'HEVC · 1080P',
@@ -47,9 +47,9 @@ const cameras = ref<CameraData[]>([
   },
   {
     id: 101,
-    name: '2 号猪舍 · AI 视觉推流 (LIVE)',
+    name: '2 号猪舍 · AI 识别画面',
     status: 'online',
-    location: '2 号舍西北角 · 双目点云感知',
+    location: '2 号舍西北角',
     videoFile: 'live',
     type: 'stream',
     codec: 'MJPEG · AI',
@@ -62,7 +62,7 @@ const cameras = ref<CameraData[]>([
     id: 1,
     name: '保育区 · 核心监控 #01',
     status: 'online',
-    location: '保育舍核心层 · 恒温近景巡检',
+    location: '保育舍 · 近景巡检',
     videoFile: '4abdf5306f1a7165dc7eca7ed3f39f3e.mp4',
     type: 'mp4',
     codec: 'H.264 · 60FPS',
@@ -118,7 +118,7 @@ function startSyntheticAiCanvasLoop() {
   streamError.value = false;
   if (syntheticRafId !== null) cancelAnimationFrame(syntheticRafId);
 
-  const renderLoop = (now: number) => {
+  const renderLoop = () => {
     syntheticRafId = requestAnimationFrame(renderLoop);
     const canvas = syntheticCanvasRef.value;
     const vid = syntheticVideoRef.value;
@@ -133,60 +133,8 @@ function startSyntheticAiCanvasLoop() {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
+    // 示范视频源本身已烧录 AI 检测框，这里只转绘画面（供快照使用），不再叠加合成框，避免与画面内容错位
     ctx.drawImage(vid, 0, 0, w, h);
-
-    // 实时绘制 AI 双目视觉检测边界框与耳标热成像读数（仅在开启 AI 遥测时叠加检测框）
-    if (showAiHud.value) {
-      const t = now * 0.0012;
-      const targets = [
-        {
-          id: 'PIG-023',
-          conf: '0.98',
-          temp: '39.4°C',
-          x: w * (0.23 + Math.sin(t * 0.7) * 0.025),
-          y: h * (0.36 + Math.cos(t * 0.6) * 0.02),
-          bw: w * 0.21,
-          bh: h * 0.28,
-          color: '#F59E0B',
-        },
-        {
-          id: 'PIG-008',
-          conf: '0.99',
-          temp: '38.6°C',
-          x: w * (0.54 + Math.cos(t * 0.5) * 0.022),
-          y: h * (0.42 + Math.sin(t * 0.65) * 0.018),
-          bw: w * 0.23,
-          bh: h * 0.29,
-          color: '#34C759',
-        },
-        {
-          id: 'PIG-015',
-          conf: '0.96',
-          temp: '38.5°C',
-          x: w * (0.39 + Math.sin(t * 0.4 + 1.4) * 0.018),
-          y: h * (0.19 + Math.cos(t * 0.55) * 0.014),
-          bw: w * 0.17,
-          bh: h * 0.22,
-          color: '#34C759',
-        },
-      ];
-
-      ctx.lineWidth = Math.max(2, w / 480);
-      ctx.font = `bold ${Math.max(13, Math.round(w / 72))}px ui-monospace, SFMono-Regular, Menlo, monospace`;
-
-      for (const box of targets) {
-        ctx.strokeStyle = box.color;
-        ctx.strokeRect(box.x, box.y, box.bw, box.bh);
-
-        const label = `${box.id} · ${box.conf} · ${box.temp}`;
-        const textW = ctx.measureText(label).width + 14;
-        const badgeH = Math.max(22, Math.round(h / 28));
-        ctx.fillStyle = 'rgba(10, 12, 16, 0.78)';
-        ctx.fillRect(box.x, Math.max(0, box.y - badgeH), textW, badgeH);
-        ctx.fillStyle = box.color;
-        ctx.fillText(label, box.x + 7, Math.max(15, box.y - 6));
-      }
-    }
   };
 
   syntheticRafId = requestAnimationFrame(renderLoop);
@@ -406,8 +354,8 @@ onMounted(async () => {
       const statusMap = new Map(remoteCams.map((rc: any) => [Number(rc.id), rc]));
       cameras.value = cameras.value.map((cam) => {
         const matched = statusMap.get(cam.id);
-        return matched && matched.status === 'online'
-          ? { ...cam, status: 'online' }
+        return matched && (matched.status === 'online' || matched.status === 'offline')
+          ? { ...cam, status: matched.status }
           : cam;
       });
     }
@@ -438,41 +386,31 @@ onUnmounted(() => {
 <template>
   <div class="space-y-6">
     <!-- 顶部标题 -->
-    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+    <div class="page-header">
       <div>
-        <span class="awwwards-label text-emerald-700 block mb-1">
-          VISION-OS SPATIAL SURVEILLANCE CINEMA
-        </span>
-        <h1 class="awwwards-display text-3xl sm:text-4xl text-[#1D1D1F]">
-          空间光学实况监控舱
-        </h1>
+        <h1 class="page-title">猪舍实时监控</h1>
+        <p class="page-subtitle">
+          {{ cameras.length }} 路摄像头中 {{ cameras.filter((c) => c.status === 'online').length }} 路在线，AI 会在画面上标出个体与体温。
+        </p>
       </div>
-
-      <span class="apple-pill tabular-nums">
-        <Radio class="w-3.5 h-3.5 text-[#34C759]" />
-        {{ cameras.filter((c) => c.status === 'online').length }} / {{ cameras.length }} 光学节点在线
-      </span>
     </div>
 
     <!-- 主体布局 -->
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:h-[calc(100dvh-13.5rem)] min-h-[540px]">
-      <!-- 左侧苹果液态玻璃镜头通道舱 -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:h-[calc(100dvh-14rem)] min-h-[540px]">
+      <!-- 左侧摄像头列表 -->
       <aside class="lg:col-span-4 xl:col-span-3 apple-glass p-4 flex flex-col justify-between overflow-hidden">
-        <div class="space-y-3 overflow-y-auto custom-scrollbar pr-1">
-          <div class="px-2 pt-1 pb-2 flex items-center justify-between">
-            <span class="text-xs font-bold text-[#6E6E73]">实况光学通道</span>
-            <span class="text-[10px] font-mono text-[#86868B]">MULTI-CAM</span>
-          </div>
+        <div class="space-y-2 overflow-y-auto custom-scrollbar pr-1">
+          <h2 class="px-2 pt-1 pb-2 section-note font-semibold">摄像头</h2>
 
           <button
             v-for="cam in cameras"
             :key="cam.id"
             type="button"
-            :class="
-              cn(
-                'w-full text-left p-4 rounded-2xl transition-all duration-300 ease-apple-spring',
+            :aria-pressed="selectedCamera?.id === cam.id"
+            :class="cn(
+                'w-full text-left p-4 rounded-2xl transition duration-200 ease-apple-spring',
                 selectedCamera?.id === cam.id
-                  ? 'bg-[#1D1D1F] text-white shadow-lg scale-[1.01]'
+                  ? 'bg-[#1D1D1F] text-white shadow-lg'
                   : 'bg-white/70 hover:bg-white text-[#1D1D1F]',
               )
             "
@@ -481,19 +419,21 @@ onUnmounted(() => {
             <div class="flex items-start justify-between gap-2">
               <span class="text-sm font-bold leading-snug">{{ cam.name }}</span>
               <span
-                class="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold"
-                :class="
-                  selectedCamera?.id === cam.id
-                    ? 'bg-[#34C759]/25 text-[#34C759]'
-                    : 'bg-emerald-500/12 text-emerald-700'
+                class="shrink-0 inline-flex items-center gap-1.5 text-xs font-semibold"
+                :class="cam.status === 'online'
+                    ? selectedCamera?.id === cam.id ? 'text-[#4ADE80]' : 'text-[#047857]'
+                    : selectedCamera?.id === cam.id ? 'text-white/50' : 'text-[#6E6E73]'
                 "
               >
-                <span class="w-1.5 h-1.5 rounded-full bg-[#34C759]"></span>
+                <span
+                  class="w-1.5 h-1.5 rounded-full"
+                  :class="cam.status === 'online' ? 'bg-[#34C759]' : 'bg-slate-400'"
+                ></span>
                 {{ cam.status === 'online' ? '在线' : '离线' }}
               </span>
             </div>
 
-            <div class="mt-2.5 flex items-center justify-between text-[11px]">
+            <div class="mt-2 flex items-center justify-between text-xs">
               <span
                 class="inline-flex items-center gap-1 truncate"
                 :class="selectedCamera?.id === cam.id ? 'text-white/70' : 'text-[#6E6E73]'"
@@ -502,8 +442,8 @@ onUnmounted(() => {
                 <span class="truncate">{{ cam.location }}</span>
               </span>
               <span
-                class="font-mono text-[10px] shrink-0 ml-2"
-                :class="selectedCamera?.id === cam.id ? 'text-white/55' : 'text-[#86868B]'"
+                class="tabular-nums text-xs shrink-0 ml-2"
+                :class="selectedCamera?.id === cam.id ? 'text-white/55' : 'text-[#6E6E73]'"
               >
                 {{ cam.codec }}
               </span>
@@ -511,10 +451,9 @@ onUnmounted(() => {
           </button>
         </div>
 
-        <div class="pt-3 border-t border-black/[0.06] px-2 flex items-center justify-between text-[11px] text-[#6E6E73]">
-          <span>低延迟边缘流协议</span>
-          <span class="font-mono font-bold text-emerald-700">60 FPS READY</span>
-        </div>
+        <p class="pt-3 border-t border-black/[0.06] px-2 section-note">
+          画面经边缘节点转发，延迟通常低于 300 毫秒
+        </p>
       </aside>
 
       <!-- 右侧 VisionOS 空间黑曜石悬浮巨幕 -->
@@ -527,8 +466,7 @@ onUnmounted(() => {
           <div class="absolute top-5 inset-x-5 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
             <div class="inline-flex items-center gap-2.5 px-4 py-2 rounded-full bg-black/50 backdrop-blur-xl border border-white/15 text-xs font-semibold text-white">
               <span
-                :class="[
-                  'w-2 h-2 rounded-full',
+                :class="[ 'w-2 h-2 rounded-full',
                   !streamError && videoUrl ? 'bg-[#34C759] pulse-indicator' : 'bg-[#FF9F0A]',
                 ]"
               ></span>
@@ -543,8 +481,8 @@ onUnmounted(() => {
                 <CheckCircle2 class="w-3.5 h-3.5" />
                 {{ snapshotNotice }}
               </span>
-              <span class="font-mono text-xs font-semibold text-white/90 px-3.5 py-2 rounded-full bg-black/50 backdrop-blur-xl border border-white/15 tabular-nums">
-                REC · {{ currentTime }}
+              <span class="tabular-nums text-xs font-semibold text-white/90 px-3.5 py-2 rounded-full bg-black/50 backdrop-blur-xl border border-white/15 tabular-nums">
+                {{ currentTime }}
               </span>
             </div>
           </div>
@@ -560,7 +498,7 @@ onUnmounted(() => {
             <!-- 空间视觉 AI 实时感知遥测 HUD 角标层 -->
             <div
               v-if="showAiHud && videoUrl && !streamError"
-              class="absolute bottom-20 left-5 right-5 z-20 pointer-events-none hidden sm:flex items-end justify-between text-[11px] font-mono text-white/85"
+              class="absolute top-[4.5rem] left-5 right-5 z-20 pointer-events-none hidden sm:flex items-start justify-between text-xs tabular-nums text-white/85"
             >
               <div class="px-3.5 py-2 rounded-2xl bg-black/55 backdrop-blur-md border border-white/15 space-y-1">
                 <div class="flex items-center gap-2 text-emerald-400 font-bold">
@@ -659,9 +597,8 @@ onUnmounted(() => {
           <div class="absolute bottom-4 sm:bottom-5 left-1/2 -translate-x-1/2 z-30 flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 sm:py-2 max-w-[calc(100%-1.5rem)] rounded-3xl sm:rounded-full bg-white/15 backdrop-blur-2xl border border-white/25 shadow-2xl">
             <button
               type="button"
-              :class="
-                cn(
-                  'inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-full text-[11px] sm:text-xs font-semibold transition-all whitespace-nowrap',
+              :class="cn(
+                  'inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-full text-xs sm:text-xs font-semibold transition whitespace-nowrap',
                   showGrid ? 'bg-white text-[#1D1D1F] shadow-sm' : 'text-white/85 hover:bg-white/15',
                 )
               "
@@ -673,9 +610,8 @@ onUnmounted(() => {
 
             <button
               type="button"
-              :class="
-                cn(
-                  'inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-full text-[11px] sm:text-xs font-semibold transition-all whitespace-nowrap',
+              :class="cn(
+                  'inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-full text-xs sm:text-xs font-semibold transition whitespace-nowrap',
                   showAiHud ? 'bg-white text-[#1D1D1F] shadow-sm' : 'text-white/85 hover:bg-white/15',
                 )
               "
@@ -687,7 +623,7 @@ onUnmounted(() => {
 
             <button
               type="button"
-              class="inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-full text-[11px] sm:text-xs font-semibold text-white/85 hover:bg-white/15 transition-colors whitespace-nowrap"
+              class="inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-full text-xs sm:text-xs font-semibold text-white/85 hover:bg-white/15 transition-colors whitespace-nowrap"
               @click="captureSnapshot"
             >
               <Camera class="w-3.5 h-3.5" />
@@ -696,7 +632,7 @@ onUnmounted(() => {
 
             <button
               type="button"
-              class="inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-full text-[11px] sm:text-xs font-semibold text-white/85 hover:bg-white/15 transition-colors whitespace-nowrap"
+              class="inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-full text-xs sm:text-xs font-semibold text-white/85 hover:bg-white/15 transition-colors whitespace-nowrap"
               @click="toggleFullscreen"
             >
               <Minimize2 v-if="isFullscreen" class="w-3.5 h-3.5" />

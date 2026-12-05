@@ -1441,7 +1441,7 @@ onBeforeUnmount(() => {
     >
       <div
         v-if="hoveredInfo && !hideInternalTooltip"
-        class="pointer-events-none absolute top-3.5 left-1/2 -translate-x-1/2 z-20 apple-pill !py-1.5 !px-3.5 text-[11px] whitespace-nowrap"
+        class="pointer-events-none absolute top-3.5 left-1/2 -translate-x-1/2 z-20 apple-pill !py-1.5 !px-3.5 text-xs whitespace-nowrap"
       >
         <span
           class="w-1.5 h-1.5 rounded-full"

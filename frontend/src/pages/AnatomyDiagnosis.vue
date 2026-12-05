@@ -391,6 +391,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="fixed inset-0 z-[80] bg-[#0A0C10] text-[#E2E8F0] overflow-hidden select-none font-sans">
+    <h1 class="sr-only">两头乌全屏 3D 解剖诊断</h1>
     <!-- 顶部 2px 极细冷银灰滚轮进度线 (致敬 Prägen Hätlen 顶边微进度尺) -->
     <div class="fixed top-0 left-0 right-0 h-[2px] z-50 bg-white/[0.04]">
       <div
@@ -595,10 +596,10 @@ onBeforeUnmount(() => {
 
         <!-- 点击或告警时轻盈浮现的单行极简遥测读数 -->
         <Transition
-          enter-active-class="transition-all duration-300 ease-out"
+          enter-active-class="transition duration-300 ease-out"
           enter-from-class="opacity-0 translate-y-1"
           enter-to-class="opacity-100 translate-y-0"
-          leave-active-class="transition-all duration-150 ease-in"
+          leave-active-class="transition duration-150 ease-in"
           leave-from-class="opacity-100"
           leave-to-class="opacity-0"
         >
@@ -646,7 +647,7 @@ onBeforeUnmount(() => {
 
     <!-- 超宽桌面 (xl+) 左下角极简浮动章节微标 -->
     <div
-      class="pointer-events-none fixed left-10 2xl:left-12 bottom-9 z-20 hidden xl:flex items-center gap-4 text-[10px] font-mono tracking-[0.22em] text-slate-500 uppercase transition-transform duration-200"
+      class="pointer-events-none fixed left-12 bottom-9 z-20 hidden 2xl:flex items-center gap-4 text-xs font-mono tracking-[0.16em] text-slate-400 transition-transform duration-200"
       :style="{ transform: `translateY(${(-scrollVelocity * 1.1).toFixed(1)}px)` }"
     >
       <span class="text-slate-300">[{{ activeChapterMeta.index }}]</span>
@@ -657,23 +658,23 @@ onBeforeUnmount(() => {
         class="pointer-events-auto hover:text-white transition-colors"
         @click="skinGhostVisible = !skinGhostVisible"
       >
-        {{ skinGhostVisible ? 'HIDE CONTOUR' : 'SHOW CONTOUR' }}
+        {{ skinGhostVisible ? '隐藏表皮' : '显示表皮' }}
       </button>
     </div>
 
     <!-- 超宽桌面 (xl+) 右下角极简无框病猪个体刻度切换 -->
-    <div class="fixed right-10 2xl:right-12 bottom-9 z-20 hidden xl:flex items-center gap-4 2xl:gap-5 text-[10px] font-mono tracking-[0.14em]">
+    <div class="fixed right-12 bottom-9 z-20 hidden 2xl:flex items-center gap-5 text-xs font-mono tracking-[0.1em]">
       <button
         v-for="item in CASES"
         :key="item.pigId"
         type="button"
-        class="transition-all pb-0.5 border-b whitespace-nowrap"
+        class="transition pb-0.5 border-b whitespace-nowrap"
         :class="
           activeCaseId === item.pigId
             ? item.alertOrgans.length
               ? 'text-rose-300 border-rose-400'
               : 'text-white border-white'
-            : 'text-slate-500 border-transparent hover:text-slate-300'
+            : 'text-slate-400 border-transparent hover:text-white'
         "
         @click="selectCase(item.pigId)"
       >
@@ -684,18 +685,18 @@ onBeforeUnmount(() => {
     <!-- 底部正中：Prägen Hätlen 冷银雾白行动舱（< xl 自动整合病猪刻度与表皮开关，彻底杜绝平板/手机碰撞！） -->
     <div class="fixed bottom-4 sm:bottom-6 inset-x-3 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 z-30 flex flex-col items-center gap-2 sm:gap-2.5">
       <!-- 平板与手机 (< xl) 居中病猪个体切换微标 -->
-      <div class="flex xl:hidden items-center justify-center gap-3 sm:gap-5 max-w-full overflow-x-auto no-scrollbar px-2 text-[10px] font-mono tracking-[0.12em]">
+      <div class="flex 2xl:hidden items-center justify-start sm:justify-center gap-4 sm:gap-5 w-full max-w-full overflow-x-auto no-scrollbar px-3 text-xs font-mono tracking-[0.08em]">
         <button
           v-for="item in CASES"
           :key="`compact-${item.pigId}`"
           type="button"
-          class="transition-all pb-0.5 border-b shrink-0 whitespace-nowrap"
+          class="transition pb-0.5 border-b shrink-0 whitespace-nowrap"
           :class="
             activeCaseId === item.pigId
               ? item.alertOrgans.length
                 ? 'text-rose-300 border-rose-400'
                 : 'text-white border-white'
-              : 'text-slate-500 border-transparent hover:text-slate-300'
+              : 'text-slate-400 border-transparent hover:text-white'
           "
           @click="selectCase(item.pigId)"
         >
@@ -703,48 +704,49 @@ onBeforeUnmount(() => {
         </button>
       </div>
 
-      <div class="flex flex-wrap items-center justify-center gap-3 sm:gap-4 text-[10px] font-mono tracking-[0.18em] text-slate-500">
+      <div class="flex flex-wrap items-center justify-center gap-1 sm:gap-1.5 text-xs font-mono tracking-[0.12em] text-slate-300 p-1 rounded-full bg-white/[0.06]">
         <button
           type="button"
-          :class="smoothScroll < 0.24 ? 'text-white' : 'hover:text-slate-300'"
+          class="px-3 py-1 rounded-full transition-colors"
+          :class="smoothScroll < 0.24 ? 'bg-white text-[#0A0C10] font-semibold' : 'hover:text-white'"
           @click="jumpToScrollStage(0)"
         >
           活体
         </button>
-        <span>/</span>
         <button
           type="button"
-          :class="smoothScroll >= 0.24 && smoothScroll < 0.58 ? 'text-white' : 'hover:text-slate-300'"
+          class="px-3 py-1 rounded-full transition-colors"
+          :class="smoothScroll >= 0.24 && smoothScroll < 0.58 ? 'bg-white text-[#0A0C10] font-semibold' : 'hover:text-white'"
           @click="jumpToScrollStage(0.4)"
         >
           透视
         </button>
-        <span>/</span>
         <button
           type="button"
-          :class="smoothScroll >= 0.58 ? 'text-white' : 'hover:text-slate-300'"
+          class="px-3 py-1 rounded-full transition-colors"
+          :class="smoothScroll >= 0.58 ? 'bg-white text-[#0A0C10] font-semibold' : 'hover:text-white'"
           @click="jumpToScrollStage(0.92)"
         >
           机芯爆炸
         </button>
         <template v-if="true">
-          <span class="hidden sm:inline xl:hidden text-white/15">|</span>
+          <span class="hidden sm:inline 2xl:hidden w-px h-4 bg-white/20 mx-1"></span>
           <button
             type="button"
-            class="hidden sm:inline xl:hidden text-slate-400 hover:text-white transition-colors"
+            class="hidden sm:inline px-3 py-1 rounded-full 2xl:hidden text-slate-300 hover:text-white transition-colors"
             @click="skinGhostVisible = !skinGhostVisible"
           >
-            {{ skinGhostVisible ? 'HIDE CONTOUR' : 'SHOW CONTOUR' }}
+            {{ skinGhostVisible ? '隐藏表皮' : '显示表皮' }}
           </button>
         </template>
       </div>
 
       <button
         type="button"
-        class="px-6 sm:px-9 py-2.5 sm:py-3 bg-[#CBD5E1] hover:bg-white text-[#0A0C10] text-[10px] sm:text-[11px] font-mono font-semibold tracking-[0.2em] sm:tracking-[0.22em] uppercase rounded-[3px] transition-all duration-300 hover:tracking-[0.25em] whitespace-nowrap"
+        class="px-6 sm:px-9 py-2.5 sm:py-3 bg-[#CBD5E1] hover:bg-white text-[#0A0C10] text-[10px] sm:text-[11px] font-mono font-semibold tracking-[0.2em] sm:tracking-[0.22em] uppercase rounded-[3px] transition duration-300 hover:tracking-[0.25em] whitespace-nowrap"
         @click="dispatchToPigBot"
       >
-        DIAGNOSE {{ activeCase.pigId }} · 临床推演
+        诊断 {{ activeCase.pigId }}
       </button>
     </div>
   </div>

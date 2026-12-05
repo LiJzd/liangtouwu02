@@ -40,6 +40,14 @@ const currentUser = computed(() => {
   }
 });
 
+const roleLabel = computed(() => {
+  const role = (currentUser.value?.role || '').toUpperCase();
+  if (role === 'ADMIN') return '管理员';
+  if (role === 'FARMER') return '养殖户';
+  if (role === 'TECHNICIAN') return '技术员';
+  return '访客';
+});
+
 const navItems = [
   { id: 'dashboard', label: '空间总览', icon: LayoutGrid, path: '/dashboard' },
   { id: 'anatomy', label: '全息解剖', icon: ScanEye, path: '/anatomy' },
@@ -122,14 +130,9 @@ onBeforeUnmount(() => {
           @click="handleNavigate('/dashboard')"
         >
           <div class="w-8 h-8 rounded-full bg-white shadow-sm p-1 flex items-center justify-center shrink-0">
-            <img alt="掌上明猪" class="w-full h-full object-contain" src="/logo.png" />
+            <img alt="" class="w-full h-full object-contain" src="/logo.png" />
           </div>
-          <div class="text-left leading-tight">
-            <span class="text-xs font-bold text-[#1D1D1F] tracking-tight block">两头乌 · 掌上明猪</span>
-            <span class="text-[9px] font-mono text-[#6E6E73] uppercase tracking-widest block">
-              3D Digital Twin
-            </span>
-          </div>
+          <span class="text-[15px] font-bold text-[#1D1D1F] tracking-[-0.02em] whitespace-nowrap">掌上明猪</span>
         </button>
 
         <!-- 中央主岛：8 大模块胶囊轨道（宽屏桌面端） -->
@@ -141,9 +144,8 @@ onBeforeUnmount(() => {
             v-for="item in navItems"
             :key="item.id"
             type="button"
-            :class="
-              cn(
-                'relative flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold transition-all duration-300 ease-apple-spring',
+            :class="cn(
+                'relative flex items-center gap-1.5 px-3 2xl:px-4 py-2 rounded-full text-[13px] font-semibold whitespace-nowrap transition duration-200 ease-apple-spring',
                 isItemActive(item.path)
                   ? item.ai
                     ? 'bg-gradient-to-r from-emerald-600 to-teal-500 text-white shadow-md shadow-emerald-500/25'
@@ -164,18 +166,17 @@ onBeforeUnmount(() => {
           <!-- SSE 链路呼吸胶囊 -->
           <button
             type="button"
-            class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/70 hover:bg-white text-[11px] font-medium text-[#1D1D1F] transition-colors"
+            class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/70 hover:bg-white text-xs font-medium text-[#1D1D1F] transition-colors"
             title="点击切换语音合成引擎"
             @click="toggleTTS"
           >
             <span
-              :class="[
-                'w-2 h-2 rounded-full',
+              :class="[ 'w-2 h-2 rounded-full',
                 alertVoiceState.connected ? 'bg-[#34C759] pulse-indicator' : 'bg-[#FF9F0A] animate-pulse',
               ]"
             ></span>
             <Volume2 :class="['w-3 h-3', alertVoiceState.speaking ? 'text-emerald-600 animate-bounce' : 'text-[#6E6E73]']" />
-            <span class="hidden xl:inline">
+            <span class="hidden 2xl:inline">
               {{ alertVoiceState.useBrowserTTS ? '原生语音' : '讯飞引擎' }}
             </span>
           </button>
@@ -197,13 +198,13 @@ onBeforeUnmount(() => {
           <!-- 登录用户头像与退出 -->
           <template v-if="currentUser">
             <div class="hidden sm:flex items-center gap-2 pl-1 pr-1">
-              <div class="w-7 h-7 rounded-full bg-[#1D1D1F] text-white flex items-center justify-center text-[11px] font-bold uppercase">
+              <div class="w-7 h-7 rounded-full bg-[#1D1D1F] text-white flex items-center justify-center text-xs font-bold ">
                 {{ (currentUser.username || 'U').slice(0, 1) }}
               </div>
-              <div class="hidden md:flex flex-col leading-none text-left">
-                <span class="text-[11px] font-bold text-[#1D1D1F]">{{ currentUser.username }}</span>
-                <span class="text-[9px] font-mono text-[#6E6E73] uppercase mt-0.5">
-                  {{ currentUser.role || 'ADMIN' }}
+              <div class="hidden md:flex xl:hidden 2xl:flex flex-col leading-none text-left">
+                <span class="text-xs font-bold text-[#1D1D1F]">{{ currentUser.username }}</span>
+                <span class="text-xs tabular-nums text-[#6E6E73] mt-0.5">
+                  {{ roleLabel }}
                 </span>
               </div>
             </div>
@@ -265,12 +266,12 @@ onBeforeUnmount(() => {
         >
           <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-black/[0.06] px-1">
             <div v-if="currentUser" class="flex items-center gap-2 min-w-0">
-              <div class="w-7 h-7 rounded-full bg-[#1D1D1F] text-white flex items-center justify-center text-[11px] font-bold uppercase shrink-0">
+              <div class="w-7 h-7 rounded-full bg-[#1D1D1F] text-white flex items-center justify-center text-xs font-bold shrink-0">
                 {{ (currentUser.username || 'U').slice(0, 1) }}
               </div>
               <div class="leading-tight truncate">
                 <span class="text-xs font-bold text-[#1D1D1F] block truncate">{{ currentUser.username }}</span>
-                <span class="text-[10px] font-mono text-[#6E6E73] uppercase">{{ currentUser.role || 'ADMIN' }}</span>
+                <span class="text-xs text-[#6E6E73]">{{ roleLabel }}</span>
               </div>
             </div>
 
@@ -280,8 +281,7 @@ onBeforeUnmount(() => {
               @click="toggleTTS"
             >
               <span
-                :class="[
-                  'w-2 h-2 rounded-full',
+                :class="[ 'w-2 h-2 rounded-full',
                   alertVoiceState.connected ? 'bg-[#34C759]' : 'bg-[#FF9F0A]',
                 ]"
               ></span>
@@ -295,9 +295,8 @@ onBeforeUnmount(() => {
               v-for="item in navItems"
               :key="item.id"
               type="button"
-              :class="
-                cn(
-                  'flex items-center gap-2 px-3.5 py-2.5 rounded-2xl text-xs font-semibold transition-all text-left',
+              :class="cn(
+                  'flex items-center gap-2 px-3.5 py-2.5 rounded-2xl text-xs font-semibold transition text-left',
                   isItemActive(item.path)
                     ? 'bg-[#1D1D1F] text-white shadow-sm'
                     : 'bg-white/60 text-[#1D1D1F] hover:bg-white',

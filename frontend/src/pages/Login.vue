@@ -98,32 +98,15 @@ async function handleSubmit() {
 
 <template>
   <div class="relative min-h-[100dvh] w-full overflow-hidden flex flex-col justify-between px-4 sm:px-8 lg:px-12 py-6">
-    <!-- Z 轴底层巨型建筑感空心描边水印大字（Awwwards 12:1 极端字号比） -->
-    <div
-      aria-hidden="true"
-      class="pointer-events-none select-none fixed inset-x-0 top-1/2 -translate-y-1/2 flex flex-col items-center justify-center z-0 overflow-hidden"
-    >
-      <span class="awwwards-watermark text-[15vw] whitespace-nowrap">TWO-END BLACK</span>
-      <span class="awwwards-watermark text-[11vw] whitespace-nowrap -mt-4">ANATOMY TWIN</span>
-    </div>
-
     <!-- 顶栏：悬浮品牌铭牌与叙事章节标尺 -->
     <header class="relative z-20 flex items-center justify-between">
-      <div class="apple-pill !py-1.5 !pl-2 !pr-4">
-        <div class="w-7 h-7 rounded-full bg-white p-1 shadow-sm flex items-center justify-center">
-          <img alt="掌上明猪" class="w-full h-full object-contain" src="/logo.png" />
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-full bg-white p-1 shadow-sm flex items-center justify-center">
+          <img alt="" class="w-full h-full object-contain" src="/logo.png" />
         </div>
-        <span class="text-xs font-bold text-[#1D1D1F] tracking-tight">掌上明猪 · 金华两头乌</span>
+        <span class="text-[17px] font-bold text-[#1D1D1F] tracking-[-0.02em]">掌上明猪</span>
       </div>
 
-      <div class="hidden md:flex items-center gap-3">
-        <span class="awwwards-label">ACT 00 / BIOLOGICAL DIGITAL TWIN</span>
-        <span class="w-10 h-px bg-slate-900/15"></span>
-        <span class="apple-pill !py-1 !px-3 text-[11px] text-emerald-700">
-          <span class="w-2 h-2 rounded-full bg-[#34C759] pulse-indicator"></span>
-          3D 解剖引擎实时在线
-        </span>
-      </div>
     </header>
 
     <!-- 核心双翼空间舞台：左侧 3D 两头乌爆炸拆解与标红交互展台 + 右侧苹果液态玻璃登录舱 -->
@@ -133,13 +116,10 @@ async function handleSubmit() {
         <!-- 左上标题叙事与悬浮部位生理气泡 -->
         <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4 z-20 pointer-events-none">
           <div class="max-w-md space-y-2">
-            <p class="awwwards-label text-emerald-700">JINHUA SOVEREIGN BREED · 乌头乌尾雪白身</p>
-            <h1 class="awwwards-display text-3xl sm:text-5xl text-[#1D1D1F]">
-              一眼洞穿每一寸<br />
-              <span class="bg-gradient-to-r from-[#1D1D1F] via-emerald-700 to-teal-600 bg-clip-text text-transparent">
-                生命体征与病灶。
-              </span>
+            <h1 class="awwwards-display text-[clamp(2.25rem,1.6rem+2.6vw,3.75rem)] text-[#1D1D1F]">
+              每一头两头乌的健康，一眼看清
             </h1>
+            <p class="page-subtitle !mt-3">体温、呼吸、步态异常会直接标在 3D 模型的对应部位上。</p>
           </div>
 
           <!-- 当前锁定部位的 Apple 液态玻璃浮动诊断气泡卡 -->
@@ -148,13 +128,10 @@ async function handleSubmit() {
             class="pointer-events-auto apple-glass p-4 w-full sm:w-64 shrink-0 space-y-2"
           >
             <div class="flex items-center justify-between">
-              <span class="text-[10px] font-mono font-bold uppercase tracking-wider text-[#6E6E73]">
-                {{ currentPartMeta.enName }}
-              </span>
+              <span class="section-note font-semibold">当前部位</span>
               <span
-                class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold"
-                :class="
-                  alertParts.includes(currentPartMeta.id)
+                class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold"
+                :class="alertParts.includes(currentPartMeta.id)
                     ? 'bg-[#FF3B30]/15 text-[#FF3B30]'
                     : 'bg-emerald-500/15 text-emerald-700'
                 "
@@ -169,9 +146,9 @@ async function handleSubmit() {
 
             <h3 class="text-sm font-bold text-[#1D1D1F]">{{ currentPartMeta.name }}</h3>
             <div class="flex items-baseline justify-between pt-1 border-t border-black/5">
-              <span class="text-[11px] text-[#6E6E73]">{{ currentPartMeta.metricLabel }}</span>
+              <span class="text-xs text-[#6E6E73]">{{ currentPartMeta.metricLabel }}</span>
               <span
-                class="text-base font-bold font-mono tabular-nums"
+                class="text-base font-bold tabular-nums"
                 :class="alertParts.includes(currentPartMeta.id) ? 'text-[#FF3B30]' : 'text-[#1D1D1F]'"
               >
                 {{
@@ -185,7 +162,7 @@ async function handleSubmit() {
                 }}
               </span>
             </div>
-            <p class="text-[11px] text-[#6E6E73] leading-relaxed">
+            <p class="text-xs text-[#6E6E73] leading-relaxed">
               {{ currentPartMeta.desc }}
             </p>
           </div>
@@ -201,8 +178,8 @@ async function handleSubmit() {
             :alert-parts="alertParts"
             @select-part="handlePartClick"
           />
-          <span class="pointer-events-none absolute top-3.5 left-4 px-3 py-1 rounded-full bg-white/[0.06] border border-white/10 text-[10px] font-mono tracking-[0.2em] text-slate-300 uppercase">
-            DRAG TO INSPECT · Z-PIG 159 BONES
+          <span class="pointer-events-none absolute top-3.5 left-4 text-sm text-slate-300">
+            拖动旋转，点击部位查看详情
           </span>
         </div>
 
@@ -211,9 +188,8 @@ async function handleSubmit() {
           <div class="apple-glass !rounded-full p-1 inline-flex items-center gap-1">
             <button
               type="button"
-              :class="
-                cn(
-                  'px-3 py-1.5 rounded-full text-[11px] font-bold transition-all inline-flex items-center gap-1',
+              :class="cn(
+                  'px-3 py-1.5 rounded-full text-xs font-bold transition inline-flex items-center gap-1',
                   explodeLevel === 0
                     ? 'bg-[#1D1D1F] text-white shadow-sm'
                     : 'text-[#515154] hover:text-[#1D1D1F]',
@@ -225,9 +201,8 @@ async function handleSubmit() {
             </button>
             <button
               type="button"
-              :class="
-                cn(
-                  'px-3 py-1.5 rounded-full text-[11px] font-bold transition-all inline-flex items-center gap-1',
+              :class="cn(
+                  'px-3 py-1.5 rounded-full text-xs font-bold transition inline-flex items-center gap-1',
                   explodeLevel > 0 && explodeLevel < 0.6
                     ? 'bg-[#1D1D1F] text-white shadow-sm'
                     : 'text-[#515154] hover:text-[#1D1D1F]',
@@ -239,9 +214,8 @@ async function handleSubmit() {
             </button>
             <button
               type="button"
-              :class="
-                cn(
-                  'px-3 py-1.5 rounded-full text-[11px] font-bold transition-all inline-flex items-center gap-1',
+              :class="cn(
+                  'px-3 py-1.5 rounded-full text-xs font-bold transition inline-flex items-center gap-1',
                   explodeLevel >= 0.6
                     ? 'bg-[#1D1D1F] text-white shadow-sm'
                     : 'text-[#515154] hover:text-[#1D1D1F]',
@@ -257,9 +231,8 @@ async function handleSubmit() {
           <div class="apple-glass !rounded-full p-1 flex flex-wrap items-center gap-1">
             <button
               type="button"
-              :class="
-                cn(
-                  'px-3 py-1.5 rounded-full text-[11px] font-semibold transition-all',
+              :class="cn(
+                  'px-3 py-1.5 rounded-full text-xs font-semibold transition',
                   activeDemoAlert === 'fever'
                     ? 'bg-[#FF3B30] text-white shadow-sm'
                     : 'text-[#515154] hover:text-[#1D1D1F]',
@@ -271,9 +244,8 @@ async function handleSubmit() {
             </button>
             <button
               type="button"
-              :class="
-                cn(
-                  'px-3 py-1.5 rounded-full text-[11px] font-semibold transition-all',
+              :class="cn(
+                  'px-3 py-1.5 rounded-full text-xs font-semibold transition',
                   activeDemoAlert === 'limp'
                     ? 'bg-[#FF3B30] text-white shadow-sm'
                     : 'text-[#515154] hover:text-[#1D1D1F]',
@@ -285,9 +257,8 @@ async function handleSubmit() {
             </button>
             <button
               type="button"
-              :class="
-                cn(
-                  'px-3 py-1.5 rounded-full text-[11px] font-semibold transition-all',
+              :class="cn(
+                  'px-3 py-1.5 rounded-full text-xs font-semibold transition',
                   activeDemoAlert === 'thorax'
                     ? 'bg-[#FF3B30] text-white shadow-sm'
                     : 'text-[#515154] hover:text-[#1D1D1F]',
@@ -299,9 +270,8 @@ async function handleSubmit() {
             </button>
             <button
               type="button"
-              :class="
-                cn(
-                  'px-3 py-1.5 rounded-full text-[11px] font-semibold transition-all',
+              :class="cn(
+                  'px-3 py-1.5 rounded-full text-xs font-semibold transition',
                   activeDemoAlert === 'healthy'
                     ? 'bg-[#34C759] text-white shadow-sm'
                     : 'text-[#515154] hover:text-[#1D1D1F]',
@@ -322,31 +292,27 @@ async function handleSubmit() {
           class="w-full max-w-[420px] apple-glass !rounded-[34px] p-8 sm:p-10 space-y-7 relative z-20"
         >
           <div class="space-y-2">
-            <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-700 text-[11px] font-semibold">
-              <Sparkles class="w-3 h-3" />
-              <span>Spatial Command Access</span>
-            </div>
-            <h2 class="text-2xl sm:text-3xl font-bold text-[#1D1D1F] tracking-tight">
-              进入智慧牧场中枢
+            <h2 class="text-[1.75rem] font-bold text-[#1D1D1F] tracking-[-0.03em] leading-tight">
+              登录牧场
             </h2>
-            <p class="text-xs text-[#6E6E73] leading-relaxed">
-              验证作业身份后即可接管全场 14,502 头两头乌实时遥测、猪舍沙盘与驻场兽医 AI
+            <p class="section-note">
+              使用牧场分配的账号登录，查看实时监测、设备控制和 AI 兽医建议。
             </p>
           </div>
 
           <form class="space-y-4" @submit.prevent="handleSubmit">
             <div class="space-y-1.5">
-              <label class="block text-xs font-semibold text-[#1D1D1F] pl-1" for="login-username">
+              <label class="block text-sm font-semibold text-[#1D1D1F] pl-1" for="login-username">
                 账号
               </label>
               <div class="relative">
-                <User class="w-4 h-4 text-[#86868B] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <User class="w-4 h-4 text-[#6E6E73] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   id="login-username"
                   v-model="username"
                   autocomplete="username"
-                  placeholder="输入牧场作业账号"
-                  class="w-full pl-11 pr-4 py-3.5 rounded-2xl bg-white/80 hover:bg-white focus:bg-white border border-black/[0.08] focus:border-emerald-500 text-sm text-[#1D1D1F] placeholder:text-[#86868B] outline-none focus:ring-4 focus:ring-emerald-500/15 transition-all shadow-inner"
+                  placeholder="请输入账号"
+                  class="w-full pl-11 pr-4 py-3.5 rounded-2xl bg-white/80 hover:bg-white focus:bg-white border border-black/[0.08] focus:border-emerald-500 text-sm text-[#1D1D1F] placeholder:text-[#6E6E73] outline-none focus:ring-4 focus:ring-emerald-500/15 transition shadow-inner"
                   name="username"
                   type="text"
                 />
@@ -354,17 +320,17 @@ async function handleSubmit() {
             </div>
 
             <div class="space-y-1.5">
-              <label class="block text-xs font-semibold text-[#1D1D1F] pl-1" for="login-password">
+              <label class="block text-sm font-semibold text-[#1D1D1F] pl-1" for="login-password">
                 口令
               </label>
               <div class="relative">
-                <Lock class="w-4 h-4 text-[#86868B] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Lock class="w-4 h-4 text-[#6E6E73] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   id="login-password"
                   v-model="password"
                   autocomplete="current-password"
-                  placeholder="输入安全访问口令"
-                  class="w-full pl-11 pr-4 py-3.5 rounded-2xl bg-white/80 hover:bg-white focus:bg-white border border-black/[0.08] focus:border-emerald-500 text-sm text-[#1D1D1F] placeholder:text-[#86868B] outline-none focus:ring-4 focus:ring-emerald-500/15 transition-all shadow-inner"
+                  placeholder="请输入口令"
+                  class="w-full pl-11 pr-4 py-3.5 rounded-2xl bg-white/80 hover:bg-white focus:bg-white border border-black/[0.08] focus:border-emerald-500 text-sm text-[#1D1D1F] placeholder:text-[#6E6E73] outline-none focus:ring-4 focus:ring-emerald-500/15 transition shadow-inner"
                   name="password"
                   type="password"
                 />
@@ -374,7 +340,7 @@ async function handleSubmit() {
             <!-- 无障碍错误播报胶囊 -->
             <div
               v-if="errorMessage"
-              class="flex items-start gap-2.5 rounded-2xl bg-[#FF3B30]/10 border border-[#FF3B30]/25 px-4 py-3 text-[#D70015] text-xs font-semibold"
+              class="flex items-start gap-2.5 rounded-2xl bg-[#FF3B30]/10 border border-[#FF3B30]/25 px-4 py-3 text-[#D70015] text-sm font-semibold"
               role="alert"
             >
               <AlertCircle class="w-4 h-4 shrink-0 mt-0.5 text-[#FF3B30]" />
@@ -395,24 +361,16 @@ async function handleSubmit() {
             </div>
           </form>
 
-          <div class="pt-4 border-t border-black/[0.06] flex items-center justify-between text-[11px] text-[#6E6E73]">
-            <span class="inline-flex items-center gap-1.5">
-              <ScanEye class="w-3.5 h-3.5 text-emerald-600" />
-              360° 拖拽猪身或点击部位体验
-            </span>
-            <span class="inline-flex items-center gap-1">
-              <Activity class="w-3.5 h-3.5 text-emerald-600" />
-              JWT 零信任续期
-            </span>
-          </div>
+          <p class="pt-4 border-t border-black/[0.06] section-note inline-flex items-center gap-1.5">
+            <ScanEye class="w-4 h-4 text-[#047857]" />
+            登录前可先在左侧拖动 3D 模型体验
+          </p>
         </div>
       </main>
     </div>
 
-    <!-- 底部极简画廊标尺 -->
-    <footer class="relative z-20 flex items-center justify-between text-[11px] text-[#6E6E73]">
-      <span>JINHUA TWO-END BLACK PIG · SMART AGRICULTURE</span>
-      <span class="font-mono hidden sm:inline">INTERACTIVE 3D ANATOMY · LIQUID GLASS UI</span>
+    <footer class="relative z-20 section-note">
+      金华两头乌智慧养殖平台
     </footer>
   </div>
 </template>

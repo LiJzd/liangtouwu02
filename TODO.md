@@ -16,6 +16,13 @@
 - [x] **M9: 打造独立全屏沉浸式 3D 解剖与病理诊断专页 (`/anatomy`) + 重制 CC0 写实两头乌与 Z-Anatomy (`Z-PIG`) 159 块真猪骨骼及 9 大脏器血管层析系统** (`AnatomyDiagnosis.vue`, `AnatomyPig3D.vue` v3.0, 58/58 单测全通)
 - [x] **M10: 对标 Prägen Hätlen 瑞士高定腕表官网升级极简留白滚轮机芯爆炸、弹簧阻尼浮动 `1px` 引线微字、三维骨缝体素 AO PBR 材质与工业建筑级 3D 智慧猪舍沙盘** (`AnatomyDiagnosis.vue` v4.0, `AnatomyPig3D.vue` v4.0, `SmartBarn3DStage.vue` v4.0, 58/58 单测全通)
 - [x] **M11: 全站细节闭环精修（PigBOT 临床会诊与黑曜石 ReAct 双保险引擎、气泡间距修复、全子页深空 3D 舞台统一、监控 AI 遥测 HUD、AI 服务本地无 MySQL 容错启动）** (`PigBot.vue`, `Alerts.vue`, `GrowthCurve.vue`, `Monitor.vue`, `Login.vue`, `ai-service/main.py`)
+- [x] **M12: 第一轮验收缺陷修复（认证流 SSE/MJPEG、巡检接口、租户隔离、8 个页面交互）**
+- [x] **M13: 按 gemini-frontend-design 技能完成全站质感优化（设计令牌、三档字号、去装饰、对比度、动效规范）**
+- [ ] **安全加固（第二轮审计 P0）**: AI 服务 `require_identity` 中间件真实验签；修复 `social_gateway/controller.py` 的 `trace_id` 先用后赋与 `file_to_text` 参数；临时文件清理
+  - 验收：伪造 Bearer 访问 `/api/v1/iot/device/control` 返回 401；语音问诊可正常转写
+- [ ] **告警租户隔离与 RBAC（P1）**: `alert` 表加 `tenant_id`（迁移脚本留档）、SSE 按租户分发、`DELETE /alerts/{id}` 与 `POST /alerts` 限管理员
+- [ ] **服务间认证（P1）**: 定时简报、生长曲线、告警仿真调用 AI 服务时携带服务账号 JWT
+- [ ] **前端（P2）**: AnatomyPig3D 加载期间卸载的 WebGL 资源释放；3D 入场动画起始偏左
 
 ### 中优先级 (P1)
 - [x] 配置前端 Vite `manualChunks` 拆分 Three.js 与 ECharts 独立异步 Chunk（主业务包由 2.15MB 降至 209KB）

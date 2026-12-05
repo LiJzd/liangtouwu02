@@ -44,6 +44,75 @@ const stats = ref({
 
 const liveAlertHeadline = ref<{ title: string; desc: string; time: string } | null>(null);
 
+const kpiCells = computed(() => [
+  {
+    label: '当日死亡率',
+    value: stats.value.mortality,
+    note: '目标不高于 0.8%',
+    icon: Activity,
+    color: '#047857',
+    trend: '',
+    trendUp: false,
+    trendGood: true,
+    path: 'M 0,25 Q 15,23 25,22 T 45,26 T 65,16 T 85,18 T 100,19',
+  },
+  {
+    label: '平均体重',
+    value: stats.value.avgWeight,
+    note: '核心监测群 100 头均值',
+    icon: Scale,
+    color: '#0071E3',
+    trend: '5.0%',
+    trendUp: true,
+    trendGood: true,
+    path: 'M 0,27 Q 15,25 25,23 T 45,18 T 65,13 T 85,9 T 100,5',
+  },
+  {
+    label: '料肉比',
+    value: stats.value.feedRatio,
+    note: '处于育肥期理想区间',
+    icon: Utensils,
+    color: '#0D9488',
+    trend: '',
+    trendUp: false,
+    trendGood: true,
+    path: 'M 0,15 Q 15,16 30,15 T 55,14 T 80,16 T 100,15',
+  },
+  {
+    label: '日供料总量',
+    value: stats.value.dailyFeed,
+    note: '按体重自动配比下料',
+    icon: Package,
+    color: '#C2410C',
+    trend: '',
+    trendUp: false,
+    trendGood: true,
+    path: 'M 0,22 Q 15,23 30,20 T 55,23 T 80,18 T 100,20',
+  },
+  {
+    label: '日饮水总量',
+    value: stats.value.dailyWater,
+    note: '较昨日略有下降，属正常波动',
+    icon: Droplets,
+    color: '#0284C7',
+    trend: '1.2%',
+    trendUp: false,
+    trendGood: true,
+    path: 'M 0,12 Q 15,14 30,10 T 55,15 T 80,11 T 100,13',
+  },
+  {
+    label: '设备在线率',
+    value: stats.value.deviceOnline,
+    note: '9 个节点待巡检',
+    icon: Radio,
+    color: '#1D1D1F',
+    trend: '',
+    trendUp: false,
+    trendGood: false,
+    path: 'M 0,5 Q 15,6 30,5 T 55,6 T 80,13 T 100,4',
+  },
+]);
+
 // 3D 两头乌解剖拆解连续滑块 (0 ~ 100) 与异常病灶映射联动（默认展示高对比度 X光水晶透视内脏态）
 const explodeSlider = ref(28);
 const selectedPart = ref<PigPartId>('head');
@@ -280,47 +349,32 @@ function initMultiGasChart(el: HTMLElement) {
          ACT 01 · 3D 两头乌部位爆炸拆解与病灶标红交互叙事主舞台
          ========================================================= -->
     <section class="relative pt-2">
-      <!-- 背景穿插巨型空间水印字（移动端自动隐去防重叠） -->
-      <div
-        aria-hidden="true"
-        class="pointer-events-none select-none absolute -top-2 inset-x-0 hidden sm:flex justify-center overflow-hidden z-0"
-      >
-        <span class="awwwards-watermark text-[11vw] whitespace-nowrap">{{ stats.count }} HEADS</span>
-      </div>
-
-      <!-- 章节序言头 -->
-      <div class="relative z-10 flex flex-col md:flex-row md:items-end justify-between gap-4 mb-5">
+      <!-- 页面标题区：直接以 h1 起笔 -->
+      <div class="relative z-10 page-header mb-6">
         <div>
-          <span class="awwwards-label text-emerald-700 block mb-1.5">
-            ACT 01 · ANATOMICAL TELEMETRY & PATHOLOGY LOCK
-          </span>
-          <h1 class="awwwards-display text-2xl sm:text-4xl lg:text-5xl text-[#1D1D1F]">
-            金华两头乌 · 空间数字孪生
-          </h1>
+          <h1 class="page-title">两头乌牧场今日总览</h1>
+          <p class="page-subtitle">
+            在栏 {{ stats.count }} 头，{{ abnormalFocusList.length }} 头需要关注。点选关注个体，3D 模型会同步标出病灶部位。
+          </p>
         </div>
 
         <div class="flex flex-wrap items-center gap-2.5">
-          <div class="apple-pill">
-            <span class="w-2 h-2 rounded-full bg-[#34C759] pulse-indicator"></span>
-            <span class="text-[#1D1D1F]">实时数据流：<strong class="text-emerald-700">同步稳定</strong></span>
-          </div>
           <button
-            v-magnetic="6"
             type="button"
-            class="apple-btn-primary !py-2 !px-4 !text-xs"
-            @click="router.push('/anatomy')"
+            class="apple-pill"
+            @click="router.push('/pig-bot')"
           >
-            <Layers class="w-3.5 h-3.5" />
-            <span>全屏 3D 解剖诊断舱</span>
+            <Sparkles class="w-3.5 h-3.5 text-emerald-700" />
+            <span>咨询 PigBOT</span>
           </button>
           <button
             v-magnetic="6"
             type="button"
-            class="apple-btn-emerald !py-2 !px-4 !text-xs"
-            @click="router.push('/pig-bot')"
+            class="apple-btn-primary !py-2.5 !px-5"
+            @click="router.push('/anatomy')"
           >
-            <Sparkles class="w-3.5 h-3.5" />
-            <span>唤醒 PigBOT 兽医诊断</span>
+            <Layers class="w-4 h-4" />
+            <span>进入全屏 3D 诊断</span>
           </button>
         </div>
       </div>
@@ -374,7 +428,7 @@ function initMultiGasChart(el: HTMLElement) {
               <div class="w-full h-2.5 bg-black/[0.06] rounded-full overflow-hidden p-0.5">
                 <div class="w-[92.5%] h-full bg-gradient-to-r from-emerald-500 to-[#34C759] rounded-full"></div>
               </div>
-              <p class="text-[11px] text-[#6E6E73] font-medium">
+              <p class="text-xs text-[#6E6E73] font-medium">
                 高出年度目标基准 <strong class="text-[#1D1D1F]">+4.1%</strong>
               </p>
             </div>
@@ -383,27 +437,18 @@ function initMultiGasChart(el: HTMLElement) {
 
         <!-- 中央 6 列：深空黑曜石 3D 金华两头乌解剖聚光橱窗 -->
         <div class="lg:col-span-6 apple-glass-dark !rounded-[34px] !bg-[#0A0C10] p-5 flex flex-col justify-between min-h-[450px] relative overflow-hidden border border-white/10">
-          <!-- 舞台顶部极简状态微标 + 全屏解剖直达入口 -->
+          <!-- 舞台顶部：当前部位与病灶读数 -->
           <div class="relative z-20 flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-2">
-              <div class="px-3.5 py-1.5 rounded-full bg-white/[0.08] border border-white/12 text-xs font-mono tracking-wider text-slate-200 inline-flex items-center gap-2">
-                <Layers class="w-3.5 h-3.5 text-emerald-400" />
-                <span>{{ currentPartDetail.shortName }}</span>
-              </div>
-              <button
-                type="button"
-                class="px-3.5 py-1.5 rounded-full bg-[#CBD5E1] hover:bg-white text-[#0A0C10] text-[11px] font-mono font-bold tracking-wider transition-colors cursor-pointer"
-                @click="router.push('/anatomy')"
-              >
-                <span>全屏解剖剧场 ↗</span>
-              </button>
-            </div>
+            <p class="inline-flex items-center gap-2 text-sm font-semibold text-slate-100">
+              <Layers class="w-4 h-4 text-emerald-400" />
+              <span>{{ currentPartDetail.shortName }}</span>
+            </p>
 
             <span
               v-if="activeAbnormal"
-              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-rose-500/20 border border-rose-400/40 text-rose-200 text-[11px] font-mono font-semibold"
+              class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-rose-500/15 text-rose-200 text-xs font-semibold tabular-nums"
             >
-              <span class="w-1.5 h-1.5 rounded-full bg-rose-400 animate-ping"></span>
+              <span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>
               {{ activeAbnormal.pigId }} · {{ activeAbnormal.reading }}
             </span>
           </div>
@@ -422,7 +467,7 @@ function initMultiGasChart(el: HTMLElement) {
 
           <!-- 底部极简暗调控制条 -->
           <div class="relative z-20 flex items-center gap-3 pt-2 px-3 py-2 rounded-full bg-white/[0.05] border border-white/10">
-            <div class="inline-flex items-center gap-1 shrink-0 text-[10px] font-mono tracking-wider">
+            <div class="inline-flex items-center gap-1 shrink-0 text-xs tabular-nums ">
               <button
                 type="button"
                 class="px-2.5 py-1 rounded-full transition-colors"
@@ -456,7 +501,7 @@ function initMultiGasChart(el: HTMLElement) {
               aria-label="调节 3D 两头乌部位拆解深度"
               class="flex-1 accent-slate-200 h-1 bg-white/15 rounded-full cursor-pointer"
             />
-            <span class="text-[11px] font-mono text-slate-300 w-9 text-right tabular-nums">
+            <span class="text-xs tabular-nums text-slate-300 w-9 text-right tabular-nums">
               {{ explodeSlider }}%
             </span>
           </div>
@@ -465,14 +510,9 @@ function initMultiGasChart(el: HTMLElement) {
         <!-- 右翼 3 列：异常猪只病灶标红实时锁定台 -->
         <div class="lg:col-span-3 apple-glass p-5 flex flex-col justify-between">
           <div>
-            <div class="flex items-center justify-between mb-3">
-              <div>
-                <h2 class="text-sm font-bold text-[#1D1D1F]">病灶标红实时锁定</h2>
-                <p class="text-[11px] text-[#6E6E73]">点击异常个体映射 3D 标红部位</p>
-              </div>
-              <span class="px-2.5 py-0.5 rounded-full bg-[#FF3B30]/12 text-[#FF3B30] text-[11px] font-bold tabular-nums">
-                {{ abnormalFocusList.length }} 头关注
-              </span>
+            <div class="mb-4">
+              <h2 class="section-title">需要关注的个体</h2>
+              <p class="section-note mt-0.5">共 {{ abnormalFocusList.length }} 头，点选后在 3D 模型中标出病灶</p>
             </div>
 
             <div class="space-y-2">
@@ -480,34 +520,29 @@ function initMultiGasChart(el: HTMLElement) {
                 v-for="item in abnormalFocusList"
                 :key="item.pigId"
                 type="button"
-                :class="
-                  cn(
-                    'w-full text-left p-3 rounded-2xl transition-all duration-300 ease-apple-spring border',
+                :class="cn(
+                    'w-full text-left p-3 rounded-2xl transition duration-200 ease-apple-spring',
                     activeAbnormalId === item.pigId
-                      ? 'bg-[#FF3B30] text-white border-transparent shadow-lg shadow-red-500/25 scale-[1.01]'
-                      : 'bg-white/70 hover:bg-white text-[#1D1D1F] border-white/80',
+                      ? 'bg-[#1D1D1F] text-white shadow-lg shadow-black/15'
+                      : 'bg-white/70 hover:bg-white text-[#1D1D1F]',
                   )
                 "
                 @click="selectAbnormalPig(item)"
               >
                 <div class="flex items-center justify-between">
-                  <span class="text-xs font-bold font-mono">{{ item.pigId }}</span>
+                  <span class="text-sm font-bold tabular-nums">{{ item.pigId }}</span>
                   <span
-                    class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full"
-                    :class="
-                      activeAbnormalId === item.pigId
-                        ? 'bg-white/20 text-white'
-                        : 'bg-[#FF3B30]/10 text-[#FF3B30]'
-                    "
+                    class="text-xs tabular-nums font-semibold"
+                    :class="activeAbnormalId === item.pigId ? 'text-rose-300' : 'text-[#D70015]'"
                   >
                     {{ item.reading }}
                   </span>
                 </div>
-                <div class="flex items-center justify-between mt-1 text-[11px]">
-                  <span :class="activeAbnormalId === item.pigId ? 'text-white/90 font-medium' : 'text-[#515154]'">
+                <div class="flex items-center justify-between mt-1 text-xs">
+                  <span :class="activeAbnormalId === item.pigId ? 'text-white/85' : 'text-[#3C3C43]'">
                     {{ item.issue }}
                   </span>
-                  <span :class="activeAbnormalId === item.pigId ? 'text-white/75' : 'text-[#86868B]'">
+                  <span :class="activeAbnormalId === item.pigId ? 'text-white/60' : 'text-[#6E6E73]'">
                     {{ item.area }}
                   </span>
                 </div>
@@ -517,11 +552,11 @@ function initMultiGasChart(el: HTMLElement) {
 
           <button
             type="button"
-            class="w-full mt-4 apple-pill justify-center !py-2.5 text-xs text-[#1D1D1F]"
+            class="w-full mt-4 inline-flex items-center justify-center gap-1.5 py-2.5 text-sm font-semibold text-[#047857] hover:text-[#065F46] transition-colors"
             @click="router.push('/alerts')"
           >
-            <span>进入全域病灶告警中心</span>
-            <ArrowUpRight class="w-3.5 h-3.5" />
+            <span>查看全部告警</span>
+            <ArrowUpRight class="w-4 h-4" />
           </button>
         </div>
       </div>
@@ -532,19 +567,19 @@ function initMultiGasChart(el: HTMLElement) {
          ========================================================= -->
     <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
       <div v-spring-tilt="{ maxTilt: 2.2, lift: 3 }" class="lg:col-span-7 xl:col-span-8 apple-glass p-6 sm:p-7 flex flex-col h-[370px]">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3 shrink-0">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-3 shrink-0">
           <div>
-            <span class="awwwards-label">ACT 02 · MICRO-CLIMATE DYNAMICS</span>
-            <h2 class="text-lg font-bold text-[#1D1D1F] mt-0.5">微环境 24 小时气体流光趋势</h2>
+            <h2 class="section-title">舍内空气质量</h2>
+            <p class="section-note mt-0.5">近 24 小时氨气与二氧化碳浓度</p>
           </div>
-          <div class="flex items-center gap-3 text-xs">
-            <span class="apple-pill !py-1 !px-3">
+          <div class="flex items-center gap-4 section-note">
+            <span class="inline-flex items-center gap-1.5">
               <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-              NH3 氨气
+              氨气 NH3
             </span>
-            <span class="apple-pill !py-1 !px-3">
+            <span class="inline-flex items-center gap-1.5">
               <span class="w-2 h-2 rounded-full bg-[#0071E3]"></span>
-              CO2 二氧化碳
+              二氧化碳 CO2
             </span>
           </div>
         </div>
@@ -568,24 +603,24 @@ function initMultiGasChart(el: HTMLElement) {
         <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-black/45 pointer-events-none"></div>
 
         <div class="relative z-10 flex items-center justify-between">
-          <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/55 backdrop-blur-md border border-white/20 text-xs font-semibold text-white">
-            <span class="w-2 h-2 rounded-full bg-[#FF3B30] animate-pulse"></span>
-            <span>04栋保育舍 · 实时光学流</span>
+          <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/55 backdrop-blur-md text-sm font-semibold text-white">
+            <Video class="w-4 h-4 text-white/80" />
+            <span>04 栋保育舍</span>
           </div>
           <button
             type="button"
-            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/20 hover:bg-white/30 backdrop-blur-md border border-white/25 text-white text-xs font-semibold transition-colors"
+            class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white text-[#1D1D1F] text-sm font-semibold hover:bg-white/90 transition-colors"
             @click="router.push('/monitor')"
           >
-            <Video class="w-3.5 h-3.5" />
-            <span>全屏视窗</span>
+            <span>打开监控</span>
+            <ArrowUpRight class="w-4 h-4" />
           </button>
         </div>
 
         <div class="relative z-10 rounded-2xl bg-white/15 backdrop-blur-xl border border-white/25 p-4">
           <div class="flex items-center justify-between text-xs text-white mb-2">
-            <span class="font-medium text-white/85">红外热成像温度偏移</span>
-            <span class="font-mono font-bold text-[#34C759] tabular-nums">+0.2°C 恒定</span>
+            <span class="font-medium text-white/85">耳根红外体温偏移</span>
+            <span class="font-bold text-[#34C759] tabular-nums">+0.2°C 稳定</span>
           </div>
           <div class="h-8 w-full">
             <svg class="w-full h-full" viewBox="0 0 100 20" preserveAspectRatio="none">
@@ -603,196 +638,120 @@ function initMultiGasChart(el: HTMLElement) {
     </section>
 
     <!-- =========================================================
-         ACT 03 · Apple Health 级 Bento 液态玻璃指标矩阵 + 实时现场气泡流
+         ACT 03 · 关键生产指标（单一玻璃面板 + 1px 分隔，不再卡片套卡片）
          ========================================================= -->
     <section class="grid grid-cols-1 lg:grid-cols-12 gap-6 pb-4">
-      <div class="lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
-        <!-- 当日死亡率 -->
-        <div v-spring-tilt class="apple-glass p-5 flex flex-col justify-between gap-3">
-          <div class="flex items-center justify-between">
-            <div class="w-9 h-9 rounded-2xl bg-emerald-500/12 text-emerald-600 flex items-center justify-center">
-              <Activity class="w-4 h-4" />
-            </div>
-            <span class="apple-pill !py-0.5 !px-2.5 text-[11px] tabular-nums">目标 ≤ 0.8%</span>
-          </div>
+      <div class="lg:col-span-8 apple-glass p-6 sm:p-7">
+        <div class="flex items-end justify-between gap-3 mb-5">
           <div>
-            <p class="text-xs font-semibold text-[#6E6E73]">当日死亡率</p>
-            <p class="text-3xl font-bold text-[#1D1D1F] mt-1 tabular-nums">{{ stats.mortality }}</p>
-          </div>
-          <div class="h-8 w-full">
-            <svg class="w-full h-full chart-line" viewBox="0 0 100 30" preserveAspectRatio="none">
-              <path d="M 0,25 Q 15,23 25,22 T 45,26 T 65,16 T 85,18 T 100,19" fill="none" stroke="#10B981" stroke-linecap="round" stroke-width="2.8"></path>
-            </svg>
+            <h2 class="section-title">关键生产指标</h2>
+            <p class="section-note mt-0.5">今日 00:00 起累计，较昨日同期对比</p>
           </div>
         </div>
 
-        <!-- 场均体重 -->
-        <div v-spring-tilt class="apple-glass p-5 flex flex-col justify-between gap-3">
-          <div class="flex items-center justify-between">
-            <div class="w-9 h-9 rounded-2xl bg-[#0071E3]/12 text-[#0071E3] flex items-center justify-center">
-              <Scale class="w-4 h-4" />
-            </div>
-            <span class="inline-flex items-center gap-0.5 text-xs font-bold text-[#34C759] tabular-nums">
-              <ArrowUpRight class="w-3.5 h-3.5" />5.0%
-            </span>
-          </div>
-          <div>
-            <p class="text-xs font-semibold text-[#6E6E73]">阶段场均指标</p>
-            <p class="text-3xl font-bold text-[#1D1D1F] mt-1 tabular-nums">{{ stats.avgWeight }}</p>
-          </div>
-          <div class="h-8 w-full">
-            <svg class="w-full h-full chart-line" viewBox="0 0 100 30" preserveAspectRatio="none">
-              <path d="M 0,27 Q 15,25 25,23 T 45,18 T 65,13 T 85,9 T 100,5" fill="none" stroke="#0071E3" stroke-linecap="round" stroke-width="2.8"></path>
+        <dl class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-x-8 border-t border-black/[0.06]">
+          <div
+            v-for="kpi in kpiCells"
+            :key="kpi.label"
+            class="py-5 flex flex-col gap-2 border-b border-black/[0.06]"
+          >
+            <dt class="flex items-center gap-2 section-note font-semibold">
+              <component :is="kpi.icon" class="w-4 h-4" :style="{ color: kpi.color }" />
+              <span>{{ kpi.label }}</span>
+            </dt>
+            <dd class="flex items-baseline gap-2">
+              <span class="text-[1.75rem] leading-none font-bold tracking-[-0.03em] text-[#1D1D1F] tabular-nums">{{ kpi.value }}</span>
+              <span
+                v-if="kpi.trend"
+                class="inline-flex items-center gap-0.5 text-sm font-semibold tabular-nums"
+                :class="kpi.trendGood ? 'text-[#047857]' : 'text-[#B45309]'"
+              >
+                <ArrowUpRight v-if="kpi.trendUp" class="w-3.5 h-3.5" />
+                <ArrowDownRight v-else class="w-3.5 h-3.5" />
+                {{ kpi.trend }}
+              </span>
+            </dd>
+            <p class="section-note">{{ kpi.note }}</p>
+            <svg class="w-full h-7 chart-line mt-1" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true">
+              <path :d="kpi.path" fill="none" :stroke="kpi.color" stroke-linecap="round" stroke-width="2.2"></path>
             </svg>
           </div>
-        </div>
-
-        <!-- 全周料肉比 -->
-        <div v-spring-tilt class="apple-glass p-5 flex flex-col justify-between gap-3">
-          <div class="flex items-center justify-between">
-            <div class="w-9 h-9 rounded-2xl bg-teal-500/12 text-teal-600 flex items-center justify-center">
-              <Utensils class="w-4 h-4" />
-            </div>
-            <span class="apple-pill !py-0.5 !px-2.5 text-[11px]">黄金区间</span>
-          </div>
-          <div>
-            <p class="text-xs font-semibold text-[#6E6E73]">全周料肉比</p>
-            <p class="text-3xl font-bold text-[#1D1D1F] mt-1 tabular-nums">{{ stats.feedRatio }}</p>
-          </div>
-          <div class="h-8 w-full">
-            <svg class="w-full h-full chart-line" viewBox="0 0 100 30" preserveAspectRatio="none">
-              <path d="M 0,15 Q 15,16 30,15 T 55,14 T 80,16 T 100,15" fill="none" stroke="#0D9488" stroke-linecap="round" stroke-width="2.8"></path>
-            </svg>
-          </div>
-        </div>
-
-        <!-- 场均日供料总计 -->
-        <div v-spring-tilt class="apple-glass p-5 flex flex-col justify-between gap-3">
-          <div class="flex items-center justify-between">
-            <div class="w-9 h-9 rounded-2xl bg-[#FF9F0A]/15 text-[#FF9F0A] flex items-center justify-center">
-              <Package class="w-4 h-4" />
-            </div>
-            <span class="apple-pill !py-0.5 !px-2.5 text-[11px] text-amber-700">自动配比</span>
-          </div>
-          <div>
-            <p class="text-xs font-semibold text-[#6E6E73]">场均日供料总计</p>
-            <p class="text-3xl font-bold text-[#1D1D1F] mt-1 tabular-nums">{{ stats.dailyFeed }}</p>
-          </div>
-          <div class="h-8 w-full">
-            <svg class="w-full h-full chart-line" viewBox="0 0 100 30" preserveAspectRatio="none">
-              <path d="M 0,22 Q 15,23 30,20 T 55,23 T 80,18 T 100,20" fill="none" stroke="#FF9F0A" stroke-linecap="round" stroke-width="2.8"></path>
-            </svg>
-          </div>
-        </div>
-
-        <!-- 每日饮水流转 -->
-        <div v-spring-tilt class="apple-glass p-5 flex flex-col justify-between gap-3">
-          <div class="flex items-center justify-between">
-            <div class="w-9 h-9 rounded-2xl bg-[#32ADE6]/15 text-[#0071E3] flex items-center justify-center">
-              <Droplets class="w-4 h-4" />
-            </div>
-            <span class="inline-flex items-center gap-0.5 text-xs font-bold text-[#0071E3] tabular-nums">
-              <ArrowDownRight class="w-3.5 h-3.5" />1.2%
-            </span>
-          </div>
-          <div>
-            <p class="text-xs font-semibold text-[#6E6E73]">每日饮水流转</p>
-            <p class="text-3xl font-bold text-[#1D1D1F] mt-1 tabular-nums">{{ stats.dailyWater }}</p>
-          </div>
-          <div class="h-8 w-full">
-            <svg class="w-full h-full chart-line" viewBox="0 0 100 30" preserveAspectRatio="none">
-              <path d="M 0,12 Q 15,14 30,10 T 55,15 T 80,11 T 100,13" fill="none" stroke="#32ADE6" stroke-linecap="round" stroke-width="2.8"></path>
-            </svg>
-          </div>
-        </div>
-
-        <!-- 核心设备在线率 -->
-        <div v-spring-tilt class="apple-glass p-5 flex flex-col justify-between gap-3">
-          <div class="flex items-center justify-between">
-            <div class="w-9 h-9 rounded-2xl bg-slate-900/8 text-[#1D1D1F] flex items-center justify-center">
-              <Radio class="w-4 h-4" />
-            </div>
-            <span class="px-2.5 py-0.5 rounded-full bg-[#FF9F0A]/15 text-amber-800 text-[11px] font-bold tabular-nums">
-              9 节点待检
-            </span>
-          </div>
-          <div>
-            <p class="text-xs font-semibold text-[#6E6E73]">核心设备在线率</p>
-            <p class="text-3xl font-bold text-[#1D1D1F] mt-1 tabular-nums">{{ stats.deviceOnline }}</p>
-          </div>
-          <div class="h-8 w-full">
-            <svg class="w-full h-full chart-line" viewBox="0 0 100 30" preserveAspectRatio="none">
-              <path d="M 0,5 Q 15,6 30,5 T 55,6 T 80,13 T 100,4" fill="none" stroke="#1D1D1F" stroke-linecap="round" stroke-width="2.8"></path>
-            </svg>
-          </div>
-        </div>
+        </dl>
       </div>
 
-      <!-- 通知中心风格实时动态气泡栈 -->
-      <div v-spring-tilt="{ maxTilt: 2.5, lift: 3 }" class="lg:col-span-4 apple-glass p-6 flex flex-col justify-between">
-        <div>
-          <div class="flex items-center justify-between mb-4">
-            <h3 class="text-base font-bold text-[#1D1D1F]">牧场灵动通知流</h3>
-            <span class="apple-pill !py-0.5 !px-2.5 text-[11px] tabular-nums">3 条最新</span>
-          </div>
+      <!-- 最新动态：列表 + 分隔线 -->
+      <div class="lg:col-span-4 apple-glass p-6 flex flex-col">
+        <h2 class="section-title">最新动态</h2>
+        <p class="section-note mt-0.5 mb-3">点击条目可直接跳转处理</p>
 
-          <div class="space-y-3">
-            <div
-              class="flex items-start gap-3 p-3.5 rounded-2xl bg-white/80 hover:bg-white shadow-sm border border-red-500/15 cursor-pointer transition-all hover:scale-[1.01]"
+        <ul class="flex-1 divide-y divide-black/[0.06]">
+          <li>
+            <button
+              type="button"
+              class="w-full flex items-start gap-3 py-3.5 text-left group"
               @click="router.push('/alerts')"
             >
-              <div class="w-8 h-8 rounded-xl bg-[#FF3B30]/12 text-[#FF3B30] flex items-center justify-center shrink-0">
+              <span class="w-8 h-8 rounded-xl bg-[#FF3B30]/10 text-[#D70015] flex items-center justify-center shrink-0">
                 <AlertTriangle class="w-4 h-4" />
-              </div>
-              <div class="flex-1 min-w-0">
-                <div class="flex items-center justify-between">
-                  <p class="text-xs font-bold text-[#1D1D1F] truncate">{{ liveAlertHeadline?.title || '水流异常压降' }}</p>
-                  <span class="text-[10px] text-[#86868B] tabular-nums shrink-0 ml-2">{{ liveAlertHeadline?.time || '2分钟前' }}</span>
-                </div>
-                <p class="text-[11px] text-[#6E6E73] mt-0.5 line-clamp-1">{{ liveAlertHeadline?.desc || '02扇区主管道水压波动，已触发稳压自检' }}</p>
-              </div>
-            </div>
-
-            <div
-              class="flex items-start gap-3 p-3.5 rounded-2xl bg-white/80 hover:bg-white shadow-sm border border-white cursor-pointer transition-all hover:scale-[1.01]"
+              </span>
+              <span class="flex-1 min-w-0">
+                <span class="flex items-center justify-between gap-2">
+                  <span class="text-sm font-semibold text-[#1D1D1F] truncate group-hover:text-[#047857] transition-colors">
+                    {{ liveAlertHeadline?.title || '02 扇区水压异常下降' }}
+                  </span>
+                  <span class="section-note shrink-0">{{ liveAlertHeadline?.time || '2 分钟前' }}</span>
+                </span>
+                <span class="block section-note mt-0.5 line-clamp-2">
+                  {{ liveAlertHeadline?.desc || '主管道压力波动，系统已启动稳压自检' }}
+                </span>
+              </span>
+            </button>
+          </li>
+          <li>
+            <button
+              type="button"
+              class="w-full flex items-start gap-3 py-3.5 text-left group"
               @click="router.push('/remote-control')"
             >
-              <div class="w-8 h-8 rounded-xl bg-emerald-500/12 text-emerald-600 flex items-center justify-center shrink-0">
+              <span class="w-8 h-8 rounded-xl bg-emerald-500/10 text-[#047857] flex items-center justify-center shrink-0">
                 <Info class="w-4 h-4" />
-              </div>
-              <div class="flex-1 min-w-0">
-                <div class="flex items-center justify-between">
-                  <p class="text-xs font-bold text-[#1D1D1F]">自动投喂计划启动</p>
-                  <span class="text-[10px] text-[#86868B] tabular-nums">15分钟前</span>
-                </div>
-                <p class="text-[11px] text-[#6E6E73] mt-0.5">04循环精准下料已在全部保育舍同步运行</p>
-              </div>
-            </div>
-
-            <div
-              class="flex items-start gap-3 p-3.5 rounded-2xl bg-white/80 hover:bg-white shadow-sm border border-white cursor-pointer transition-all hover:scale-[1.01]"
+              </span>
+              <span class="flex-1 min-w-0">
+                <span class="flex items-center justify-between gap-2">
+                  <span class="text-sm font-semibold text-[#1D1D1F] group-hover:text-[#047857] transition-colors">自动投喂已开始</span>
+                  <span class="section-note shrink-0">15 分钟前</span>
+                </span>
+                <span class="block section-note mt-0.5">全部保育舍按计划同步下料</span>
+              </span>
+            </button>
+          </li>
+          <li>
+            <button
+              type="button"
+              class="w-full flex items-start gap-3 py-3.5 text-left group"
               @click="router.push('/daily-briefing')"
             >
-              <div class="w-8 h-8 rounded-xl bg-[#0071E3]/12 text-[#0071E3] flex items-center justify-center shrink-0">
+              <span class="w-8 h-8 rounded-xl bg-[#0071E3]/10 text-[#0059B3] flex items-center justify-center shrink-0">
                 <CheckCircle2 class="w-4 h-4" />
-              </div>
-              <div class="flex-1 min-w-0">
-                <div class="flex items-center justify-between">
-                  <p class="text-xs font-bold text-[#1D1D1F]">视觉健康巡检完成</p>
-                  <span class="text-[10px] text-[#86868B] tabular-nums">1小时前</span>
-                </div>
-                <p class="text-[11px] text-[#6E6E73] mt-0.5">07栋育肥舍双目点云估重与红外巡检 0 异常</p>
-              </div>
-            </div>
-          </div>
-        </div>
+              </span>
+              <span class="flex-1 min-w-0">
+                <span class="flex items-center justify-between gap-2">
+                  <span class="text-sm font-semibold text-[#1D1D1F] group-hover:text-[#047857] transition-colors">视觉巡检完成</span>
+                  <span class="section-note shrink-0">1 小时前</span>
+                </span>
+                <span class="block section-note mt-0.5">07 栋育肥舍估重与红外巡检未发现异常</span>
+              </span>
+            </button>
+          </li>
+        </ul>
 
         <button
           type="button"
-          class="w-full mt-5 apple-btn-primary !py-2.5 !text-xs"
+          class="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-[#047857] hover:text-[#065F46] transition-colors self-start"
           @click="router.push('/alerts')"
         >
-          查看完整历史记录
+          <span>查看完整记录</span>
+          <ArrowUpRight class="w-4 h-4" />
         </button>
       </div>
     </section>
