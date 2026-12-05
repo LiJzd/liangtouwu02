@@ -1,0 +1,202 @@
+name: CD Production Deploy
+
+on:
+  push:
+    branches:
+      - master
+      - main
+  workflow_dispatch:
+    inputs:
+      skip_tests:
+        description: "Skip tests during emergency manual deploy (default: false)"
+        required: false
+        default: "false"
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cd-production-deploy
+  cancel-in-progress: false
+
+jobs:
+  check-deploy-config:
+    name: Check Deploy Secrets
+    runs-on: ubuntu-latest
+    outputs:
+      configured: ${{ steps.check.outputs.configured }}
+    steps:
+      - id: check
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          if [ -n "$DEPLOY_HOST" ] && [ -n "$DEPLOY_USER" ] && [ -n "$DEPLOY_SSH_KEY" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::部署所需的 GitHub Secrets (DEPLOY_HOST / DEPLOY_USER / DEPLOY_SSH_KEY) 尚未配置，本次自动跳过远端发布。"
+          fi
+
+  build-release-artifacts:
+    name: Build Frontend & Backend Release Artifacts
+    needs: [check-deploy-config]
+    if: needs.check-deploy-config.outputs.configured == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Build frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npx tsc --noEmit
+          if [ "${{ inputs.skip_tests }}" != "true" ]; then npm test; fi
+          npm run build
+
+      - name: Setup JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Build backend jar
+        working-directory: backend
+        run: |
+          if [ "${{ inputs.skip_tests }}" = "true" ]; then
+            mvn -B clean package -DskipTests
+          else
+            mvn -B clean test package
+          fi
+
+      - name: Upload release bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-bundle
+          path: |
+            frontend/dist
+            backend/liangtouwu-app/target/liangtouwu-app-1.0.0-SNAPSHOT.jar
+          retention-days: 3
+
+  deploy-to-server:
+    name: Deploy Full Stack via SSH
+    needs: [build-release-artifacts]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download release bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: release-bundle
+          path: release-bundle
+
+      - name: Configure SSH client
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          PORT="${DEPLOY_PORT:-22}"
+          ssh-keyscan -p "$PORT" "$DEPLOY_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
+
+      - name: Sync frontend, backend jar, and ai-service
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          DEPLOY_BASE_DIR: ${{ secrets.DEPLOY_BASE_DIR }}
+        run: |
+          PORT="${DEPLOY_PORT:-22}"
+          BASE="${DEPLOY_BASE_DIR:-/opt/liangtouwu}"
+          SSH_OPTS="-i ~/.ssh/deploy_key -p $PORT -o StrictHostKeyChecking=no"
+
+          ssh $SSH_OPTS "$DEPLOY_USER@$DEPLOY_HOST" "mkdir -p '$BASE/frontend' '$BASE/backend' '$BASE/ai-service' '$BASE/backups'"
+
+          # Backup previous backend jar for rollback
+          ssh $SSH_OPTS "$DEPLOY_USER@$DEPLOY_HOST" "if [ -f '$BASE/backend/liangtouwu-app.jar' ]; then cp '$BASE/backend/liangtouwu-app.jar' '$BASE/backups/liangtouwu-app.jar.prev'; fi"
+
+          # Sync frontend static files
+          rsync -az --delete -e "ssh $SSH_OPTS" release-bundle/frontend/dist/ "$DEPLOY_USER@$DEPLOY_HOST:$BASE/frontend/dist/"
+
+          # Upload backend jar atomically
+          scp -i ~/.ssh/deploy_key -P "$PORT" -o StrictHostKeyChecking=no \
+            release-bundle/backend/liangtouwu-app/target/liangtouwu-app-1.0.0-SNAPSHOT.jar \
+            "$DEPLOY_USER@$DEPLOY_HOST:$BASE/backend/liangtouwu-app.jar.new"
+          ssh $SSH_OPTS "$DEPLOY_USER@$DEPLOY_HOST" "mv '$BASE/backend/liangtouwu-app.jar.new' '$BASE/backend/liangtouwu-app.jar'"
+
+          # Sync ai-service code (preserving remote venv and .env)
+          rsync -az --delete \
+            --exclude 'venv/' \
+            --exclude '.venv/' \
+            --exclude '.env' \
+            --exclude '__pycache__/' \
+            --exclude '.pytest_cache/' \
+            --exclude '*.pyc' \
+            -e "ssh $SSH_OPTS" ai-service/ "$DEPLOY_USER@$DEPLOY_HOST:$BASE/ai-service/"
+
+      - name: Restart services & health check (with auto-rollback)
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          DEPLOY_BASE_DIR: ${{ secrets.DEPLOY_BASE_DIR }}
+          DEPLOY_HEALTH_URL: ${{ secrets.DEPLOY_HEALTH_URL }}
+        run: |
+          PORT="${DEPLOY_PORT:-22}"
+          BASE="${DEPLOY_BASE_DIR:-/opt/liangtouwu}"
+          HEALTH_URL="${DEPLOY_HEALTH_URL:-http://127.0.0.1:8082/api/inspection/health}"
+          SSH_OPTS="-i ~/.ssh/deploy_key -p $PORT -o StrictHostKeyChecking=no"
+
+          ssh $SSH_OPTS "$DEPLOY_USER@$DEPLOY_HOST" bash -s -- "$BASE" "$HEALTH_URL" <<'EOF'
+          set -euo pipefail
+          BASE="$1"
+          HEALTH_URL="$2"
+
+          if [ -x "$BASE/ai-service/venv/bin/pip" ]; then
+            "$BASE/ai-service/venv/bin/pip" install -q -r "$BASE/ai-service/requirements-ci.txt" || true
+          fi
+
+          sudo systemctl restart liangtouwu-ai.service
+          sudo systemctl restart liangtouwu-backend.service
+          sudo nginx -t && sudo systemctl reload nginx
+
+          OK=0
+          for i in $(seq 1 30); do
+            if curl -fsS "$HEALTH_URL" >/dev/null 2>&1; then
+              OK=1
+              break
+            fi
+            sleep 2
+          done
+
+          if [ "$OK" -ne 1 ]; then
+            echo "Health check failed! Rolling back backend jar..."
+            if [ -f "$BASE/backups/liangtouwu-app.jar.prev" ]; then
+              cp "$BASE/backups/liangtouwu-app.jar.prev" "$BASE/backend/liangtouwu-app.jar"
+              sudo systemctl restart liangtouwu-backend.service
+            fi
+            exit 1
+          fi
+          echo "Deployment verified healthy at $HEALTH_URL"
+          EOF
+
+      - name: Cleanup SSH key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key
