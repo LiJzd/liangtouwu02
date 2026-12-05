@@ -172,7 +172,7 @@ jobs:
           HEALTH_URL="$2"
 
           if [ -x "$BASE/ai-service/venv/bin/pip" ]; then
-            "$BASE/ai-service/venv/bin/pip" install -q -r "$BASE/ai-service/requirements-ci.txt" || true
+            "$BASE/ai-service/venv/bin/pip" install -q -i https://mirrors.aliyun.com/pypi/simple/ --trusted-host mirrors.aliyun.com -r "$BASE/ai-service/requirements-ci.txt" || true
           fi
 
           sudo systemctl restart liangtouwu-ai.service
