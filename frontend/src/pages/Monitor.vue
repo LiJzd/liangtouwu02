@@ -13,7 +13,7 @@ import {
   VideoOff,
 } from 'lucide-vue-next';
 import { apiService } from '../api';
-import { AUTH_TOKEN_KEY, cn } from '../utils';
+import { AI_API_BASE_URL, AUTH_TOKEN_KEY, assetUrl, cn } from '../utils';
 
 interface CameraData {
   id: number;
@@ -239,12 +239,14 @@ const selectCamera = (cam: CameraData) => {
   streamError.value = false;
   if (cam.status === 'online' && cam.videoFile) {
     if (cam.type === 'stream') {
-      const customBase = import.meta.env.VITE_AI_SERVICE_URL || '';
-      const streamEndpoint = `${customBase}/api/v1/perception/stream/${cam.videoFile}`;
+      const customBase = (import.meta.env.VITE_AI_SERVICE_URL || '').replace(/\/$/, '');
+      const streamEndpoint = customBase
+        ? `${customBase}/api/v1/perception/stream/${cam.videoFile}`
+        : `${AI_API_BASE_URL}/perception/stream/${cam.videoFile}`;
       videoUrl.value = streamEndpoint;
       void startAuthenticatedMjpegStream(streamEndpoint);
     } else {
-      videoUrl.value = `/${cam.videoFile}`;
+      videoUrl.value = assetUrl(cam.videoFile);
     }
     videoKey.value++;
   } else {
@@ -532,7 +534,7 @@ onUnmounted(() => {
                   <video
                     ref="syntheticVideoRef"
                     class="hidden"
-                    src="/4abdf5306f1a7165dc7eca7ed3f39f3e.mp4"
+                    :src="assetUrl('4abdf5306f1a7165dc7eca7ed3f39f3e.mp4')"
                     autoplay
                     loop
                     muted

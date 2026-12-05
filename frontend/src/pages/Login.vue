@@ -24,7 +24,7 @@ import { startSessionRenewal } from '../sessionRenewal';
 import { startAlertVoiceListener } from '../services/alertVoice';
 import AnatomyPig3D, { PIG_ANATOMY_PARTS, type PigPartId } from '../components/AnatomyPig3D.vue';
 import { magneticDirective as vMagnetic, springTiltDirective as vSpringTilt } from '../composables/useSpringTilt';
-import { cn } from '../utils';
+import { assetUrl, cn } from '../utils';
 
 const router = useRouter();
 const route = useRoute();
@@ -102,7 +102,7 @@ async function handleSubmit() {
     <header class="relative z-20 flex items-center justify-between">
       <div class="flex items-center gap-2.5">
         <div class="w-9 h-9 rounded-full bg-white p-1 shadow-sm flex items-center justify-center">
-          <img alt="" class="w-full h-full object-contain" src="/logo.png" />
+          <img alt="" class="w-full h-full object-contain" :src="assetUrl('logo.png')" />
         </div>
         <span class="text-[17px] font-bold text-[#1D1D1F] tracking-[-0.02em]">掌上明猪</span>
       </div>

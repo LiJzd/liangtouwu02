@@ -24,7 +24,7 @@ import {
 import { apiService, type Alert } from '../api';
 import { ALERT_RECEIVED_EVENT } from '../services/alertVoice';
 import AnatomyPig3D, { PIG_ANATOMY_PARTS, type PigPartId } from '../components/AnatomyPig3D.vue';
-import { cn } from '../utils';
+import { assetUrl, cn } from '../utils';
 
 const router = useRouter();
 
@@ -604,9 +604,9 @@ function initMultiGasChart(el: HTMLElement) {
           loop
           muted
           playsinline
-          poster="/screenshot_mid.jpg"
+          :poster="assetUrl('screenshot_mid.jpg')"
           class="absolute inset-0 w-full h-full object-cover opacity-80 group-hover:scale-105 transition-transform duration-700"
-          src="/4abdf5306f1a7165dc7eca7ed3f39f3e.mp4"
+          :src="assetUrl('4abdf5306f1a7165dc7eca7ed3f39f3e.mp4')"
         ></video>
         <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-black/45 pointer-events-none"></div>
 

@@ -17,6 +17,7 @@ const preserveSseHeaders = (proxyRes, req) => {
 }
 
 export default defineConfig({
+  base: process.env.VITE_BASE_PATH || '/',
   plugins: [vue()],
   build: {
     chunkSizeWarningLimit: 750,

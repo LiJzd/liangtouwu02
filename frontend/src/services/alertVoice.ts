@@ -2,6 +2,8 @@ import { reactive } from 'vue';
 import type { Alert } from '../api';
 import { AUTH_TOKEN_KEY } from '../utils';
 
+const API_BASE_URL = `${(import.meta.env.BASE_URL || '/').replace(/\/?$/, '/')}api`;
+
 export const ALERT_RECEIVED_EVENT = 'liangtouwu-alert-received';
 export const SIMULATION_ACTION_EVENT = 'liangtouwu-simulation-action';
 
@@ -585,5 +587,5 @@ function clearReconnectTimer() {
 }
 
 function buildApiUrl(path: string) {
-  return `/api${path}`;
+  return `${API_BASE_URL}${path}`;
 }

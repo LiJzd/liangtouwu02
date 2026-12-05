@@ -23,9 +23,17 @@ interface HttpErrorInfo {
   isNetworkError: boolean;
 }
 
+// 统一子路径与 API 前缀（本地开发默认为 "/"，子路径部署时通过 VITE_BASE_PATH 如 "/liangtouwu/" 注入）
+export const APP_BASE_URL = (import.meta.env.BASE_URL || '/').replace(/\/?$/, '/');
+export const API_BASE_URL = `${APP_BASE_URL}api`;
+export const AI_API_BASE_URL = `${APP_BASE_URL}api/v1`;
+export function assetUrl(path: string): string {
+  return `${APP_BASE_URL}${path.replace(/^\/+/, '')}`;
+}
+
 // 实例化 Axios
 const http: AxiosInstance = axios.create({
-  baseURL: '/api', // 统一使用相对路径，由 Vite 代理解决开发环境跨域问题
+  baseURL: API_BASE_URL, // 统一使用相对前缀，兼容根路径开发与子路径反代部署
   timeout: 120000, // 增加到 120 秒（2 分钟），因为 AI 生成简报需要时间
   headers: {
     'Content-Type': 'application/json',

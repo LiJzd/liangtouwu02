@@ -17,7 +17,7 @@ import {
   Volume2,
   X,
 } from 'lucide-vue-next';
-import { cn } from './utils';
+import { assetUrl, cn } from './utils';
 import { apiService } from './api';
 import { SESSION_EXPIRING_EVENT, stopSessionRenewal } from './sessionRenewal';
 import { alertVoiceState, setTTSMode, startAlertVoiceListener, stopAlertVoiceListener } from './services/alertVoice';
@@ -130,7 +130,7 @@ onBeforeUnmount(() => {
           @click="handleNavigate('/dashboard')"
         >
           <div class="w-8 h-8 rounded-full bg-white shadow-sm p-1 flex items-center justify-center shrink-0">
-            <img alt="" class="w-full h-full object-contain" src="/logo.png" />
+            <img alt="" class="w-full h-full object-contain" :src="assetUrl('logo.png')" />
           </div>
           <span class="text-[15px] font-bold text-[#1D1D1F] tracking-[-0.02em] whitespace-nowrap">掌上明猪</span>
         </button>

@@ -1,5 +1,6 @@
 <script lang="ts">
 import * as THREE from 'three';
+import { assetUrl } from '../utils';
 
 export type PigPartId = 'head' | 'thorax' | 'abdomen' | 'dorsal' | 'limbs' | 'caudal';
 
@@ -185,12 +186,12 @@ export function loadRealJinhuaPigAsset(): Promise<CachedPigAsset> {
   sharedAssetPromise = (async () => {
     const [metaResp, binResp, skinTexture, roughnessTexture, visceraAlbedo, visceraNormal] =
       await Promise.all([
-        fetch('/models/jinhua_pig_meta.json'),
-        fetch('/models/jinhua_pig_3d.bin'),
-        loadTex('/models/jinhua_pig_skin.jpg', { srgb: true, flipY: false }),
-        loadTex('/models/jinhua_pig_roughness.jpg', { srgb: false, flipY: false }),
-        loadTex('/models/viscera_albedo.jpg', { srgb: true, flipY: true, repeat: 2.5 }),
-        loadTex('/models/viscera_normal.jpg', { srgb: false, flipY: true, repeat: 2.5 }),
+        fetch(assetUrl('models/jinhua_pig_meta.json')),
+        fetch(assetUrl('models/jinhua_pig_3d.bin')),
+        loadTex(assetUrl('models/jinhua_pig_skin.jpg'), { srgb: true, flipY: false }),
+        loadTex(assetUrl('models/jinhua_pig_roughness.jpg'), { srgb: false, flipY: false }),
+        loadTex(assetUrl('models/viscera_albedo.jpg'), { srgb: true, flipY: true, repeat: 2.5 }),
+        loadTex(assetUrl('models/viscera_normal.jpg'), { srgb: false, flipY: true, repeat: 2.5 }),
       ]);
 
     const meta = await metaResp.json();
@@ -421,7 +422,7 @@ const wrapRef = ref<HTMLDivElement | null>(null);
 const webglReady = ref(false);
 const modelLoaded = ref(false);
 const hoveredInfo = ref<{ partId: PigPartId; label: string } | null>(null);
-const fallbackImgUrl = '/models/jinhua_pig_cutout.png';
+const fallbackImgUrl = assetUrl('models/jinhua_pig_cutout.png');
 
 const effectiveExplode = computed(() => {
   if (typeof props.scrollProgress === 'number') {

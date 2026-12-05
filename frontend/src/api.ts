@@ -5,6 +5,9 @@
 
 import http, { AUTH_TOKEN_KEY } from './utils';
 
+const APP_BASE_URL = (import.meta.env.BASE_URL || '/').replace(/\/?$/, '/');
+const AI_API_BASE_URL = `${APP_BASE_URL}api/v1`;
+
 /**
  * 构造原生 fetch 调用所需的认证请求头。
  *
@@ -738,7 +741,7 @@ export const apiService = {
 
         // 真实模式：直连 AI-service 流式端点，失败时 fallback mock
         try {
-            const baseUrl = '/api/v1';
+            const baseUrl = AI_API_BASE_URL;
             const resp = await fetch(`${baseUrl}/inspection/briefing/stream`, {
                 method: 'POST',
                 headers: { 
@@ -803,7 +806,7 @@ export const apiService = {
             return buildMockPigInspectionReport(pigId);
         }
 
-        const baseUrl = '/api/v1';
+        const baseUrl = AI_API_BASE_URL;
         const resp = await fetch(`${baseUrl}/inspection/generate`, {
             method: 'POST',
             headers: { 
@@ -845,7 +848,7 @@ export const apiService = {
 
         // --- 真实 API 高级流处理逻辑（失败时 fallback mock）---
         try {
-            const baseUrl = '/api/v1';
+            const baseUrl = AI_API_BASE_URL;
             const resp = await fetch(`${baseUrl}/inspection/generate/stream`, {
                 method: 'POST',
                 headers: { 
@@ -911,8 +914,6 @@ export const apiService = {
         audioBlob: Blob | null = null,
         metadata: any = {}
     ) => {
-        const baseUrl = '';
-        
         const tenantId = localStorage.getItem('user_id') || 'demo_user';
 
         // 如果有音频，使用 FormData 以支持多文件上传
@@ -925,7 +926,7 @@ export const apiService = {
             formData.append('audio', audioBlob, 'voice.webm');
             formData.append('metadata', JSON.stringify(metadata));
             
-            const res = await fetch(`${baseUrl}/api/v1/gateway/handle`, {
+            const res = await fetch(`${AI_API_BASE_URL}/gateway/handle`, {
                 method: 'POST',
                 headers: {
                     ...authHeaders()
@@ -941,7 +942,7 @@ export const apiService = {
         }
 
         // 兼容原有的 JSON 请求方式（纯文本或带 URL 图片）
-        const res = await fetch(`${baseUrl}/api/v1/gateway/handle`, {
+        const res = await fetch(`${AI_API_BASE_URL}/gateway/handle`, {
             method: 'POST',
             headers: { 
                 ...authHeaders({ 'Content-Type': 'application/json' })
@@ -967,9 +968,8 @@ export const apiService = {
         const formData = new FormData();
         formData.append('file', audioBlob, 'voice.webm');
 
-        // AI 后端默认端口是 8000
-        const baseUrl = '';
-        const res = await fetch(`${baseUrl}/api/v1/bot/asr`, {
+        // AI 后端默认前缀由 AI_API_BASE_URL 统一控制
+        const res = await fetch(`${AI_API_BASE_URL}/bot/asr`, {
             method: 'POST',
             // 不设 Content-Type：FormData 需要浏览器生成带 boundary 的值。
             headers: authHeaders(),
@@ -995,7 +995,7 @@ export const apiService = {
         }
 
         const controller = new AbortController();
-        const url = `/api/v1/agent/debug/agent-trace?client_id=${encodeURIComponent(clientId)}`;
+        const url = `${AI_API_BASE_URL}/agent/debug/agent-trace?client_id=${encodeURIComponent(clientId)}`;
 
         void (async () => {
             try {
@@ -1044,7 +1044,7 @@ export const apiService = {
 
     /** 物联网猪舍设备状态查询与远程下发控制（对接 /api/v1/iot/device/*） */
     getIoTDeviceStatus: async () => {
-        const res = await fetch('/api/v1/iot/device/status', {
+        const res = await fetch(`${AI_API_BASE_URL}/iot/device/status`, {
             method: 'GET',
             headers: authHeaders(),
         });
@@ -1053,7 +1053,7 @@ export const apiService = {
     },
 
     controlIoTDevice: async (state: 'on' | 'off', deviceId = 'ESP32_Fan_Gateway') => {
-        const res = await fetch('/api/v1/iot/device/control', {
+        const res = await fetch(`${AI_API_BASE_URL}/iot/device/control`, {
             method: 'POST',
             headers: authHeaders({ 'Content-Type': 'application/json' }),
             body: JSON.stringify({ state: state === 'on', device_id: deviceId }),

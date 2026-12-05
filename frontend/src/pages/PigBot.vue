@@ -33,7 +33,7 @@ import {
   markPigBotAlertAsConsumed,
 } from '../services/alertVoice';
 import AnatomyPig3D, { PIG_ANATOMY_PARTS, type PigPartId } from '../components/AnatomyPig3D.vue';
-import { cn } from '../utils';
+import { assetUrl, cn } from '../utils';
 
 interface ChatMessage {
   id: string;
@@ -835,7 +835,7 @@ const stopRecording = () => {
           <div class="relative shrink-0">
             <img
               v-if="!avatarFailed"
-              src="/pigbot-avatar.jpeg"
+              :src="assetUrl('pigbot-avatar.jpeg')"
               alt="PigBOT"
               class="w-11 h-11 rounded-2xl object-cover shadow-md border border-white"
               @error="avatarFailed = true"
