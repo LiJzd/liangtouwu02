@@ -32,7 +32,8 @@ import http, { assetUrl, cn } from '../utils';
 const router = useRouter();
 
 interface RealPigRecord {
-  id: string;
+  id?: string;
+  pigId?: string;
   score?: number;
   issue?: string | null;
   bodyTemp?: number;
@@ -41,6 +42,10 @@ interface RealPigRecord {
   area?: string;
   currentWeightKg?: number;
   currentMonth?: number;
+}
+
+function resolvePigId(pig: RealPigRecord): string {
+  return String(pig.id || pig.pigId || '');
 }
 
 interface EnvTrendItem {
@@ -99,10 +104,11 @@ const riskMeta = (risk: string) => {
 };
 
 function openAbnormalConsult(pig: RealPigRecord) {
+  const pid = resolvePigId(pig);
   router.push({
     path: '/pig-bot',
     query: {
-      pigId: pig.id,
+      pigId: pid,
       issue: pig.issue || '体征异常复核',
       area: pig.area || '',
     },
@@ -110,9 +116,10 @@ function openAbnormalConsult(pig: RealPigRecord) {
 }
 
 function openAnatomyInspect(pig: RealPigRecord) {
+  const pid = resolvePigId(pig);
   router.push({
     path: '/anatomy',
-    query: { pigId: pig.id },
+    query: pid ? { pigId: pid } : {},
   });
 }
 
@@ -421,12 +428,12 @@ onUnmounted(() => {
           <div v-if="abnormalList.length > 0" class="space-y-3">
             <div
               v-for="pig in abnormalList"
-              :key="pig.id"
+              :key="resolvePigId(pig)"
               class="p-4 rounded-2xl bg-white/75 border border-black/[0.06] space-y-2.5"
             >
               <div class="flex items-center justify-between gap-2">
                 <div class="flex items-center gap-2 min-w-0">
-                  <span class="text-sm font-bold text-[#1D1D1F] tabular-nums">{{ pig.id }}</span>
+                  <span class="text-sm font-bold text-[#1D1D1F] tabular-nums">{{ resolvePigId(pig) }}</span>
                   <span class="text-xs text-[#5F6368] truncate">{{ pig.breed || '两头乌' }} · {{ pig.area || '未分区' }}</span>
                 </div>
                 <span class="px-2 py-0.5 rounded-full bg-[#FF3B30]/12 text-[#D70015] text-xs font-semibold tabular-nums shrink-0">

@@ -30,7 +30,8 @@
 - `AnatomyPig3D.vue`：将 `isUnmounted` 提升至顶层并在 `onBeforeUnmount` 无条件置位，在异步加载后早期退出分支完整释放 `composer`/`envTex`/`pmrem`/`extraDisposables`/`renderer`；按 `scrollProgress` 初始化首帧偏航/俯仰角消除初始偏移；
 - `SmartBarn3DStage.vue`：新增 `IntersectionObserver` 离屏暂停渲染与异步加载卸载保护；
 - `api.ts` / `RemoteControl.vue` / `Dashboard.vue` / `alertVoice.ts`：IoT 控制改传布尔 `state`、兼容 `current_state === 'OPEN'`、Dashboard 消费真实 `averageTemp`/`alertCount`、日期改用本地时区 `formatLocalDate()`、登出时取消 `speechSynthesis`；
-- 全站适配 `VITE_BASE_PATH`（默认本地 `/` 不变，生产构建支持 `/liangtouwu/`），兼容根路径本地开发与子路径反代部署。
+- 全站适配 `VITE_BASE_PATH`（默认本地 `/` 不变，生产构建支持 `/liangtouwu/`），兼容根路径本地开发与子路径反代部署；
+- **答辩级入口与总览重构（零作秀）**：修复 `.gitignore` 放行 `frontend/public/` 静态图片（彻底消除 `logo.png` 等裂图），并将 `4abdf5306f1a7165dc7eca7ed3f39f3e.mp4` 持久挂载至服务器 `/opt/liangtouwu/media/`；`Login.vue` 移除全部未登录模拟拆解/标红按钮与伪传感器读数，改为严谨工程模块概览；`Dashboard.vue` 移除首页 3D 演示台与硬编码假猪，全部 4 项核心指标、猪舍温湿度趋势、待复核异常个体（`PIG-001`/`PIG-003`）与告警列表 100% 消费真实接口，直接跳转 `/pig-bot` 异常问诊与 `/anatomy?pigId=` 全息解剖。
 
 ### 3. GitHub Actions CI/CD 流水线 (`.github/workflows/`)
 - [`ci.yml`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/.github/workflows/ci.yml)：并行执行 `frontend-ci`（Node 20 `tsc` + Vitest + Vite build）、`backend-ci`（JDK 21 Maven 5 模块反应器 `clean test package`）、`ai-service-ci`（Python 3.12 轻量依赖 `requirements-ci.txt` + 安全中间件与 441 项 DSH 回归测试）及 `quality-gate-summary`；
