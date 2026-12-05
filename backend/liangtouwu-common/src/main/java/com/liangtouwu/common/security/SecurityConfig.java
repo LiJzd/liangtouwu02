@@ -68,6 +68,7 @@ public class SecurityConfig {
     private static final String[] ADMIN_ONLY_PATHS = {
             "/alerts/all",
             "/alerts/batch",
+            "/alerts/*",
     };
 
     /**
@@ -234,6 +235,9 @@ public class SecurityConfig {
                         .requestMatchers(PUBLIC_PATHS).permitAll()
                         .requestMatchers(HttpMethod.DELETE, ADMIN_ONLY_PATHS).hasRole(Roles.ADMIN)
                         .requestMatchers(HttpMethod.POST, ADMIN_ONLY_POST_PATHS).hasRole(Roles.ADMIN)
+                        // 写入告警并全员语音广播会影响现场调度，限于管理员与技术员。
+                        .requestMatchers(HttpMethod.POST, "/alerts")
+                            .hasAnyRole(Roles.ADMIN, Roles.TECHNICIAN)
                         // 注入模拟告警会污染真实告警数据，限于管理员与技术员。
                         .requestMatchers("/alerts/simulate/**", "/alerts/simulate")
                             .hasAnyRole(Roles.ADMIN, Roles.TECHNICIAN)

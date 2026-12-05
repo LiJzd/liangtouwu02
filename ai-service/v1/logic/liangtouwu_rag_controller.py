@@ -1,10 +1,13 @@
 # -*- coding: utf-8 -*-
 import sys
-# 修复 Windows 终端中文输出乱码（确保输出流使用 UTF-8 编码）
-if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
-    sys.stdout = open(sys.stdout.fileno(), mode="w", encoding="utf-8", buffering=1)
-if sys.stderr.encoding and sys.stderr.encoding.lower() != "utf-8":
-    sys.stderr = open(sys.stderr.fileno(), mode="w", encoding="utf-8", buffering=1)
+# 安全将标准输出/错误重配置为 UTF-8（避免裸用 open(fileno()) 导致流句柄被 GC 关闭）
+for _stream in (sys.stdout, sys.stderr):
+    if _stream is not None and hasattr(_stream, "reconfigure"):
+        try:
+            if getattr(_stream, "encoding", "") and _stream.encoding.lower() != "utf-8":
+                _stream.reconfigure(encoding="utf-8")
+        except Exception:
+            pass
 
 """
 金华两头乌 RAG 向量检索控制器 (Liangtouwu RAG Controller)

@@ -43,6 +43,7 @@ const wrapRef = ref<HTMLDivElement | null>(null);
 const webglReady = ref(false);
 
 let cleanupFn: (() => void) | null = null;
+let isUnmounted = false;
 
 function canUseWebGL(): boolean {
   if (typeof window === 'undefined' || typeof document === 'undefined') return false;
@@ -105,7 +106,7 @@ onMounted(async () => {
   }
 
   webglReady.value = true;
-  let unmounted = false;
+  isUnmounted = false;
 
   const initW = wrap.clientWidth || 960;
   const initH = wrap.clientHeight || 440;
@@ -489,7 +490,7 @@ onMounted(async () => {
   let localMiniPigMat: THREE.Material | null = null;
   loadRealJinhuaPigAsset()
     .then((asset) => {
-      if (unmounted) return;
+      if (isUnmounted) return;
       const miniPigSkinMat = new THREE.MeshStandardMaterial({
         map: asset.skinTexture,
         roughnessMap: asset.roughnessTexture,
@@ -573,11 +574,24 @@ onMounted(async () => {
     ro.observe(wrap);
   }
 
+  let inView = true;
+  let io: IntersectionObserver | null = null;
+  if ('IntersectionObserver' in window) {
+    io = new IntersectionObserver(
+      (entries) => {
+        inView = Boolean(entries[0]?.isIntersecting);
+      },
+      { threshold: 0.02 },
+    );
+    io.observe(wrap);
+  }
+
   let rafId: number | null = null;
   let roofLift = props.roofOpen ? 1 : 0;
 
   const animate = (now: number) => {
     rafId = requestAnimationFrame(animate);
+    if (!inView || !renderer) return;
     const t = now * 0.001;
 
     if (!down) {
@@ -644,8 +658,9 @@ onMounted(async () => {
   rafId = requestAnimationFrame(animate);
 
   cleanupFn = () => {
-    unmounted = true;
+    isUnmounted = true;
     if (rafId !== null) cancelAnimationFrame(rafId);
+    io?.disconnect();
     ro?.disconnect();
     wrap.removeEventListener('pointerdown', onDown);
     window.removeEventListener('pointermove', onMove);
@@ -677,6 +692,7 @@ onMounted(async () => {
 });
 
 onBeforeUnmount(() => {
+  isUnmounted = true;
   cleanupFn?.();
 });
 </script>

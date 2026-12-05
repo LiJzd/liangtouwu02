@@ -223,10 +223,23 @@ class ApplicationSecuritySmokeTest {
     }
 
     @Test
-    @DisplayName("FARMER 账号无法清空告警，ADMIN 可以")
+    @DisplayName("FARMER 账号无法清空、单删或伪造广播告警，ADMIN 可以")
     void destructiveEndpointHonoursRoleFromRealLogin() throws Exception {
+        String farmerToken = loginAndGetToken("user");
         mockMvc.perform(delete("/alerts/all")
-                        .header("Authorization", "Bearer " + loginAndGetToken("user")))
+                        .header("Authorization", "Bearer " + farmerToken))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(403));
+
+        mockMvc.perform(delete("/alerts/1")
+                        .header("Authorization", "Bearer " + farmerToken))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(403));
+
+        mockMvc.perform(post("/alerts")
+                        .header("Authorization", "Bearer " + farmerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"pigId\":\"PIG-001\",\"area\":\"猪舍A\",\"type\":\"测试\",\"risk\":\"High\"}"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(403));
 

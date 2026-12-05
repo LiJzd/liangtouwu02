@@ -81,7 +81,7 @@ public class DashboardServiceImplTest {
 
         when(pigMapper.getAvgBodyTempByUserId("demo_user_001")).thenReturn(38.54);
         when(pigMapper.getAvgActivityLevelByUserId("demo_user_001")).thenReturn(88);
-        when(alertMapper.countTodayAlerts()).thenReturn(2);
+        when(alertMapper.countTodayAlertsByTenant("demo_user_001")).thenReturn(2);
 
         DashboardStats stats = dashboardService.getStats();
 

@@ -14,8 +14,11 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -208,5 +211,47 @@ class TenantIsolationIntegrationTest {
         // 两个租户的统计必须不同；若聚合漏了 user_id 条件，二者会完全一致。
         assertFalse(own.toString().equals(foreign.toString()),
                 "两个租户拿到了完全相同的统计，聚合查询很可能漏了 user_id 条件: " + own);
+    }
+
+    @Test
+    @DisplayName("告警查询、统计与删除均按租户物理隔离，绝不泄露或误删他人租户告警")
+    void alertsAndDashboardStatsAreTenantIsolated() throws Exception {
+        String ownAlerts = mockMvc.perform(get("/alerts")
+                        .header("Authorization", bearer(OWN_TENANT)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertTrue(ownAlerts.contains("PIG-001"), "本租户应看到 PIG-001 告警: " + ownAlerts);
+        assertFalse(ownAlerts.contains(FOREIGN_PIG), "本租户绝不应看到跨租户哨兵告警: " + ownAlerts);
+
+        String foreignAlerts = mockMvc.perform(get("/alerts")
+                        .header("Authorization", bearer("tenant_other_farm")))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertTrue(foreignAlerts.contains(FOREIGN_PIG), "他人租户应看到自己的告警: " + foreignAlerts);
+        assertFalse(foreignAlerts.contains("PIG-001"), "他人租户绝不应看到 demo_user_001 告警: " + foreignAlerts);
+
+        // 本租户 ADMIN 尝试按 ID 删除他人租户的哨兵告警 (id=900)，不应删掉
+        String ownAdminBearer = "Bearer " + jwtUtils.generateToken("admin", OWN_TENANT, "ADMIN");
+        mockMvc.perform(delete("/alerts/900")
+                        .header("Authorization", ownAdminBearer))
+                .andExpect(status().isOk());
+
+        String foreignAlertsAfterDelete = mockMvc.perform(get("/alerts")
+                        .header("Authorization", bearer("tenant_other_farm")))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertTrue(foreignAlertsAfterDelete.contains(FOREIGN_PIG),
+                "跨租户 DELETE /alerts/900 不应影响 tenant_other_farm 的告警");
+
+        JsonNode ownStats = objectMapper.readTree(
+                mockMvc.perform(get("/dashboard/stats").header("Authorization", bearer(OWN_TENANT)))
+                        .andExpect(status().isOk())
+                        .andReturn().getResponse().getContentAsString()).path("data");
+        JsonNode foreignStats = objectMapper.readTree(
+                mockMvc.perform(get("/dashboard/stats").header("Authorization", bearer("tenant_other_farm")))
+                        .andExpect(status().isOk())
+                        .andReturn().getResponse().getContentAsString()).path("data");
+        assertEquals(2, ownStats.path("alertCount").asInt(), "demo_user_001 告警数应为 2");
+        assertEquals(1, foreignStats.path("alertCount").asInt(), "tenant_other_farm 告警数应为 1");
     }
 }

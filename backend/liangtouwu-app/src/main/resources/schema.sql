@@ -48,6 +48,7 @@ CREATE TABLE IF NOT EXISTS pig (
 -- 告警信息表
 CREATE TABLE IF NOT EXISTS alert (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    tenant_id VARCHAR(64) NOT NULL DEFAULT 'demo_user_001' COMMENT '所属租户，多租户隔离依据',
     pig_id VARCHAR(64) COMMENT '关联猪只 ID',
     area VARCHAR(100) COMMENT '发生位置',
     type VARCHAR(50) COMMENT '报警类型',

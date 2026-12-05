@@ -45,7 +45,7 @@ public class AnalysisController {
     }
 
     @GetMapping("/pigs/{pigId}/growth-curve")
-    public com.liangtouwu.common.vo.ApiResponse<List<Map<String, Object>>> getGrowthCurve(@PathVariable String pigId) {
+    public com.liangtouwu.common.vo.ApiResponse<List<Map<String, Object>>> getGrowthCurve(@PathVariable("pigId") String pigId) {
         return com.liangtouwu.common.vo.ApiResponse.success(growthCurveService.getGrowthCurve(pigId));
     }
 }

@@ -32,6 +32,8 @@ const stats = ref({
   count: '1,580',
   coreCohort: 100,
   healthRate: '99.2%',
+  averageTemp: '38.6°C',
+  alertCount: 2,
   countChange: '+2.4%',
   efficiency: '92.5%',
   mortality: '0.5%',
@@ -210,6 +212,12 @@ onMounted(async () => {
     if (d.healthRate) {
       stats.value.healthRate = `${Number(d.healthRate).toFixed(1)}%`;
     }
+    if (d.averageTemp !== undefined && d.averageTemp !== null && Number(d.averageTemp) > 0) {
+      stats.value.averageTemp = `${Number(d.averageTemp).toFixed(1)}°C`;
+    }
+    if (d.alertCount !== undefined && d.alertCount !== null) {
+      stats.value.alertCount = Number(d.alertCount);
+    }
   }
 
   if (abnRes.status === 'fulfilled' && Array.isArray(abnRes.value?.data) && abnRes.value.data.length > 0) {
@@ -354,7 +362,7 @@ function initMultiGasChart(el: HTMLElement) {
         <div>
           <h1 class="page-title">两头乌牧场今日总览</h1>
           <p class="page-subtitle">
-            在栏 {{ stats.count }} 头，{{ abnormalFocusList.length }} 头需要关注。点选关注个体，3D 模型会同步标出病灶部位。
+            在栏 {{ stats.count }} 头，耳均体温 {{ stats.averageTemp }}，今日告警 {{ stats.alertCount }} 条，{{ abnormalFocusList.length }} 头需要关注。点选关注个体，3D 模型会同步标出病灶部位。
           </p>
         </div>
 

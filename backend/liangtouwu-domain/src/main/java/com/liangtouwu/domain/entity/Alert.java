@@ -32,6 +32,11 @@ public class Alert {
     private Long id;
 
     /**
+     * 所属租户 ID（多租户物理隔离依据）
+     */
+    private String tenantId;
+
+    /**
      * 相关猪只 ID
      */
     private String pigId;

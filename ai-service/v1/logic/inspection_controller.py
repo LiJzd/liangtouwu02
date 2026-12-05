@@ -48,13 +48,13 @@ def _compute_pig_kinetics(raw_pig_id: str) -> Dict[str, Any]:
     idx = (int(digits) - 1) if digits else 0
     current_month = 2 + (idx % 8)  # 2 ~ 9 月龄
 
-    # 兼容 data.sql 中的特定种子猪体重与月龄
-    norm_upper = raw_pig_id.upper().replace("_", "-")
-    if norm_upper in {"PIG-001", "PIG001"} and "-" in raw_pig_id:
+    # 兼容 data.sql 中的特定种子猪体重与月龄（无论是否带连字符/下划线均一致命中）
+    compact_upper = raw_pig_id.upper().replace("_", "").replace("-", "")
+    if compact_upper == "PIG001":
         current_month = 5
         current_weight = 47.5
         area = "一号舍-A区"
-    elif norm_upper in {"PIG-003", "PIG003"} and "-" in raw_pig_id:
+    elif compact_upper == "PIG003":
         current_month = 3
         current_weight = 29.1
         area = "一号舍-B区"

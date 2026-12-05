@@ -22,8 +22,10 @@ INSERT INTO pig (id, user_id, score, issue, body_temp, activity_level, breed, ar
 -- 它会连同这一行一起返回，测试即可发现。
 INSERT INTO pig (id, user_id, score, issue, body_temp, activity_level, breed, area, current_weight_kg, current_month) VALUES ('PIG-900', 'tenant_other_farm', 99, '跨租户哨兵，不应出现在 demo_user_001 的结果里', 41.0, 10, '两头乌', '他人猪舍', 55.0, 6) ON DUPLICATE KEY UPDATE user_id=VALUES(user_id), score=VALUES(score), issue=VALUES(issue), body_temp=VALUES(body_temp), activity_level=VALUES(activity_level), area=VALUES(area), current_weight_kg=VALUES(current_weight_kg), current_month=VALUES(current_month);
 
-INSERT INTO alert (id, pig_id, area, type, risk, timestamp) VALUES (1, 'PIG-001', '猪舍A', '发热', 'High', '2023-10-27 10:00:00') ON DUPLICATE KEY UPDATE pig_id=VALUES(pig_id), area=VALUES(area), type=VALUES(type), risk=VALUES(risk), timestamp=VALUES(timestamp);
-INSERT INTO alert (id, pig_id, area, type, risk, timestamp) VALUES (2, 'PIG-003', '猪舍A', '受伤', 'Medium', '2023-10-27 11:30:00') ON DUPLICATE KEY UPDATE pig_id=VALUES(pig_id), area=VALUES(area), type=VALUES(type), risk=VALUES(risk), timestamp=VALUES(timestamp);
+INSERT INTO alert (id, tenant_id, pig_id, area, type, risk, timestamp) VALUES (1, 'demo_user_001', 'PIG-001', '猪舍A', '发热', 'High', '2023-10-27 10:00:00') ON DUPLICATE KEY UPDATE tenant_id=VALUES(tenant_id), pig_id=VALUES(pig_id), area=VALUES(area), type=VALUES(type), risk=VALUES(risk), timestamp=VALUES(timestamp);
+INSERT INTO alert (id, tenant_id, pig_id, area, type, risk, timestamp) VALUES (2, 'demo_user_001', 'PIG-003', '猪舍A', '受伤', 'Medium', '2023-10-27 11:30:00') ON DUPLICATE KEY UPDATE tenant_id=VALUES(tenant_id), pig_id=VALUES(pig_id), area=VALUES(area), type=VALUES(type), risk=VALUES(risk), timestamp=VALUES(timestamp);
+-- 另一租户的哨兵告警：验证 GET /alerts、GET /dashboard/stats 与删除接口的租户隔离。
+INSERT INTO alert (id, tenant_id, pig_id, area, type, risk, timestamp, message) VALUES (900, 'tenant_other_farm', 'PIG-900', '他人猪舍', '跨租户告警哨兵', 'Critical', '2023-10-27 12:00:00', '跨租户哨兵告警，不应出现在 demo_user_001 的结果里') ON DUPLICATE KEY UPDATE tenant_id=VALUES(tenant_id), pig_id=VALUES(pig_id), area=VALUES(area), type=VALUES(type), risk=VALUES(risk), timestamp=VALUES(timestamp), message=VALUES(message);
 
 -- ⚠️ 演示/测试种子账号（仅本地开发使用）
 --    明文口令（勿泄露到日志或文档）：

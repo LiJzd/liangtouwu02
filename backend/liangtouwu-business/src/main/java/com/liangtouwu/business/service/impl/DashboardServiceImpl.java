@@ -47,7 +47,9 @@ public class DashboardServiceImpl implements DashboardService {
         Integer avgActivity = tenantId != null
                 ? pigMapper.getAvgActivityLevelByUserId(tenantId)
                 : pigMapper.getAverageActivityLevel();
-        Integer alertCount = alertMapper.countTodayAlerts();
+        Integer alertCount = tenantId != null
+                ? alertMapper.countTodayAlertsByTenant(tenantId)
+                : alertMapper.countTodayAlerts();
 
         return DashboardStats.builder()
                 .averageTemp(avgTemp != null ? BigDecimal.valueOf(avgTemp).setScale(1, RoundingMode.HALF_UP) : BigDecimal.ZERO)

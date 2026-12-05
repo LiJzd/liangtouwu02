@@ -1,10 +1,13 @@
 package com.liangtouwu.business.service.impl;
 
 import com.liangtouwu.business.dto.AlertBroadcastRequest;
+import com.liangtouwu.common.security.VerifiedIdentity;
 import com.liangtouwu.domain.entity.Alert;
 import com.liangtouwu.business.mapper.AlertMapper;
 import com.liangtouwu.business.service.AlertRealtimeService;
 import com.liangtouwu.business.service.AlertService;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
@@ -26,15 +29,32 @@ public class AlertServiceImpl implements AlertService {
         this.alertRealtimeService = alertRealtimeService;
     }
 
+    private String currentTenantId() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth != null && auth.getPrincipal() instanceof VerifiedIdentity identity) {
+            String tid = identity.getTenantId();
+            if (StringUtils.hasText(tid)) {
+                return tid.trim();
+            }
+        }
+        return null;
+    }
+
     @Override
     public List<Alert> getAlerts(String search, String risk, String area) {
+        String tenantId = currentTenantId();
+        if (tenantId != null) {
+            return alertMapper.findByConditionForTenant(tenantId, search, risk, area);
+        }
         return alertMapper.findByCondition(search, risk, area);
     }
 
     @Transactional(rollbackFor = Exception.class)
     @Override
     public Alert createAndBroadcastAlert(AlertBroadcastRequest request) {
+        String tenantId = currentTenantId();
         Alert alert = Alert.builder()
+                .tenantId(tenantId != null ? tenantId : "demo_user_001")
                 .pigId(defaultValue(request.getPigId(), "UNKNOWN"))
                 .area(defaultValue(request.getArea(), "未分区"))
                 .type(defaultValue(request.getType(), "异常预警"))
@@ -52,25 +72,44 @@ public class AlertServiceImpl implements AlertService {
     @Transactional(rollbackFor = Exception.class)
     @Override
     public void deleteAlert(Long id) {
-        alertMapper.deleteAlertById(id);
+        String tenantId = currentTenantId();
+        if (tenantId != null) {
+            alertMapper.deleteAlertByIdForTenant(id, tenantId);
+        } else {
+            alertMapper.deleteAlertById(id);
+        }
     }
 
     @Transactional(rollbackFor = Exception.class)
     @Override
     public void deleteAlerts(List<Long> ids) {
         if (ids != null && !ids.isEmpty()) {
-            alertMapper.deleteAlertsByIds(ids);
+            String tenantId = currentTenantId();
+            if (tenantId != null) {
+                alertMapper.deleteAlertsByIdsForTenant(ids, tenantId);
+            } else {
+                alertMapper.deleteAlertsByIds(ids);
+            }
         }
     }
 
     @Transactional(rollbackFor = Exception.class)
     @Override
     public void clearAllAlerts() {
-        alertMapper.deleteAll();
+        String tenantId = currentTenantId();
+        if (tenantId != null) {
+            alertMapper.deleteAllForTenant(tenantId);
+        } else {
+            alertMapper.deleteAll();
+        }
     }
 
     @Override
     public SseEmitter subscribe() {
+        String tenantId = currentTenantId();
+        if (tenantId != null) {
+            return alertRealtimeService.subscribe(tenantId);
+        }
         return alertRealtimeService.subscribe();
     }
 

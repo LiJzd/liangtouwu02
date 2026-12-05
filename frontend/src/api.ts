@@ -142,6 +142,14 @@ const USE_REAL_API = true; // 已开启真实 API 模式以对接后端
 // 模拟延迟
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** 按本地时区格式化 YYYY-MM-DD，避免 UTC 跨午夜导致日期回退一天 */
+function formatLocalDate(date: Date = new Date()): string {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+}
+
 // 生成模拟简报内容（数学分项 100.0% 严密自洽）
 function generateMockBriefingContent(date: string, dayOffset: number): string {
     const healthScores = [93, 91, 95, 90, 92];
@@ -633,7 +641,7 @@ export const apiService = {
             for (let i = 0; i < count; i++) {
                 const date = new Date(today);
                 date.setDate(date.getDate() - (i + 1));
-                const dateStr = date.toISOString().split('T')[0];
+                const dateStr = formatLocalDate(date);
                 mockBriefings.push({
                     id: 200 - i,
                     briefingDate: dateStr,
@@ -692,7 +700,7 @@ export const apiService = {
         }
         // 模拟生成简报（延迟2秒模拟AI处理时间）
         await delay(2000);
-        const today = new Date().toISOString().split('T')[0];
+        const today = formatLocalDate();
         return {
             id: Date.now(),
             briefingDate: today,
@@ -711,7 +719,7 @@ export const apiService = {
         const runMockStream = async () => {
             onEvent({ event: 'status', data: { message: '正在激活模拟简报链路...' } });
             await delay(600);
-            const today = new Date().toISOString().split('T')[0];
+            const today = formatLocalDate();
             const mockContent = generateMockBriefingContent(today, 0);
             onEvent({ event: 'status', data: { message: '正在构建简报内容帧...' } });
             const chunkSize = 20;
@@ -1048,7 +1056,7 @@ export const apiService = {
         const res = await fetch('/api/v1/iot/device/control', {
             method: 'POST',
             headers: authHeaders({ 'Content-Type': 'application/json' }),
-            body: JSON.stringify({ state, device_id: deviceId }),
+            body: JSON.stringify({ state: state === 'on', device_id: deviceId }),
         });
         if (!res.ok) throw new Error(`IoT control failed: ${res.status}`);
         return await res.json();

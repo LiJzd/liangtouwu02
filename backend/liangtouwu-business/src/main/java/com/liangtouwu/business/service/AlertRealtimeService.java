@@ -11,6 +11,8 @@ import java.io.IOException;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 @Slf4j
@@ -18,24 +20,37 @@ import java.util.concurrent.CopyOnWriteArrayList;
 public class AlertRealtimeService {
 
     private final List<SseEmitter> emitters = new CopyOnWriteArrayList<>();
+    private final Map<SseEmitter, String> emitterTenants = new ConcurrentHashMap<>();
 
     public SseEmitter subscribe() {
+        return subscribe(null);
+    }
+
+    public SseEmitter subscribe(String tenantId) {
         // 设置超时时间为5分钟（300秒），防止频繁断连
         SseEmitter emitter = new SseEmitter(300_000L);
         emitters.add(emitter);
-        log.info("New SSE subscription established. Active emitters: {}", emitters.size());
+        if (tenantId != null && !tenantId.isBlank()) {
+            emitterTenants.put(emitter, tenantId.trim());
+        }
+        log.info("New SSE subscription established (tenant={}). Active emitters: {}", tenantId, emitters.size());
+
+        Runnable cleanup = () -> {
+            emitters.remove(emitter);
+            emitterTenants.remove(emitter);
+        };
 
         emitter.onCompletion(() -> {
-            emitters.remove(emitter);
+            cleanup.run();
             log.info("SSE subscription completed. Active emitters: {}", emitters.size());
         });
         emitter.onTimeout(() -> {
-            emitters.remove(emitter);
+            cleanup.run();
             log.info("SSE subscription timeout. Active emitters: {}", emitters.size());
             emitter.complete();
         });
         emitter.onError(error -> {
-            emitters.remove(emitter);
+            cleanup.run();
             log.error("SSE subscription error: {}. Active emitters: {}", error != null ? error.getMessage() : "unknown", emitters.size());
             try {
                 emitter.complete();
@@ -48,7 +63,7 @@ public class AlertRealtimeService {
                     .name("connected")
                     .data("alert-stream-ready"));
         } catch (IOException e) {
-            emitters.remove(emitter);
+            cleanup.run();
             emitter.completeWithError(e);
         }
 
@@ -56,7 +71,8 @@ public class AlertRealtimeService {
     }
 
     public void publish(Alert alert, String spokenText) {
-        log.info("Broadcasting alert to {} emitters: {}", emitters.size(), spokenText);
+        String alertTenant = alert != null ? alert.getTenantId() : null;
+        log.info("Broadcasting alert (tenant={}) to active emitters ({}): {}", alertTenant, emitters.size(), spokenText);
         AlertBroadcastEvent event = AlertBroadcastEvent.builder()
                 .eventId(buildEventId(alert))
                 .spokenText(spokenText)
@@ -65,6 +81,12 @@ public class AlertRealtimeService {
 
         List<SseEmitter> expired = new ArrayList<>();
         for (SseEmitter emitter : emitters) {
+            String subscriberTenant = emitterTenants.get(emitter);
+            // 多租户隔离：订阅者绑定了租户时，只接收本租户的告警推流
+            if (subscriberTenant != null && alertTenant != null && !alertTenant.isBlank()
+                    && !subscriberTenant.equals(alertTenant)) {
+                continue;
+            }
             try {
                 emitter.send(SseEmitter.event()
                         .name("alert")
@@ -77,6 +99,7 @@ public class AlertRealtimeService {
 
         expired.forEach(emitter -> {
             emitters.remove(emitter);
+            emitterTenants.remove(emitter);
             emitter.complete();
         });
     }
@@ -100,6 +123,7 @@ public class AlertRealtimeService {
 
         expired.forEach(emitter -> {
             emitters.remove(emitter);
+            emitterTenants.remove(emitter);
             emitter.complete();
         });
     }

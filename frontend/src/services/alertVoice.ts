@@ -173,6 +173,14 @@ export function stopAlertVoiceListener() {
     audioElement = null;
   }
 
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    try {
+      window.speechSynthesis.cancel();
+    } catch {
+      // ignore speechSynthesis errors in restricted environments
+    }
+  }
+
   queue.length = 0;
   seenEventIds.clear();
   alertVoiceState.connected = false;

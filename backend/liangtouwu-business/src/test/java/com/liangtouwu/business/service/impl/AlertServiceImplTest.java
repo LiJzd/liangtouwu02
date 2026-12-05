@@ -3,13 +3,17 @@ package com.liangtouwu.business.service.impl;
 import com.liangtouwu.business.dto.AlertBroadcastRequest;
 import com.liangtouwu.business.mapper.AlertMapper;
 import com.liangtouwu.business.service.AlertRealtimeService;
+import com.liangtouwu.common.security.VerifiedIdentity;
 import com.liangtouwu.domain.entity.Alert;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.util.Arrays;
@@ -32,6 +36,16 @@ public class AlertServiceImplTest {
 
     @InjectMocks
     private AlertServiceImpl alertService;
+
+    @BeforeEach
+    public void clearContextBefore() {
+        SecurityContextHolder.clearContext();
+    }
+
+    @AfterEach
+    public void clearContextAfter() {
+        SecurityContextHolder.clearContext();
+    }
 
     @Test
     public void testGetAlerts() {
@@ -104,5 +118,29 @@ public class AlertServiceImplTest {
 
         SseEmitter result = alertService.subscribe();
         assertEquals(emitter, result);
+    }
+
+    @Test
+    public void testTenantScopedOperations() {
+        VerifiedIdentity identity = VerifiedIdentity.builder()
+                .userId("admin")
+                .tenantId("demo_user_001")
+                .role("ADMIN")
+                .build();
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(identity, null, List.of())
+        );
+
+        List<Alert> alerts = List.of(Alert.builder().id(1L).tenantId("demo_user_001").build());
+        when(alertMapper.findByConditionForTenant("demo_user_001", "PIG", "High", "猪舍A"))
+                .thenReturn(alerts);
+        assertEquals(1, alertService.getAlerts("PIG", "High", "猪舍A").size());
+
+        alertService.deleteAlert(900L);
+        verify(alertMapper).deleteAlertByIdForTenant(900L, "demo_user_001");
+
+        SseEmitter emitter = new SseEmitter();
+        when(alertRealtimeService.subscribe("demo_user_001")).thenReturn(emitter);
+        assertEquals(emitter, alertService.subscribe());
     }
 }

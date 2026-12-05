@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+import logging
 import numpy as np  # 🚀 强制在任何其他逻辑前锁定 numpy 状态，解决 Py3.13 冲突
 """
 Liangtouwu AI Service - FastAPI Application Entry Point
@@ -25,7 +26,6 @@ from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 import importlib
-import logging
 import os
 import sys
 from datetime import datetime
@@ -232,16 +232,13 @@ _PUBLIC_PATHS = frozenset({
 @app.middleware("http")
 async def require_identity(request: Request, call_next):
     """
-    Reject unidentified requests at the edge.
+    Edge authentication & authorization middleware.
 
-    This is a coarse gate, not authentication. It used to accept *any* non-empty
-    `X-User-ID`, so `X-User-ID: admin` was a complete login — and in JWT mode it
-    still cannot verify anything, because signature checking needs the per-route
-    security context (`security/auth.py`, `security/tenant_context.py`).
-
-    So the rule here is: in JWT mode demand a bearer token be *present* and let
-    the route verify it; in the explicit dev-header mode accept `X-User-ID`. The
-    header path is refused outright in production.
+    Verifies JWT signature, expiry, claims and revocation denylist via
+    `security.auth.authenticate_headers` (or accepts `X-User-ID` strictly in
+    non-production `dev_insecure_headers` mode), attaches the resulting
+    `VerifiedIdentity` to `request.state.identity`, and enforces role gates
+    for sensitive hardware / vector-store mutation routes.
     """
     path = request.url.path
     if path in _PUBLIC_PATHS or path.startswith("/static"):
@@ -251,37 +248,78 @@ async def require_identity(request: Request, call_next):
         # Preflight carries no credentials by design; CORSMiddleware answers it.
         return await call_next(request)
 
-    auth_header = request.headers.get("authorization", "")
-    has_bearer = auth_header.lower().startswith("bearer ") and len(auth_header) > 7
+    _dsh = os.path.join(os.path.dirname(os.path.abspath(__file__)), "pigbot-dsh")
+    if _dsh not in sys.path:
+        sys.path.insert(0, _dsh)
 
-    auth_mode = (os.getenv("PIGBOT_AUTH_MODE") or "jwt").strip().lower()
-    if auth_mode == "dev_insecure_headers":
-        if _is_production():
-            logger.critical(
-                "[AUTH] PIGBOT_AUTH_MODE=dev_insecure_headers in production; refusing request"
-            )
+    from security.auth import (
+        AuthConfigurationError,
+        AuthenticationError,
+        authenticate_headers,
+    )
+
+    try:
+        identity = authenticate_headers(dict(request.headers))
+    except AuthConfigurationError as exc:
+        logger.critical("[AUTH] Auth configuration error on %s: %s", path, exc)
+        return JSONResponse(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            content={
+                "code": 500,
+                "message": "Server authentication misconfigured",
+                "timestamp": datetime.now().isoformat(),
+            },
+        )
+    except AuthenticationError as exc:
+        if exc.reason == "denylist_unavailable":
+            logger.error("[AUTH] Denylist unavailable for %s: %s", path, exc)
             return JSONResponse(
-                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 content={
-                    "code": 500,
-                    "message": "Server misconfigured: insecure auth mode in production",
+                    "code": 503,
+                    "message": str(exc),
+                    "retryable": True,
                     "timestamp": datetime.now().isoformat(),
                 },
             )
-        if has_bearer or request.headers.get("x-user-id"):
-            return await call_next(request)
-        detail = "Missing X-User-ID header (dev_insecure_headers mode)"
-    else:
-        if has_bearer:
-            return await call_next(request)
-        detail = "Missing or malformed Authorization: Bearer <token> header"
+        logger.warning("[AUTH] Rejected request to %s (%s): %s", path, exc.reason, exc)
+        return JSONResponse(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            content={
+                "code": 401,
+                "message": str(exc),
+                "reason": exc.reason,
+                "timestamp": datetime.now().isoformat(),
+            },
+            headers={"WWW-Authenticate": "Bearer"},
+        )
 
-    logger.warning("[AUTH] Unidentified request to %s: %s", path, detail)
-    return JSONResponse(
-        status_code=status.HTTP_401_UNAUTHORIZED,
-        content={"code": 401, "message": detail, "timestamp": datetime.now().isoformat()},
-        headers={"WWW-Authenticate": "Bearer"},
-    )
+    request.state.identity = identity
+
+    # 硬件控制与向量库重建端点角色门禁
+    role = (identity.role or "").upper()
+    if path == "/api/v1/iot/device/control" and role == "GUEST":
+        logger.warning("[AUTH] Forbidden IoT control by GUEST user=%s", identity.user_id)
+        return JSONResponse(
+            status_code=status.HTTP_403_FORBIDDEN,
+            content={
+                "code": 403,
+                "message": "访客角色无权控制物理猪舍设备",
+                "timestamp": datetime.now().isoformat(),
+            },
+        )
+    if path == "/api/v1/rag/liangtouwu/init" and role not in {"ADMIN", "TECHNICIAN"}:
+        logger.warning("[AUTH] Forbidden RAG rebuild by role=%s user=%s", role, identity.user_id)
+        return JSONResponse(
+            status_code=status.HTTP_403_FORBIDDEN,
+            content={
+                "code": 403,
+                "message": "仅管理员或技术员可执行知识库重建",
+                "timestamp": datetime.now().isoformat(),
+            },
+        )
+
+    return await call_next(request)
 
 
 

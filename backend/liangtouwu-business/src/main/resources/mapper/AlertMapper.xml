@@ -18,17 +18,43 @@
         ORDER BY id DESC
     </select>
 
+    <select id="findByConditionForTenant" resultType="com.liangtouwu.domain.entity.Alert">
+        SELECT * FROM alert
+        <where>
+            tenant_id = #{tenantId}
+            <if test="search != null and search != ''">
+                AND (pig_id LIKE CONCAT('%', #{search}, '%') OR type LIKE CONCAT('%', #{search}, '%'))
+            </if>
+            <if test="risk != null and risk != ''">
+                AND risk = #{risk}
+            </if>
+            <if test="area != null and area != ''">
+                AND area = #{area}
+            </if>
+            AND (message NOT LIKE '模拟告警%' OR message IS NULL)
+        </where>
+        ORDER BY id DESC
+    </select>
+
     <select id="countTodayAlerts" resultType="java.lang.Integer">
         SELECT COUNT(*) FROM alert WHERE (message NOT LIKE '模拟告警%' OR message IS NULL)
     </select>
 
+    <select id="countTodayAlertsByTenant" resultType="java.lang.Integer">
+        SELECT COUNT(*) FROM alert WHERE tenant_id = #{tenantId} AND (message NOT LIKE '模拟告警%' OR message IS NULL)
+    </select>
+
     <insert id="insertAlert" parameterType="com.liangtouwu.domain.entity.Alert" useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO alert (pig_id, area, type, risk, timestamp, message)
-        VALUES (#{pigId}, #{area}, #{type}, #{risk}, #{timestamp}, #{message})
+        INSERT INTO alert (tenant_id, pig_id, area, type, risk, timestamp, message)
+        VALUES (COALESCE(#{tenantId}, 'demo_user_001'), #{pigId}, #{area}, #{type}, #{risk}, #{timestamp}, #{message})
     </insert>
 
     <delete id="deleteAlertById">
         DELETE FROM alert WHERE id = #{id}
+    </delete>
+
+    <delete id="deleteAlertByIdForTenant">
+        DELETE FROM alert WHERE id = #{id} AND tenant_id = #{tenantId}
     </delete>
     
     <delete id="deleteAlertsByIds">
@@ -38,7 +64,18 @@
         </foreach>
     </delete>
 
+    <delete id="deleteAlertsByIdsForTenant">
+        DELETE FROM alert WHERE tenant_id = #{tenantId} AND id IN
+        <foreach item="item" collection="ids" open="(" separator="," close=")">
+            #{item}
+        </foreach>
+    </delete>
+
     <delete id="deleteAll">
         DELETE FROM alert
+    </delete>
+
+    <delete id="deleteAllForTenant">
+        DELETE FROM alert WHERE tenant_id = #{tenantId}
     </delete>
 </mapper>

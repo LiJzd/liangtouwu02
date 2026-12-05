@@ -60,7 +60,7 @@ public class AlertController {
     }
 
     @DeleteMapping("/{id}")
-    public ApiResponse<Void> deleteAlert(@PathVariable Long id) {
+    public ApiResponse<Void> deleteAlert(@PathVariable("id") Long id) {
         alertService.deleteAlert(id);
         return ApiResponse.success(null);
     }
@@ -84,9 +84,9 @@ public class AlertController {
 
     @GetMapping("/simulate/mock")
     public ApiResponse<Map<String, Object>> simulateMock(
-            @RequestParam(defaultValue = "SIM-PIG-001") String pigId,
-            @RequestParam(defaultValue = "一号猪舍") String area,
-            @RequestParam(defaultValue = "模拟环境异常") String type
+            @RequestParam(value = "pigId", defaultValue = "SIM-PIG-001") String pigId,
+            @RequestParam(value = "area", defaultValue = "一号猪舍") String area,
+            @RequestParam(value = "type", defaultValue = "模拟环境异常") String type
     ) {
         AlertSimulationRequest request = new AlertSimulationRequest();
         request.setPigId(pigId);

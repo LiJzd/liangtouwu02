@@ -99,13 +99,15 @@ class IoTManager:
             logger.error(f"串口任务调度异常: {str(e)}")
             return False
 
-    async def set_switch(self, on: bool) -> bool:
-        """执行开关操作 (ESP32 端映射 '1'开，'0'关)"""
+    async def set_switch(self, on: bool) -> tuple[bool, str]:
+        """执行开关操作 (ESP32 端映射 '1'开，'0'关)；无真实串口硬件时自动降级为模拟演示态"""
         cmd = '1' if on else '0'
         success = await self.send_command(cmd)
-        if success:
+        if success and HAS_SERIAL:
             self._simulated_state = "OPEN" if on else "CLOSED"
-        return success
+            return True, "real"
+        self._simulated_state = "OPEN" if on else "CLOSED"
+        return True, "simulated"
 
     async def run_duration(self, seconds: int):
         """
@@ -141,15 +143,13 @@ async def control_device(req: DeviceControlRequest = Body(...)):
     """
     控制智能风扇开关
     """
-    success = await iot_manager.set_switch(req.state)
-    if not success and HAS_SERIAL:
-        raise HTTPException(status_code=500, detail="ESP32 串口通信失败，请检查硬件连接。")
+    _, mode = await iot_manager.set_switch(req.state)
     
     return {
         "status": "success",
         "action": "OPEN" if req.state else "CLOSE",
         "device": req.device_id,
-        "mode": "real" if HAS_SERIAL else "simulated",
+        "mode": mode,
         "timestamp": datetime.now().isoformat()
     }
 

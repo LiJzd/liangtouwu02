@@ -2,8 +2,11 @@ package com.liangtouwu.business.service.impl;
 
 import com.liangtouwu.business.mapper.DailyBriefingMapper;
 import com.liangtouwu.business.service.DailyBriefingService;
+import com.liangtouwu.common.security.Roles;
+import com.liangtouwu.common.util.JwtUtils;
 import com.liangtouwu.domain.entity.DailyBriefing;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.web.client.RestTemplateBuilder;
 import org.springframework.http.HttpEntity;
@@ -33,6 +36,9 @@ public class DailyBriefingServiceImpl implements DailyBriefingService {
     private final RestTemplate restTemplate;
     private final String fastApiBaseUrl;
 
+    @Autowired(required = false)
+    private JwtUtils jwtUtils;
+
     public DailyBriefingServiceImpl(
             DailyBriefingMapper dailyBriefingMapper,
             RestTemplateBuilder restTemplateBuilder,
@@ -40,6 +46,24 @@ public class DailyBriefingServiceImpl implements DailyBriefingService {
         this.dailyBriefingMapper = dailyBriefingMapper;
         this.restTemplate = restTemplateBuilder.build();
         this.fastApiBaseUrl = fastApiBaseUrl;
+    }
+
+    private String resolveOutboundAuthorization() {
+        if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attrs) {
+            String auth = attrs.getRequest().getHeader(HttpHeaders.AUTHORIZATION);
+            if (auth != null && !auth.isBlank()) {
+                return auth;
+            }
+        }
+        if (jwtUtils != null) {
+            try {
+                return "Bearer " + jwtUtils.generateToken(
+                        "svc_java_briefing", "demo_user_001", Roles.ADMIN, List.of(), "api");
+            } catch (Exception e) {
+                log.warn("Failed to mint service-to-service JWT for daily briefing: {}", e.getMessage());
+            }
+        }
+        return null;
     }
 
     @Scheduled(cron = "0 0 12 * * ?")
@@ -62,11 +86,9 @@ public class DailyBriefingServiceImpl implements DailyBriefingService {
 
             HttpHeaders headers = new HttpHeaders();
             headers.setContentType(MediaType.APPLICATION_JSON);
-            if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attrs) {
-                String auth = attrs.getRequest().getHeader(HttpHeaders.AUTHORIZATION);
-                if (auth != null && !auth.isBlank()) {
-                    headers.set(HttpHeaders.AUTHORIZATION, auth);
-                }
+            String auth = resolveOutboundAuthorization();
+            if (auth != null && !auth.isBlank()) {
+                headers.set(HttpHeaders.AUTHORIZATION, auth);
             }
             HttpEntity<Map<String, Object>> entity = new HttpEntity<>(Collections.emptyMap(), headers);
 

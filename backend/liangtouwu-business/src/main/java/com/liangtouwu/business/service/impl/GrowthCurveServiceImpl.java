@@ -1,12 +1,20 @@
 package com.liangtouwu.business.service.impl;
 
 import com.liangtouwu.business.service.GrowthCurveService;
+import com.liangtouwu.common.security.Roles;
+import com.liangtouwu.common.util.JwtUtils;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.web.client.RestTemplateBuilder;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.time.Duration;
 import java.util.ArrayList;
@@ -25,6 +33,9 @@ public class GrowthCurveServiceImpl implements GrowthCurveService {
     private final RestTemplate restTemplate;
     private final String fastApiBaseUrl;
 
+    @Autowired(required = false)
+    private JwtUtils jwtUtils;
+
     public GrowthCurveServiceImpl(
             RestTemplateBuilder restTemplateBuilder,
             @Value("${ai.fastapi.base-url:http://localhost:8000}") String fastApiBaseUrl,
@@ -37,16 +48,42 @@ public class GrowthCurveServiceImpl implements GrowthCurveService {
                 .build();
     }
 
+    private String resolveOutboundAuthorization() {
+        if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attrs) {
+            String auth = attrs.getRequest().getHeader(HttpHeaders.AUTHORIZATION);
+            if (auth != null && !auth.isBlank()) {
+                return auth;
+            }
+        }
+        if (jwtUtils != null) {
+            try {
+                return "Bearer " + jwtUtils.generateToken(
+                        "svc_java_growth_curve", "demo_user_001", Roles.TECHNICIAN, List.of(), "api");
+            } catch (Exception e) {
+                log.warn("Failed to mint service-to-service JWT for growth curve: {}", e.getMessage());
+            }
+        }
+        return null;
+    }
+
     @Override
     public List<Map<String, Object>> getGrowthCurve(String pigId) {
         try {
             Map<String, Object> request = new HashMap<>();
             request.put("pig_id", pigId);
 
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_JSON);
+            String auth = resolveOutboundAuthorization();
+            if (auth != null && !auth.isBlank()) {
+                headers.set(HttpHeaders.AUTHORIZATION, auth);
+            }
+            HttpEntity<Map<String, Object>> entity = new HttpEntity<>(request, headers);
+
             @SuppressWarnings("unchecked")
             Map<String, Object> response = restTemplate.postForObject(
                     fastApiBaseUrl + GENERATE_PATH,
-                    request,
+                    entity,
                     Map.class
             );
 

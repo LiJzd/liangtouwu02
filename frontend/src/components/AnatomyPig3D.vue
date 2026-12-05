@@ -445,6 +445,7 @@ const effectiveMode = computed<DiagnosisViewMode>(() => {
 let cleanupFn: (() => void) | null = null;
 let syncStateFn: (() => void) | null = null;
 let resetCameraFn: (() => void) | null = null;
+let isUnmounted = false;
 
 defineExpose({
   resetView: () => resetCameraFn?.(),
@@ -694,7 +695,7 @@ onMounted(async () => {
   }
 
   webglReady.value = true;
-  let unmounted = false;
+  isUnmounted = false;
 
   const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const initW = wrap.clientWidth || 720;
@@ -841,7 +842,17 @@ onMounted(async () => {
 
   try {
     const asset = await loadRealJinhuaPigAsset();
-    if (unmounted) {
+    if (isUnmounted) {
+      extraDisposables.forEach((d) => d.dispose());
+      composer?.dispose();
+      envTex.dispose();
+      pmrem.dispose();
+      try {
+        renderer.forceContextLoss();
+        renderer.domElement.remove();
+      } catch {
+        // ignore
+      }
       renderer.dispose();
       return;
     }
@@ -944,13 +955,16 @@ onMounted(async () => {
     caudal: { yaw: 0.42, pitch: 0.14 },
   };
 
+  const initSp = typeof props.scrollProgress === 'number'
+    ? Math.max(0, Math.min(1, props.scrollProgress))
+    : null;
   let curExplode = effectiveExplode.value;
-  let curYaw = -0.35;
-  let curPitch = 0.08;
+  let curYaw = initSp !== null ? -0.22 - smoothstep(0.08, 0.85, initSp) * 0.48 : -0.35;
+  let curPitch = initSp !== null ? 0.05 + smoothstep(0.15, 0.85, initSp) * 0.16 : 0.08;
   let userYawOffset = 0;
   let userPitchOffset = 0;
-  let targetYaw = -0.35;
-  let targetPitch = 0.08;
+  let targetYaw = curYaw;
+  let targetPitch = curPitch;
   let mouseNormX = 0;
   let mouseNormY = 0;
   let zoomDistMul = 1.0;
@@ -1394,7 +1408,7 @@ onMounted(async () => {
   rafId = requestAnimationFrame(animate);
 
   cleanupFn = () => {
-    unmounted = true;
+    isUnmounted = true;
     if (rafId !== null) cancelAnimationFrame(rafId);
     if (idleTimer) clearTimeout(idleTimer);
     io?.disconnect();
@@ -1421,6 +1435,7 @@ onMounted(async () => {
 });
 
 onBeforeUnmount(() => {
+  isUnmounted = true;
   cleanupFn?.();
 });
 </script>

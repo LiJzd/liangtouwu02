@@ -234,10 +234,11 @@ onMounted(async () => {
 
   try {
     const iot = await apiService.getIoTDeviceStatus();
-    if (iot && typeof iot.fan_state === 'string') {
+    if (iot && (typeof iot.current_state === 'string' || typeof iot.fan_state === 'string')) {
       const fan = devices.value.find((d) => d.type === 'fan');
       if (fan && !localStorage.getItem(STORAGE_KEY)) {
-        fan.state = iot.fan_state === 'on';
+        const stateStr = String(iot.current_state ?? iot.fan_state ?? '').toUpperCase();
+        fan.state = stateStr === 'OPEN' || stateStr === 'ON';
       }
     }
   } catch {

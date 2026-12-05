@@ -38,20 +38,31 @@ async def test_gateway_cron_daily_briefing_audit_log():
 
 
 
-def test_gateway_web_request_success():
+def test_gateway_web_request_success(monkeypatch):
     """
-    断言前端能正确通过 gateway/handle 命中多模态表单解析流程。
+    断言前端能正确通过 gateway/handle 命中多模态表单解析流程（严格 JWT 模式）。
     """
-    # 模拟一个 form-data 请求
-    response = client.post(
-        "/api/v1/gateway/handle",
-        data={
-            "channel": "web",
-            "user_id": "test_user",
-            "messages": "[]",
-            "metadata": "{}"
-        },
-        headers={"x-user-id": "test_user"}
-    )
-    # 只要能走通 Gateway 处理逻辑即可
-    assert response.status_code in [200, 400, 422], f"Gateway 请求失败: {response.status_code}"
+    dsh_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "pigbot-dsh"))
+    if dsh_dir not in sys.path:
+        sys.path.insert(0, dsh_dir)
+    from security.auth import mint_token
+    from security.token_denylist import NullTokenDenylist, set_token_denylist, reset_token_denylist
+
+    monkeypatch.setenv("PIGBOT_AUTH_MODE", "jwt")
+    monkeypatch.setenv("PIGBOT_JWT_SECRET", "liangtouwu_unit_test_signing_secret_key_v1")
+    set_token_denylist(NullTokenDenylist())
+    try:
+        token = mint_token("test_user", "demo_user_001", "FARMER")
+        response = client.post(
+            "/api/v1/gateway/handle",
+            data={
+                "channel": "web",
+                "user_id": "test_user",
+                "messages": "[]",
+                "metadata": "{}"
+            },
+            headers={"Authorization": f"Bearer {token}"}
+        )
+        assert response.status_code in [200, 400, 422], f"Gateway 请求失败: {response.status_code} {response.text}"
+    finally:
+        reset_token_denylist()
