@@ -21,6 +21,7 @@ import {
 } from 'lucide-vue-next';
 import { apiService } from '../api';
 import { startSessionRenewal } from '../sessionRenewal';
+import { startAlertVoiceListener } from '../services/alertVoice';
 import AnatomyPig3D, { PIG_ANATOMY_PARTS, type PigPartId } from '../components/AnatomyPig3D.vue';
 import { magneticDirective as vMagnetic, springTiltDirective as vSpringTilt } from '../composables/useSpringTilt';
 import { cn } from '../utils';
@@ -77,6 +78,7 @@ async function handleSubmit() {
 
     if (res?.code === 200 && res?.data?.token) {
       startSessionRenewal();
+      startAlertVoiceListener();
 
       const redirect =
         typeof route.query.redirect === 'string' ? route.query.redirect : '/dashboard';

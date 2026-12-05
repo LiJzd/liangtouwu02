@@ -8,6 +8,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.web.client.RestTemplateBuilder;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -15,6 +17,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyEmitter;
 
 import java.io.BufferedReader;
@@ -68,6 +72,16 @@ public class InspectionServiceImpl implements InspectionService {
                 .build();
     }
 
+    private String currentAuthHeader() {
+        if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attrs) {
+            String auth = attrs.getRequest().getHeader(HttpHeaders.AUTHORIZATION);
+            if (auth != null && !auth.isBlank()) {
+                return auth;
+            }
+        }
+        return null;
+    }
+
     /**
      * 接口 1: 同步生成检测报告
      * 将请求转发给 FastAPI，等待完整报告生成后一次性返回。
@@ -75,12 +89,25 @@ public class InspectionServiceImpl implements InspectionService {
     @Override
     public InspectionGenerateResponse generateReport(InspectionGenerateRequest request) {
         try {
-            // 向 AI 后端发送 POST 请求
-            ResponseEntity<InspectionGenerateResponse> response = restTemplate.postForEntity(
-                    fastApiBaseUrl + GENERATE_PATH,
-                    request,
-                    InspectionGenerateResponse.class
-            );
+            String auth = currentAuthHeader();
+            ResponseEntity<InspectionGenerateResponse> response;
+            if (auth != null) {
+                HttpHeaders headers = new HttpHeaders();
+                headers.setContentType(MediaType.APPLICATION_JSON);
+                headers.set(HttpHeaders.AUTHORIZATION, auth);
+                HttpEntity<InspectionGenerateRequest> entity = new HttpEntity<>(request, headers);
+                response = restTemplate.postForEntity(
+                        fastApiBaseUrl + GENERATE_PATH,
+                        entity,
+                        InspectionGenerateResponse.class
+                );
+            } else {
+                response = restTemplate.postForEntity(
+                        fastApiBaseUrl + GENERATE_PATH,
+                        request,
+                        InspectionGenerateResponse.class
+                );
+            }
 
             InspectionGenerateResponse body = response.getBody();
             if (body != null) {
@@ -131,6 +158,8 @@ public class InspectionServiceImpl implements InspectionService {
         emitter.onTimeout(() -> log.warn("inspection stream timed out pigId={}", request.pigId()));
         emitter.onError(ex -> log.warn("inspection stream emitter error pigId={} error={}", request.pigId(), ex.toString()));
 
+        final String authHeader = currentAuthHeader();
+
         // 开启异步任务，避免阻塞 Servlet 容器主线程
         CompletableFuture.runAsync(() -> {
             try {
@@ -141,6 +170,9 @@ public class InspectionServiceImpl implements InspectionService {
                         clientHttpRequest -> {
                             clientHttpRequest.getHeaders().setContentType(MediaType.APPLICATION_JSON);
                             clientHttpRequest.getHeaders().setAccept(List.of(MediaType.TEXT_EVENT_STREAM, MediaType.ALL));
+                            if (authHeader != null) {
+                                clientHttpRequest.getHeaders().set(HttpHeaders.AUTHORIZATION, authHeader);
+                            }
                             objectMapper.writeValue(clientHttpRequest.getBody(), request);
                         },
                         clientHttpResponse -> {

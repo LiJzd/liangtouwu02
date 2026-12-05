@@ -225,7 +225,7 @@ logger.info(
 )
 
 _PUBLIC_PATHS = frozenset({
-    "/health", "/ready", "/docs", "/redoc", "/openapi.json", "/favicon.ico",
+    "/health", "/ready", "/api/v1/inspection/health", "/docs", "/redoc", "/openapi.json", "/favicon.ico",
 })
 
 
@@ -470,6 +470,8 @@ else:
 # an operator's commands vanish.
 mount_module("iot_control", "v1.logic.iot_controller",
              "/api/v1/iot", ["IOT Control"], required=True)
+mount_module("inspection", "v1.logic.inspection_controller",
+             "/api/v1/inspection", ["Inspection & Briefing"], required=True)
 mount_module("liangtouwu_rag", "v1.logic.liangtouwu_rag_controller",
              "/api/v1/rag/liangtouwu", ["Liangtouwu RAG"])
 

@@ -97,7 +97,7 @@ async def wrapper_run_farm_inspection(args: dict) -> str:
 
 async def wrapper_generate_daily_briefing(args: dict) -> str:
     """包装 daily_briefing_workflow"""
-    from v1.logic.daily_briefing_workflow import briefing_workflow_app
+    from v1.logic.daily_briefing_workflow import daily_briefing_app as briefing_workflow_app
     from langchain_core.messages import HumanMessage
     
     date_str = args.get("date", "today")

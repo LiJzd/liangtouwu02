@@ -485,6 +485,8 @@ onMounted(async () => {
 
   // 8. 栏位内加载真实 v4.0 金华两头乌猪群
   const miniPigs: THREE.Group[] = [];
+  const sharedGeos = new Set<THREE.BufferGeometry>();
+  let localMiniPigMat: THREE.Material | null = null;
   loadRealJinhuaPigAsset()
     .then((asset) => {
       if (unmounted) return;
@@ -494,9 +496,11 @@ onMounted(async () => {
         vertexColors: true,
         roughness: 0.58,
       });
+      localMiniPigMat = miniPigSkinMat;
 
       const protoPig = new THREE.Group();
       asset.shellGeometries.forEach((geo) => {
+        sharedGeos.add(geo);
         const m = new THREE.Mesh(geo, miniPigSkinMat);
         m.castShadow = true;
         protoPig.add(m);
@@ -563,7 +567,11 @@ onMounted(async () => {
     composer.setSize(w, h);
     bloomPass.setSize(w, h);
   };
-  window.addEventListener('resize', onResize, { passive: true });
+  let ro: ResizeObserver | null = null;
+  if (typeof ResizeObserver !== 'undefined') {
+    ro = new ResizeObserver(() => onResize());
+    ro.observe(wrap);
+  }
 
   let rafId: number | null = null;
   let roofLift = props.roofOpen ? 1 : 0;
@@ -638,16 +646,32 @@ onMounted(async () => {
   cleanupFn = () => {
     unmounted = true;
     if (rafId !== null) cancelAnimationFrame(rafId);
+    ro?.disconnect();
     wrap.removeEventListener('pointerdown', onDown);
     window.removeEventListener('pointermove', onMove);
     window.removeEventListener('pointerup', onUp);
-    window.removeEventListener('resize', onResize);
+    // 释放本沙盘自建几何体与材质（保留共享两头乌资产缓存）
+    scene.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      if (mesh.geometry && !sharedGeos.has(mesh.geometry)) {
+        mesh.geometry.dispose();
+      }
+      if (mesh.material) {
+        const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        mats.forEach((m) => m.dispose());
+      }
+    });
+    localMiniPigMat?.dispose();
     slattedTex.dispose();
-    pGeo.dispose();
-    pMat.dispose();
     composer.dispose();
     envTex.dispose();
     pmrem.dispose();
+    try {
+      renderer?.forceContextLoss();
+      renderer?.domElement?.remove();
+    } catch {
+      // ignore
+    }
     renderer?.dispose();
   };
 });

@@ -4,6 +4,7 @@ import {
   AlertOctagon,
   AlertTriangle,
   Check,
+  CheckCircle2,
   Filter,
   Info,
   Layers,
@@ -14,7 +15,7 @@ import {
   XCircle,
 } from 'lucide-vue-next';
 import { apiService, type Alert } from '../api';
-import { ALERT_RECEIVED_EVENT } from '../services/alertVoice';
+import { ALERT_RECEIVED_EVENT, removeCachedAlertsByIds } from '../services/alertVoice';
 import AnatomyPig3D, { PIG_ANATOMY_PARTS, type PigPartId } from '../components/AnatomyPig3D.vue';
 import { cn } from '../utils';
 
@@ -42,6 +43,27 @@ const loading = ref(false);
 const selectedIds = ref<(number | string)[]>([]);
 const focusedAlert = ref<Alert | null>(null);
 const inspectorExploded = ref(true);
+const actionFeedback = ref<{ type: 'success' | 'error'; text: string } | null>(null);
+let feedbackTimer: ReturnType<typeof setTimeout> | null = null;
+
+function showActionFeedback(type: 'success' | 'error', text: string) {
+  actionFeedback.value = { type, text };
+  if (feedbackTimer) clearTimeout(feedbackTimer);
+  feedbackTimer = setTimeout(() => {
+    actionFeedback.value = null;
+    feedbackTimer = null;
+  }, 4200);
+}
+
+function resolveDeleteErrorMessage(error: any, fallback = '操作失败，请稍后重试'): string {
+  if (error?.userMessage) return String(error.userMessage);
+  const status = error?.response?.status;
+  const serverMsg = error?.response?.data?.message;
+  if (status === 403) {
+    return serverMsg || '当前账号无权执行该操作（需管理员权限）';
+  }
+  return serverMsg || error?.message || fallback;
+}
 
 /**
  * 将告警异常类型自动映射到 3D 两头乌解剖部位标红！
@@ -83,16 +105,27 @@ const availableAreas = computed(() => {
 });
 
 const filteredAlerts = computed(() => {
+  const keyword = filters.search.trim().toLowerCase();
+  const compactKw = keyword.replace(/-/g, '');
   return allAlerts.value.filter((alert) => {
-    const keyword = filters.search.trim().toLowerCase();
+    const lowerPigId = alert.pigId.toLowerCase();
     const matchSearch =
       !keyword ||
-      alert.pigId.toLowerCase().includes(keyword) ||
-      alert.type.toLowerCase().includes(keyword);
+      lowerPigId.includes(keyword) ||
+      lowerPigId.replace(/-/g, '').includes(compactKw) ||
+      alert.type.toLowerCase().includes(keyword) ||
+      alert.area.toLowerCase().includes(keyword) ||
+      (alert.message || '').toLowerCase().includes(keyword);
     const matchRisk = filters.risk === ALL_OPTION || alert.risk === filters.risk;
     const matchArea = filters.area === ALL_OPTION || alert.area === filters.area;
     return matchSearch && matchRisk && matchArea;
   });
+});
+
+watch(filteredAlerts, (visibleList) => {
+  if (selectedIds.value.length === 0) return;
+  const visibleSet = new Set(visibleList.map((a) => a.id));
+  selectedIds.value = selectedIds.value.filter((id) => visibleSet.has(id));
 });
 
 const isAllSelected = computed(() => {
@@ -201,42 +234,53 @@ async function onDeleteAlert(id: number | string) {
     return;
   }
 
+  const isNumericId = /^\d+$/.test(String(id));
   try {
-    const res = await apiService.deleteAlert(id);
-    if (res.code === 200) {
-      allAlerts.value = allAlerts.value.filter((a) => a.id !== id);
-      selectedIds.value = selectedIds.value.filter((sid) => sid !== id);
-      if (focusedAlert.value?.id === id) {
-        focusedAlert.value = allAlerts.value[0] || null;
+    if (isNumericId) {
+      const res = await apiService.deleteAlert(Number(id));
+      if (res.code !== 200) {
+        showActionFeedback('error', res.message || '删除失败');
+        return;
       }
-    } else {
-      alert(res.message || '删除失败');
     }
-  } catch (error) {
+    removeCachedAlertsByIds([id]);
+    allAlerts.value = allAlerts.value.filter((a) => a.id !== id);
+    selectedIds.value = selectedIds.value.filter((sid) => sid !== id);
+    if (focusedAlert.value?.id === id) {
+      focusedAlert.value = allAlerts.value[0] || null;
+    }
+    showActionFeedback('success', '已删除该条告警记录');
+  } catch (error: any) {
     console.error('Delete alert failed:', error);
-    alert('请求失败，请稍后重试');
+    showActionFeedback('error', resolveDeleteErrorMessage(error, '删除告警失败'));
   }
 }
 
 async function onBatchDelete() {
   if (selectedIds.value.length === 0) return;
-  if (!window.confirm(`确定要删除选中的 ${selectedIds.value.length} 条告警记录吗？`)) {
+  const targetIds = [...selectedIds.value];
+  if (!window.confirm(`确定要删除选中的 ${targetIds.length} 条告警记录吗？`)) {
     return;
   }
 
+  const numericIds = targetIds.filter((id) => /^\d+$/.test(String(id))).map((id) => Number(id));
   try {
-    const res = await apiService.deleteAlertsBatch(selectedIds.value);
-    if (res.code === 200) {
-      const idsToRemove = new Set(selectedIds.value);
-      allAlerts.value = allAlerts.value.filter((a) => !idsToRemove.has(a.id));
-      selectedIds.value = [];
-      focusedAlert.value = allAlerts.value[0] || null;
-    } else {
-      alert(res.message || '批量删除失败');
+    if (numericIds.length > 0) {
+      const res = await apiService.deleteAlertsBatch(numericIds);
+      if (res.code !== 200) {
+        showActionFeedback('error', res.message || '批量删除失败');
+        return;
+      }
     }
-  } catch (error) {
+    removeCachedAlertsByIds(targetIds);
+    const idsToRemove = new Set(targetIds);
+    allAlerts.value = allAlerts.value.filter((a) => !idsToRemove.has(a.id));
+    selectedIds.value = [];
+    focusedAlert.value = allAlerts.value[0] || null;
+    showActionFeedback('success', `已批量清理 ${targetIds.length} 条告警记录`);
+  } catch (error: any) {
     console.error('Batch delete failed:', error);
-    alert('请求失败');
+    showActionFeedback('error', resolveDeleteErrorMessage(error, '批量删除失败'));
   }
 }
 
@@ -248,15 +292,17 @@ async function onClearAll() {
   try {
     const res = await apiService.clearAllAlerts();
     if (res.code === 200) {
+      removeCachedAlertsByIds();
       allAlerts.value = [];
       selectedIds.value = [];
       focusedAlert.value = null;
+      showActionFeedback('success', '已清空全部告警记录');
     } else {
-      alert(res.message || '清空失败');
+      showActionFeedback('error', res.message || '清空失败');
     }
-  } catch (error) {
+  } catch (error: any) {
     console.error('Clear all failed:', error);
-    alert('请求失败');
+    showActionFeedback('error', resolveDeleteErrorMessage(error, '清空记录失败'));
   }
 }
 
@@ -267,6 +313,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   if (searchTimeout) clearTimeout(searchTimeout);
+  if (feedbackTimer) clearTimeout(feedbackTimer);
   window.removeEventListener(ALERT_RECEIVED_EVENT, handleRealtimeAlert as EventListener);
 });
 </script>
@@ -284,9 +331,20 @@ onBeforeUnmount(() => {
         </h1>
       </div>
 
-      <span class="apple-pill text-[#6E6E73]">
-        点击任意告警行即可在右侧 3D 两头乌模型上定位标红病灶
-      </span>
+      <div class="flex flex-wrap items-center gap-2">
+        <span
+          v-if="actionFeedback"
+          class="apple-pill font-semibold"
+          :class="actionFeedback.type === 'error' ? '!text-[#FF3B30] !border-red-500/30' : '!text-emerald-700'"
+        >
+          <AlertTriangle v-if="actionFeedback.type === 'error'" class="w-3.5 h-3.5 text-[#FF3B30]" />
+          <CheckCircle2 v-else class="w-3.5 h-3.5 text-[#34C759]" />
+          <span>{{ actionFeedback.text }}</span>
+        </span>
+        <span class="apple-pill text-[#6E6E73]">
+          点击任意告警行即可在右侧 3D 两头乌模型上定位标红病灶
+        </span>
+      </div>
     </div>
 
     <!-- 顶部 5 维苹果液态玻璃风险气泡卡 -->
@@ -429,7 +487,7 @@ onBeforeUnmount(() => {
             <button
               v-if="selectedIds.length > 0"
               type="button"
-              class="apple-pill !bg-[#FF3B30] !text-white cursor-pointer tabular-nums"
+              class="apple-pill-danger cursor-pointer tabular-nums"
               @click="onBatchDelete"
             >
               <Trash2 class="w-3.5 h-3.5" />

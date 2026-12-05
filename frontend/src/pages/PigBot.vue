@@ -83,15 +83,29 @@ let traceCleanup: (() => void) | null = null;
 const chatContainer = ref<HTMLElement | null>(null);
 const traceScrollContainer = ref<HTMLElement | null>(null);
 const fileInput = ref<HTMLInputElement | null>(null);
+const textareaRef = ref<HTMLTextAreaElement | null>(null);
 
 const pendingImage = ref<string | null>(null);
 const isRecording = ref(false);
 const pendingAudioBlob = ref<Blob | null>(null);
 const audioPreviewUrl = ref<string | null>(null);
+const micErrorTip = ref('');
 
 let mediaRecorder: MediaRecorder | null = null;
+let activeMediaStream: MediaStream | null = null;
+let routeQuerySendTimer: ReturnType<typeof setTimeout> | null = null;
+let traceDelayCleanupTimer: ReturnType<typeof setTimeout> | null = null;
 let audioChunks: Blob[] = [];
 const handledAlertKeys = new Set<string>();
+
+function syncTextareaHeight() {
+  const el = textareaRef.value;
+  if (!el) return;
+  el.style.height = 'auto';
+  const nextH = Math.min(el.scrollHeight, 112);
+  el.style.height = `${Math.max(36, nextH)}px`;
+  el.style.overflowY = el.scrollHeight > 112 ? 'auto' : 'hidden';
+}
 
 function inferPartFromText(text: string): PigPartId | null {
   if (/高热|发热|体温|耳|颅|脑/.test(text)) return 'head';
@@ -444,9 +458,12 @@ function syncRouteClinicalQuery(autoSend = false) {
   modelExploded.value = true;
 
   inputMessage.value = `请针对个体 ${activeClinicalContext.value.pigId} 的「${activeClinicalContext.value.organ}」异常（${activeClinicalContext.value.issue}）给出兽医鉴别诊断与精确给药、猪舍环控处方建议。`;
+  void nextTick(syncTextareaHeight);
 
   if (autoSend && !isSending.value) {
-    setTimeout(() => {
+    if (routeQuerySendTimer) clearTimeout(routeQuerySendTimer);
+    routeQuerySendTimer = setTimeout(() => {
+      routeQuerySendTimer = null;
       if (inputMessage.value.trim() && !isSending.value) {
         void handleSend();
       }
@@ -479,6 +496,19 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   window.removeEventListener(ALERT_RECEIVED_EVENT, handleRealtimeAlert as EventListener);
+  if (routeQuerySendTimer) clearTimeout(routeQuerySendTimer);
+  if (traceDelayCleanupTimer) clearTimeout(traceDelayCleanupTimer);
+  if (mediaRecorder && isRecording.value) {
+    try {
+      mediaRecorder.stop();
+    } catch {
+      // ignore
+    }
+  }
+  if (activeMediaStream) {
+    activeMediaStream.getTracks().forEach((t) => t.stop());
+    activeMediaStream = null;
+  }
   if (traceCleanup) {
     traceCleanup();
     traceCleanup = null;
@@ -556,6 +586,7 @@ const handleSend = async () => {
   });
 
   inputMessage.value = '';
+  void nextTick(syncTextareaHeight);
   pendingImage.value = null;
   removePendingAudio();
   isSending.value = true;
@@ -716,7 +747,9 @@ const handleSend = async () => {
     await runGracefulClinicalFallback(text || '生猪临床体态问诊', typingMsgId, inferred);
   } finally {
     isSending.value = false;
-    setTimeout(() => {
+    if (traceDelayCleanupTimer) clearTimeout(traceDelayCleanupTimer);
+    traceDelayCleanupTimer = setTimeout(() => {
+      traceDelayCleanupTimer = null;
       if (currentCleanup) {
         currentCleanup();
         if (traceCleanup === currentCleanup) {
@@ -754,8 +787,10 @@ const handleMicClick = () => {
 };
 
 const startRecording = async () => {
+  micErrorTip.value = '';
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    activeMediaStream = stream;
     mediaRecorder = new MediaRecorder(stream);
     audioChunks = [];
 
@@ -768,13 +803,17 @@ const startRecording = async () => {
       pendingAudioBlob.value = audioBlob;
       audioPreviewUrl.value = URL.createObjectURL(audioBlob);
       stream.getTracks().forEach((track) => track.stop());
+      if (activeMediaStream === stream) activeMediaStream = null;
     };
 
     mediaRecorder.start();
     isRecording.value = true;
   } catch (err) {
     console.error('麦克风权限开启失败:', err);
-    alert('需开启麦克风权限才能使用语音功能');
+    micErrorTip.value = '未检测到可用麦克风权限，请检查浏览器语音授权或直接输入文字问诊';
+    setTimeout(() => {
+      micErrorTip.value = '';
+    }, 3800);
   }
 };
 
@@ -974,6 +1013,10 @@ const stopRecording = () => {
           </div>
         </div>
 
+        <p v-if="micErrorTip" class="text-[11px] font-semibold text-[#FF3B30] px-2">
+          {{ micErrorTip }}
+        </p>
+
         <div class="rounded-[26px] bg-white/95 shadow-lg px-3.5 py-2.5 flex items-end gap-2.5 apple-intelligence-ring">
           <button
             type="button"
@@ -1003,6 +1046,7 @@ const stopRecording = () => {
           </button>
 
           <textarea
+            ref="textareaRef"
             v-model="inputMessage"
             rows="1"
             :placeholder="
@@ -1010,7 +1054,8 @@ const stopRecording = () => {
                 ? '正在倾听语音，再次点击麦克风完成录制…'
                 : '向 PigBOT 描述症状、耳标号，或点击右侧 3D 脏器部位提问…'
             "
-            class="flex-1 bg-transparent border-none outline-none resize-none py-2 px-1 text-sm text-[#1D1D1F] placeholder:text-[#86868B] max-h-28"
+            class="flex-1 bg-transparent border-none outline-none resize-none overflow-y-hidden py-2 px-1 text-sm leading-5 text-[#1D1D1F] placeholder:text-[#86868B] max-h-28"
+            @input="syncTextareaHeight"
             @keydown="handleKeydown"
           ></textarea>
 
@@ -1037,7 +1082,7 @@ const stopRecording = () => {
             type="button"
             :class="
               cn(
-                'px-3.5 py-1.5 rounded-full text-xs font-bold transition-all',
+                'px-2.5 sm:px-3.5 py-1.5 rounded-full text-[11px] sm:text-xs font-bold transition-all whitespace-nowrap',
                 sideMode === 'anatomy' ? 'bg-white text-[#0A0C10] shadow-sm' : 'text-slate-400 hover:text-white',
               )
             "
@@ -1049,7 +1094,7 @@ const stopRecording = () => {
             type="button"
             :class="
               cn(
-                'px-3.5 py-1.5 rounded-full text-xs font-bold transition-all tabular-nums',
+                'px-2.5 sm:px-3.5 py-1.5 rounded-full text-[11px] sm:text-xs font-bold transition-all tabular-nums whitespace-nowrap',
                 sideMode === 'trace' ? 'bg-white text-[#0A0C10] shadow-sm' : 'text-slate-400 hover:text-white',
               )
             "
@@ -1062,10 +1107,10 @@ const stopRecording = () => {
         <button
           v-if="sideMode === 'anatomy'"
           type="button"
-          class="px-3 py-1.5 rounded-full bg-white/[0.08] hover:bg-white/[0.15] border border-white/10 text-[11px] font-mono text-slate-200 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+          class="px-2.5 sm:px-3 py-1.5 rounded-full bg-white/[0.08] hover:bg-white/[0.15] border border-white/10 text-[11px] font-mono text-slate-200 inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
           @click="modelExploded = !modelExploded"
         >
-          <Layers class="w-3 h-3 text-emerald-400" />
+          <Layers class="w-3 h-3 text-emerald-400 shrink-0" />
           <span>{{ modelExploded ? '活体闭合' : '机芯拆解' }}</span>
         </button>
       </div>
@@ -1156,7 +1201,7 @@ const stopRecording = () => {
 
           <div
             v-if="log.type === 'thought' || log.raw?.thought"
-            class="text-xs text-slate-300 leading-relaxed prose prose-invert prose-xs max-w-none"
+            class="text-xs text-slate-300 leading-relaxed prose prose-invert prose-sm max-w-none"
             v-html="renderMarkdown(log.type === 'thought' ? log.content : log.raw?.thought || '')"
           ></div>
 

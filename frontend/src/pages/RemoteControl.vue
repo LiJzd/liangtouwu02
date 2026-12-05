@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
 import {
   CheckCircle2,
   Clock,
@@ -16,8 +16,12 @@ import {
   Video,
   Zap,
 } from 'lucide-vue-next';
+import { apiService } from '../api';
+import { SIMULATION_ACTION_EVENT } from '../services/alertVoice';
 import SmartBarn3DStage from '../components/SmartBarn3DStage.vue';
 import { cn } from '../utils';
+
+const STORAGE_KEY = 'liangtouwu_remote_control_state_v4';
 
 // 喂食系统状态
 const feedingStatus = ref({
@@ -39,6 +43,13 @@ const wateringStatus = ref({
   flowRate: 1.2,
 });
 
+const effectiveWaterPressure = computed(() =>
+  wateringStatus.value.active ? wateringStatus.value.pressure.toFixed(2) : '0.00',
+);
+const effectiveWaterFlow = computed(() =>
+  wateringStatus.value.active ? wateringStatus.value.flowRate.toFixed(1) : '0.0',
+);
+
 interface ControlDevice {
   id: string;
   name: string;
@@ -56,6 +67,7 @@ const DEFAULT_DEVICES: ControlDevice[] = [
 ];
 
 const devices = ref<ControlDevice[]>(DEFAULT_DEVICES.map((d) => ({ ...d })));
+const ptzState = reactive({ pan: 0, tilt: -12 });
 const roofOpen = ref(true);
 const alertPenIndex = ref<number | null>(0);
 const resetToast = ref(false);
@@ -65,7 +77,33 @@ const lightDevice = computed(() => devices.value.find((d) => d.type === 'light')
 const tempDevice = computed(() => devices.value.find((d) => d.type === 'temp'));
 
 let feedingTimer: ReturnType<typeof setInterval> | null = null;
+let feedingDoneTimer: ReturnType<typeof setTimeout> | null = null;
 let resetToastTimer: ReturnType<typeof setTimeout> | null = null;
+
+function persistControlState() {
+  try {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        devices: devices.value,
+        waterActive: wateringStatus.value.active,
+        roofOpen: roofOpen.value,
+        alertPenIndex: alertPenIndex.value,
+        ptz: { pan: ptzState.pan, tilt: ptzState.tilt },
+      }),
+    );
+  } catch {
+    // ignore storage errors
+  }
+}
+
+watch(
+  [devices, () => wateringStatus.value.active, roofOpen, alertPenIndex, () => ptzState.pan, () => ptzState.tilt],
+  () => {
+    persistControlState();
+  },
+  { deep: true },
+);
 
 function toggleFeeding() {
   if (feedingStatus.value.active) return;
@@ -91,9 +129,11 @@ function toggleFeeding() {
         amount: `${feedingStatus.value.amount}kg`,
         status: '完成',
       });
-      setTimeout(() => {
+      if (feedingDoneTimer) clearTimeout(feedingDoneTimer);
+      feedingDoneTimer = setTimeout(() => {
         feedingStatus.value.active = false;
         feedingStatus.value.progress = 0;
+        feedingDoneTimer = null;
       }, 800);
     }
   }, 100);
@@ -106,6 +146,9 @@ function toggleDevice(id: string) {
   if (device.type === 'light') {
     device.value = device.state ? 85 : 0;
   }
+  if (device.type === 'fan') {
+    void apiService.controlIoTDevice(device.state ? 'on' : 'off', 'ESP32_Fan_Gateway').catch(() => {});
+  }
 }
 
 function adjustDeviceValue(device: ControlDevice, delta: number) {
@@ -114,14 +157,40 @@ function adjustDeviceValue(device: ControlDevice, delta: number) {
     device.value = Math.min(32, Math.max(16, device.value + delta));
   } else {
     device.value = Math.min(100, Math.max(0, device.value + delta * 5));
-    if (device.value > 0 && !device.state) device.state = true;
+    if (device.value > 0 && !device.state) {
+      device.state = true;
+      if (device.type === 'fan') {
+        void apiService.controlIoTDevice('on', 'ESP32_Fan_Gateway').catch(() => {});
+      }
+    } else if (device.value === 0 && device.type !== 'temp') {
+      device.state = false;
+      if (device.type === 'fan') {
+        void apiService.controlIoTDevice('off', 'ESP32_Fan_Gateway').catch(() => {});
+      }
+    }
   }
+}
+
+function nudgePtz(dPan: number, dTilt: number, reset = false) {
+  const cam = devices.value.find((d) => d.type === 'camera');
+  if (cam && !cam.state) cam.state = true;
+  if (reset) {
+    ptzState.pan = 0;
+    ptzState.tilt = -12;
+    return;
+  }
+  ptzState.pan = Math.max(-90, Math.min(90, ptzState.pan + dPan));
+  ptzState.tilt = Math.max(-45, Math.min(20, ptzState.tilt + dTilt));
 }
 
 function resetAllDevices() {
   devices.value = DEFAULT_DEVICES.map((d) => ({ ...d }));
   wateringStatus.value.active = true;
   roofOpen.value = true;
+  alertPenIndex.value = 0;
+  ptzState.pan = 0;
+  ptzState.tilt = -12;
+  void apiService.controlIoTDevice('on', 'ESP32_Fan_Gateway').catch(() => {});
   resetToast.value = true;
   if (resetToastTimer) clearTimeout(resetToastTimer);
   resetToastTimer = setTimeout(() => {
@@ -129,9 +198,60 @@ function resetAllDevices() {
   }, 2500);
 }
 
+function handleSimulationAction(e: Event) {
+  const detail = (e as CustomEvent)?.detail;
+  if (detail?.icon === 'fan') {
+    const fan = devices.value.find((d) => d.type === 'fan');
+    if (fan) {
+      fan.state = true;
+      fan.value = 85;
+      void apiService.controlIoTDevice('on', 'ESP32_Fan_Gateway').catch(() => {});
+    }
+  }
+}
+
+onMounted(async () => {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed?.devices) && parsed.devices.length === DEFAULT_DEVICES.length) {
+        devices.value = parsed.devices;
+      }
+      if (typeof parsed?.waterActive === 'boolean') wateringStatus.value.active = parsed.waterActive;
+      if (typeof parsed?.roofOpen === 'boolean') roofOpen.value = parsed.roofOpen;
+      if (parsed?.alertPenIndex === null || typeof parsed?.alertPenIndex === 'number') {
+        alertPenIndex.value = parsed.alertPenIndex;
+      }
+      if (parsed?.ptz) {
+        ptzState.pan = Number(parsed.ptz.pan ?? 0);
+        ptzState.tilt = Number(parsed.ptz.tilt ?? -12);
+      }
+    }
+  } catch {
+    // ignore corrupt local state
+  }
+
+  try {
+    const iot = await apiService.getIoTDeviceStatus();
+    if (iot && typeof iot.fan_state === 'string') {
+      const fan = devices.value.find((d) => d.type === 'fan');
+      if (fan && !localStorage.getItem(STORAGE_KEY)) {
+        fan.state = iot.fan_state === 'on';
+      }
+    }
+  } catch {
+    // fallback to local state
+  }
+
+  window.addEventListener(SIMULATION_ACTION_EVENT, handleSimulationAction as EventListener);
+});
+
 onUnmounted(() => {
   if (feedingTimer) clearInterval(feedingTimer);
+  if (feedingDoneTimer) clearTimeout(feedingDoneTimer);
   if (resetToastTimer) clearTimeout(resetToastTimer);
+  window.removeEventListener(SIMULATION_ACTION_EVENT, handleSimulationAction as EventListener);
 });
 </script>
 
@@ -353,14 +473,14 @@ onUnmounted(() => {
           <div class="grid grid-cols-2 gap-3 mt-5">
             <div class="rounded-2xl bg-white/75 p-4 border border-white">
               <p class="text-[11px] text-[#6E6E73]">当前水压</p>
-              <p class="text-2xl font-bold text-[#1D1D1F] mt-1 tabular-nums">
-                {{ wateringStatus.pressure }} <small class="text-xs font-normal text-[#6E6E73]">MPa</small>
+              <p class="text-2xl font-bold text-[#1D1D1F] mt-1 tabular-nums transition-colors" :class="!wateringStatus.active ? 'text-[#86868B]' : ''">
+                {{ effectiveWaterPressure }} <small class="text-xs font-normal text-[#6E6E73]">MPa</small>
               </p>
             </div>
             <div class="rounded-2xl bg-white/75 p-4 border border-white">
               <p class="text-[11px] text-[#6E6E73]">实时流速</p>
-              <p class="text-2xl font-bold text-[#1D1D1F] mt-1 tabular-nums">
-                {{ wateringStatus.flowRate }} <small class="text-xs font-normal text-[#6E6E73]">L/min</small>
+              <p class="text-2xl font-bold text-[#1D1D1F] mt-1 tabular-nums transition-colors" :class="!wateringStatus.active ? 'text-[#86868B]' : ''">
+                {{ effectiveWaterFlow }} <small class="text-xs font-normal text-[#6E6E73]">L/min</small>
               </p>
             </div>
           </div>
@@ -509,11 +629,49 @@ onUnmounted(() => {
           </div>
         </div>
 
-        <div v-else class="mt-5 pt-4 border-t border-black/[0.06] flex items-center justify-between text-xs">
-          <span class="text-[#6E6E73]">双目视觉云台</span>
-          <span class="inline-flex items-center gap-1 font-bold text-emerald-700">
-            <CheckCircle2 class="w-3.5 h-3.5" /> 链路正常
-          </span>
+        <div v-else class="mt-5 pt-4 border-t border-black/[0.06] space-y-2.5 text-xs">
+          <div class="flex items-center justify-between">
+            <span class="font-mono text-[11px] text-[#6E6E73] tabular-nums">
+              PAN {{ ptzState.pan >= 0 ? `+${ptzState.pan}` : ptzState.pan }}° · TILT {{ ptzState.tilt }}°
+            </span>
+            <span
+              class="inline-flex items-center gap-1 font-bold"
+              :class="device.state ? 'text-emerald-700' : 'text-[#86868B]'"
+            >
+              <CheckCircle2 v-if="device.state" class="w-3.5 h-3.5" />
+              {{ device.state ? '链路正常' : '休眠待机' }}
+            </span>
+          </div>
+          <div class="grid grid-cols-4 gap-1.5">
+            <button
+              type="button"
+              class="py-1 rounded-lg bg-white hover:bg-slate-100 shadow-sm text-[11px] font-semibold text-[#1D1D1F]"
+              @click="nudgePtz(-15, 0)"
+            >
+              左旋
+            </button>
+            <button
+              type="button"
+              class="py-1 rounded-lg bg-white hover:bg-slate-100 shadow-sm text-[11px] font-semibold text-[#1D1D1F]"
+              @click="nudgePtz(0, -6)"
+            >
+              俯视
+            </button>
+            <button
+              type="button"
+              class="py-1 rounded-lg bg-white hover:bg-slate-100 shadow-sm text-[11px] font-semibold text-[#1D1D1F]"
+              @click="nudgePtz(15, 0)"
+            >
+              右旋
+            </button>
+            <button
+              type="button"
+              class="py-1 rounded-lg bg-black/[0.05] hover:bg-black/[0.1] text-[11px] font-semibold text-[#515154]"
+              @click="nudgePtz(0, 0, true)"
+            >
+              归中
+            </button>
+          </div>
         </div>
       </div>
     </section>

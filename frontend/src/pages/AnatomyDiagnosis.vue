@@ -251,10 +251,8 @@ function selectCase(id: string) {
   hasInteracted.value = true;
   activeCaseId.value = id;
   focusedOrganKey.value = null;
-  if (id !== 'PIG-008' && rawScroll.value < 0.55) {
-    rawScroll.value = 0.9;
-  } else if (id === 'PIG-008') {
-    rawScroll.value = 0.0;
+  if (id !== 'PIG-008' && rawScroll.value < 0.35) {
+    rawScroll.value = 0.88;
   }
 }
 
@@ -401,47 +399,86 @@ onBeforeUnmount(() => {
       ></div>
     </div>
 
-    <!-- 顶栏：Prägen Hätlen 风格五点式无框极简等宽导航 -->
-    <header class="fixed top-0 inset-x-0 z-50 px-6 sm:px-12 h-16 flex items-center justify-between text-[11px] font-mono tracking-[0.18em] uppercase">
-      <div class="flex items-center gap-8 sm:gap-14">
+    <!-- 顶栏：Prägen Hätlen 风格五点式无框极简等宽导航（全视口完整可达、零遮挡） -->
+    <header class="fixed top-0 inset-x-0 z-50 px-4 sm:px-8 lg:px-12 pt-3 sm:pt-0 sm:h-16 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-[10px] sm:text-[11px] font-mono tracking-[0.15em] sm:tracking-[0.18em] uppercase">
+      <!-- 桌面与平板单行五点式布局 -->
+      <div class="hidden sm:flex items-center gap-5 md:gap-8 lg:gap-14">
         <button
           type="button"
-          class="text-slate-400 hover:text-white transition-colors"
+          class="text-slate-400 hover:text-white transition-colors whitespace-nowrap"
           @click="router.push('/dashboard')"
         >
-          <span class="text-slate-600 mr-1.5">[01]</span>空间总览
+          <span class="text-slate-600 mr-1">[01]</span>空间总览
         </button>
         <button
           type="button"
-          class="hidden sm:inline-block text-slate-400 hover:text-white transition-colors"
+          class="text-slate-400 hover:text-white transition-colors whitespace-nowrap"
           @click="router.push('/remote-control')"
         >
-          <span class="text-slate-600 mr-1.5">[02]</span>猪舍沙盘
+          <span class="text-slate-600 mr-1">[02]</span>猪舍沙盘
+        </button>
+      </div>
+
+      <div class="flex sm:hidden items-center justify-between w-full">
+        <button
+          type="button"
+          class="text-slate-300 hover:text-white transition-colors"
+          @click="router.push('/dashboard')"
+        >
+          <span class="text-slate-600 mr-1">[01]</span>总览
+        </button>
+        <button
+          type="button"
+          class="text-xs font-bold tracking-[0.22em] text-white"
+          @click="jumpToScrollStage(smoothScroll > 0.5 ? 0 : 0.9)"
+        >
+          JINHUA · 掌上明猪
+        </button>
+        <button
+          type="button"
+          class="text-slate-300 hover:text-white transition-colors"
+          @click="dispatchToPigBot"
+        >
+          <span class="text-slate-600 mr-1">[04]</span>PIGBOT
+        </button>
+      </div>
+
+      <div class="flex sm:hidden items-center justify-center gap-5 text-[9px] text-slate-400">
+        <button type="button" class="hover:text-white" @click="router.push('/remote-control')">
+          <span class="text-slate-600 mr-0.5">[02]</span>猪舍沙盘
+        </button>
+        <span class="text-white/15">·</span>
+        <button type="button" class="hover:text-white" @click="router.push('/alerts')">
+          <span class="text-slate-600 mr-0.5">[03]</span>病灶预警
+        </button>
+        <span class="text-white/15">·</span>
+        <button type="button" class="hover:text-white" @click="skinGhostVisible = !skinGhostVisible">
+          {{ skinGhostVisible ? '隐藏表皮' : '显示表皮' }}
         </button>
       </div>
 
       <button
         type="button"
-        class="text-xs sm:text-sm font-bold tracking-[0.28em] text-white"
+        class="hidden sm:inline-block text-xs lg:text-sm font-bold tracking-[0.24em] lg:tracking-[0.28em] text-white whitespace-nowrap"
         @click="jumpToScrollStage(smoothScroll > 0.5 ? 0 : 0.9)"
       >
         JINHUA · 掌上明猪
       </button>
 
-      <div class="flex items-center gap-8 sm:gap-14">
+      <div class="hidden sm:flex items-center gap-5 md:gap-8 lg:gap-14">
         <button
           type="button"
-          class="hidden sm:inline-block text-slate-400 hover:text-white transition-colors"
+          class="text-slate-400 hover:text-white transition-colors whitespace-nowrap"
           @click="router.push('/alerts')"
         >
-          <span class="text-slate-600 mr-1.5">[03]</span>病灶预警
+          <span class="text-slate-600 mr-1">[03]</span>病灶预警
         </button>
         <button
           type="button"
-          class="text-slate-400 hover:text-white transition-colors"
+          class="text-slate-400 hover:text-white transition-colors whitespace-nowrap"
           @click="dispatchToPigBot"
         >
-          <span class="text-slate-600 mr-1.5">[04]</span>PIGBOT
+          <span class="text-slate-600 mr-1">[04]</span>PIGBOT
         </button>
       </div>
     </header>
@@ -493,9 +530,9 @@ onBeforeUnmount(() => {
       />
     </div>
 
-    <!-- Prägen Hätlen 图 3 同款：SVG 1px 极细水平引出线 + 弹簧物理浮动微字标注层 -->
+    <!-- Prägen Hätlen 图 3 同款：SVG 1px 极细水平引出线 + 弹簧物理浮动微字标注层（md+ 宽屏展开，窄屏转为顶部无遮挡刻度条） -->
     <div
-      class="pointer-events-none absolute inset-0 z-20 transition-opacity duration-500"
+      class="pointer-events-none absolute inset-0 z-20 hidden md:block transition-opacity duration-500"
       :class="calloutsVisible ? 'opacity-100' : 'opacity-0'"
     >
       <!-- SVG 引线层 (百分比视口映射 0..100) -->
@@ -505,8 +542,8 @@ onBeforeUnmount(() => {
           <polyline
             :points="
               c.side === 'left'
-                ? `${c.curX.toFixed(2)},${c.curY.toFixed(2)} ${(c.curX - 2.8).toFixed(2)},${c.endY.toFixed(2)} 8.5,${c.endY.toFixed(2)}`
-                : `${c.curX.toFixed(2)},${c.curY.toFixed(2)} ${(c.curX + 2.8).toFixed(2)},${c.endY.toFixed(2)} 91.5,${c.endY.toFixed(2)}`
+                ? `${c.curX.toFixed(2)},${c.curY.toFixed(2)} ${(c.curX - 2.8).toFixed(2)},${c.endY.toFixed(2)} 5.5,${c.endY.toFixed(2)}`
+                : `${c.curX.toFixed(2)},${c.curY.toFixed(2)} ${(c.curX + 2.8).toFixed(2)},${c.endY.toFixed(2)} 94.5,${c.endY.toFixed(2)}`
             "
             fill="none"
             :stroke="
@@ -530,14 +567,14 @@ onBeforeUnmount(() => {
         :style="{ left: `${c.curX}%`, top: `${c.curY}%` }"
       ></div>
 
-      <!-- 左右两侧水平引线上方轻盈浮动的 `[+]` 微字标签 (带失重呼吸相位 + 鼠标反向微漂移 + 滚动惯性弹性位移！) -->
+      <!-- 左右两侧水平引线上方轻盈浮动的 `[+]` 微字标签 -->
       <button
         v-for="(c, idx) in sortedCallouts"
         :key="`lbl-${c.key}`"
         type="button"
         class="pointer-events-auto absolute -translate-y-full pb-1.5 text-left group transition-opacity duration-300 will-change-transform"
         :class="[
-          c.side === 'left' ? 'left-[8.5%]' : 'right-[8.5%] text-right',
+          c.side === 'left' ? 'left-[4.5%] xl:left-[8.5%]' : 'right-[4.5%] xl:right-[8.5%] text-right',
           focusedOrganKey && focusedOrganKey !== c.key ? 'opacity-35 hover:opacity-85' : 'opacity-100',
         ]"
         :style="{
@@ -547,7 +584,7 @@ onBeforeUnmount(() => {
         @click="selectCallout(c)"
       >
         <div
-          class="inline-flex items-center gap-2.5 text-[11px] font-mono tracking-[0.16em] uppercase transition-transform duration-300 group-hover:translate-x-0.5"
+          class="inline-flex items-center gap-2 text-[10px] xl:text-[11px] font-mono tracking-[0.14em] xl:tracking-[0.16em] uppercase transition-transform duration-300 group-hover:translate-x-0.5"
           :class="c.isAlert ? 'text-rose-400' : 'text-slate-200 group-hover:text-white'"
         >
           <span class="text-slate-500 group-hover:text-slate-300">
@@ -556,7 +593,7 @@ onBeforeUnmount(() => {
           <span>{{ displayTexts[c.key] || c.label }}</span>
         </div>
 
-        <!-- 点击或告警时轻盈浮现的单行极简遥测读数（绝不堆砌笨重背景框！） -->
+        <!-- 点击或告警时轻盈浮现的单行极简遥测读数 -->
         <Transition
           enter-active-class="transition-all duration-300 ease-out"
           enter-from-class="opacity-0 translate-y-1"
@@ -576,9 +613,40 @@ onBeforeUnmount(() => {
       </button>
     </div>
 
-    <!-- 左下角极简浮动章节微标（随滚轮惯性上下微浮，仅一行字！） -->
+    <!-- 手机竖屏 (< md) 顶部轻盈无遮挡器官横滑微尺（绝不压中央 3D 模型！） -->
     <div
-      class="pointer-events-none fixed left-6 sm:left-12 bottom-20 sm:bottom-9 z-20 hidden md:flex items-center gap-4 text-[10px] font-mono tracking-[0.22em] text-slate-500 uppercase transition-transform duration-200"
+      v-if="calloutsVisible"
+      class="fixed top-16 inset-x-0 z-30 md:hidden px-4 space-y-1.5"
+    >
+      <div class="flex items-center gap-2 overflow-x-auto no-scrollbar py-1">
+        <button
+          v-for="c in sortedCallouts"
+          :key="`m-lbl-${c.key}`"
+          type="button"
+          class="shrink-0 px-2.5 py-1 rounded-full border text-[10px] font-mono tracking-wider transition-colors"
+          :class="
+            focusedOrganKey === c.key
+              ? 'bg-white text-[#0A0C10] border-white font-bold'
+              : c.isAlert
+                ? 'bg-rose-500/20 border-rose-400/50 text-rose-200'
+                : 'bg-white/[0.05] border-white/10 text-slate-300'
+          "
+          @click="selectCallout(c)"
+        >
+          {{ c.isAlert ? '[!] ' : '' }}{{ c.label }}
+        </button>
+      </div>
+      <p
+        v-if="focusedOrganKey && calloutMap[focusedOrganKey]"
+        class="text-center text-[10px] font-mono tracking-wider text-slate-300 bg-black/55 backdrop-blur-md py-1 px-3 rounded-full border border-white/10 mx-auto w-fit max-w-full truncate"
+      >
+        {{ activeCase.organMetrics[focusedOrganKey] || calloutMap[focusedOrganKey]?.enLabel }}
+      </p>
+    </div>
+
+    <!-- 超宽桌面 (xl+) 左下角极简浮动章节微标 -->
+    <div
+      class="pointer-events-none fixed left-10 2xl:left-12 bottom-9 z-20 hidden xl:flex items-center gap-4 text-[10px] font-mono tracking-[0.22em] text-slate-500 uppercase transition-transform duration-200"
       :style="{ transform: `translateY(${(-scrollVelocity * 1.1).toFixed(1)}px)` }"
     >
       <span class="text-slate-300">[{{ activeChapterMeta.index }}]</span>
@@ -593,13 +661,13 @@ onBeforeUnmount(() => {
       </button>
     </div>
 
-    <!-- 右下角极简无框病猪个体刻度切换 -->
-    <div class="fixed right-6 sm:right-12 bottom-20 sm:bottom-9 z-20 hidden md:flex items-center gap-5 text-[10px] font-mono tracking-[0.16em]">
+    <!-- 超宽桌面 (xl+) 右下角极简无框病猪个体刻度切换 -->
+    <div class="fixed right-10 2xl:right-12 bottom-9 z-20 hidden xl:flex items-center gap-4 2xl:gap-5 text-[10px] font-mono tracking-[0.14em]">
       <button
         v-for="item in CASES"
         :key="item.pigId"
         type="button"
-        class="transition-all pb-0.5 border-b"
+        class="transition-all pb-0.5 border-b whitespace-nowrap"
         :class="
           activeCaseId === item.pigId
             ? item.alertOrgans.length
@@ -613,9 +681,29 @@ onBeforeUnmount(() => {
       </button>
     </div>
 
-    <!-- 底部正中：Prägen Hätlen 同款冷银雾白极简行动键 -->
-    <div class="fixed bottom-6 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center gap-2.5">
-      <div class="flex items-center gap-4 text-[10px] font-mono tracking-[0.2em] text-slate-500">
+    <!-- 底部正中：Prägen Hätlen 冷银雾白行动舱（< xl 自动整合病猪刻度与表皮开关，彻底杜绝平板/手机碰撞！） -->
+    <div class="fixed bottom-4 sm:bottom-6 inset-x-3 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 z-30 flex flex-col items-center gap-2 sm:gap-2.5">
+      <!-- 平板与手机 (< xl) 居中病猪个体切换微标 -->
+      <div class="flex xl:hidden items-center justify-center gap-3 sm:gap-5 max-w-full overflow-x-auto no-scrollbar px-2 text-[10px] font-mono tracking-[0.12em]">
+        <button
+          v-for="item in CASES"
+          :key="`compact-${item.pigId}`"
+          type="button"
+          class="transition-all pb-0.5 border-b shrink-0 whitespace-nowrap"
+          :class="
+            activeCaseId === item.pigId
+              ? item.alertOrgans.length
+                ? 'text-rose-300 border-rose-400'
+                : 'text-white border-white'
+              : 'text-slate-500 border-transparent hover:text-slate-300'
+          "
+          @click="selectCase(item.pigId)"
+        >
+          {{ item.pigId }} · {{ item.tag }}
+        </button>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-center gap-3 sm:gap-4 text-[10px] font-mono tracking-[0.18em] text-slate-500">
         <button
           type="button"
           :class="smoothScroll < 0.24 ? 'text-white' : 'hover:text-slate-300'"
@@ -639,11 +727,21 @@ onBeforeUnmount(() => {
         >
           机芯爆炸
         </button>
+        <template v-if="true">
+          <span class="hidden sm:inline xl:hidden text-white/15">|</span>
+          <button
+            type="button"
+            class="hidden sm:inline xl:hidden text-slate-400 hover:text-white transition-colors"
+            @click="skinGhostVisible = !skinGhostVisible"
+          >
+            {{ skinGhostVisible ? 'HIDE CONTOUR' : 'SHOW CONTOUR' }}
+          </button>
+        </template>
       </div>
 
       <button
         type="button"
-        class="px-9 py-3 bg-[#CBD5E1] hover:bg-white text-[#0A0C10] text-[11px] font-mono font-semibold tracking-[0.22em] uppercase rounded-[3px] transition-all duration-300 hover:tracking-[0.26em]"
+        class="px-6 sm:px-9 py-2.5 sm:py-3 bg-[#CBD5E1] hover:bg-white text-[#0A0C10] text-[10px] sm:text-[11px] font-mono font-semibold tracking-[0.2em] sm:tracking-[0.22em] uppercase rounded-[3px] transition-all duration-300 hover:tracking-[0.25em] whitespace-nowrap"
         @click="dispatchToPigBot"
       >
         DIAGNOSE {{ activeCase.pigId }} · 临床推演

@@ -6,13 +6,19 @@ import com.liangtouwu.domain.entity.DailyBriefing;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.web.client.RestTemplateBuilder;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
@@ -53,8 +59,18 @@ public class DailyBriefingServiceImpl implements DailyBriefingService {
             
             String url = fastApiBaseUrl + "/api/v1/inspection/briefing";
             log.info("Calling AI service URL: {}", url);
-            
-            Map<String, Object> response = restTemplate.postForObject(url, null, Map.class);
+
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_JSON);
+            if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attrs) {
+                String auth = attrs.getRequest().getHeader(HttpHeaders.AUTHORIZATION);
+                if (auth != null && !auth.isBlank()) {
+                    headers.set(HttpHeaders.AUTHORIZATION, auth);
+                }
+            }
+            HttpEntity<Map<String, Object>> entity = new HttpEntity<>(Collections.emptyMap(), headers);
+
+            Map<String, Object> response = restTemplate.postForObject(url, entity, Map.class);
             log.info("AI service response: {}", response);
             
             if (response != null && response.get("data") != null) {

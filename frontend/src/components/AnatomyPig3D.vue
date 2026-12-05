@@ -340,7 +340,10 @@ export function loadRealJinhuaPigAsset(): Promise<CachedPigAsset> {
       visceraAlbedo,
       visceraNormal,
     };
-  })();
+  })().catch((err) => {
+    sharedAssetPromise = null;
+    throw err;
+  });
 
   return sharedAssetPromise;
 }
@@ -1135,6 +1138,11 @@ onMounted(async () => {
     bloomPass?.setSize(w, h);
   };
   window.addEventListener('resize', onResize, { passive: true });
+  let ro: ResizeObserver | null = null;
+  if (typeof ResizeObserver !== 'undefined') {
+    ro = new ResizeObserver(() => onResize());
+    ro.observe(wrap);
+  }
 
   let inView = true;
   let io: IntersectionObserver | null = null;
@@ -1390,6 +1398,7 @@ onMounted(async () => {
     if (rafId !== null) cancelAnimationFrame(rafId);
     if (idleTimer) clearTimeout(idleTimer);
     io?.disconnect();
+    ro?.disconnect();
     wrap.removeEventListener('pointerdown', onPointerDown);
     wrap.removeEventListener('pointermove', onPointerMove);
     window.removeEventListener('pointerup', onPointerUp);
@@ -1401,6 +1410,12 @@ onMounted(async () => {
     composer?.dispose();
     envTex.dispose();
     pmrem.dispose();
+    try {
+      renderer?.forceContextLoss();
+      renderer?.domElement?.remove();
+    } catch {
+      // ignore
+    }
     renderer?.dispose();
   };
 });

@@ -122,28 +122,31 @@ onMounted(() => {
   window.addEventListener('pointermove', onPointerMove, { passive: true });
 
   const draw = (now: number) => {
-    const t = now * 0.00045;
-    const cw = canvas.width;
-    const ch = canvas.height;
-    const pal = activePalette.value;
+    // 当处于 /anatomy 全屏不透明深空剧场时，跳过底层 2D 散景渐变重绘以释放 100% GPU 带宽
+    if (!route.path.startsWith('/anatomy')) {
+      const t = now * 0.00045;
+      const cw = canvas.width;
+      const ch = canvas.height;
+      const pal = activePalette.value;
 
-    ctx.fillStyle = pal.base;
-    ctx.fillRect(0, 0, cw, ch);
+      ctx.fillStyle = pal.base;
+      ctx.fillRect(0, 0, cw, ch);
 
-    for (let i = 0; i < pal.orbs.length; i++) {
-      const ox =
-        cw * (0.5 + Math.sin(t * (0.7 + i * 0.18) + i * 1.7) * 0.34 + (mx - 0.5) * 0.08);
-      const oy =
-        ch * (0.5 + Math.cos(t * (0.58 + i * 0.15) + i * 2.2) * 0.3 + (my - 0.5) * 0.08);
-      const radius = Math.max(cw, ch) * (0.38 + (i % 2) * 0.1);
-      const grad = ctx.createRadialGradient(ox, oy, 2, ox, oy, radius);
-      grad.addColorStop(0, hexToRgba(pal.orbs[i], 0.52));
-      grad.addColorStop(0.6, hexToRgba(pal.orbs[i], 0.16));
-      grad.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.arc(ox, oy, radius, 0, Math.PI * 2);
-      ctx.fill();
+      for (let i = 0; i < pal.orbs.length; i++) {
+        const ox =
+          cw * (0.5 + Math.sin(t * (0.7 + i * 0.18) + i * 1.7) * 0.34 + (mx - 0.5) * 0.08);
+        const oy =
+          ch * (0.5 + Math.cos(t * (0.58 + i * 0.15) + i * 2.2) * 0.3 + (my - 0.5) * 0.08);
+        const radius = Math.max(cw, ch) * (0.38 + (i % 2) * 0.1);
+        const grad = ctx.createRadialGradient(ox, oy, 2, ox, oy, radius);
+        grad.addColorStop(0, hexToRgba(pal.orbs[i], 0.52));
+        grad.addColorStop(0.6, hexToRgba(pal.orbs[i], 0.16));
+        grad.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(ox, oy, radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
 
     // 语义化流体光标平滑阻尼跟随

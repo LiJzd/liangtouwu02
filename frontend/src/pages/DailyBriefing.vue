@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue';
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
 import {
@@ -28,6 +28,7 @@ interface TraceLog {
 
 const history = ref<any[]>([]);
 const selectedBriefing = ref<any>(null);
+const streamingDraft = ref<any>(null);
 const loading = ref(false);
 const triggering = ref(false);
 
@@ -42,12 +43,21 @@ const isGenerating = ref(false);
 const isSkipping = ref(false);
 const showTraceDrawer = ref(false);
 const copied = ref(false);
+const traceContainerRef = ref<HTMLElement | null>(null);
 
 let displayTimeout: ReturnType<typeof setTimeout> | null = null;
-let checkFinishedTimer: ReturnType<typeof setInterval> | null = null;
+let copiedTimer: ReturnType<typeof setTimeout> | null = null;
+
+const isViewingStreamingDraft = computed(() => {
+  return Boolean(
+    isStreaming.value &&
+      streamingDraft.value &&
+      selectedBriefing.value?.id === streamingDraft.value.id,
+  );
+});
 
 const activeMarkdown = computed(() => {
-  return isStreaming.value ? bufferedContent.value : selectedBriefing.value?.content || '';
+  return isViewingStreamingDraft.value ? bufferedContent.value : selectedBriefing.value?.content || '';
 });
 
 const sanitizedHtml = computed(() => {
@@ -55,11 +65,28 @@ const sanitizedHtml = computed(() => {
   return DOMPurify.sanitize(marked.parse(activeMarkdown.value, { gfm: true, breaks: true }) as string);
 });
 
+const scrollTraceToBottom = () => {
+  void nextTick(() => {
+    if (traceContainerRef.value) {
+      traceContainerRef.value.scrollTop = traceContainerRef.value.scrollHeight;
+    }
+  });
+};
+
 const loadHistory = async () => {
   loading.value = true;
   try {
     const res = await apiService.getBriefingHistory(15);
-    history.value = Array.isArray(res) ? res : [];
+    const fetched = Array.isArray(res) ? res : [];
+    if (streamingDraft.value && streamingDraft.value.content) {
+      const rest = fetched.filter((x) => x.briefingDate !== streamingDraft.value.briefingDate);
+      history.value = [streamingDraft.value, ...rest];
+    } else {
+      history.value = fetched;
+    }
+    if (!selectedBriefing.value && history.value.length > 0 && !isStreaming.value) {
+      selectedBriefing.value = history.value[0];
+    }
   } catch (e) {
     console.error('加载简报历史失败', e);
   } finally {
@@ -68,14 +95,11 @@ const loadHistory = async () => {
 };
 
 const handleSelect = (item: any) => {
+  selectedBriefing.value = item;
   if (!isStreaming.value) {
-    selectedBriefing.value = item;
     bufferedContent.value = '';
     streamStatus.value = '';
     streamError.value = '';
-    displayTraceLogs.value = [];
-  } else {
-    selectedBriefing.value = item;
   }
 };
 
@@ -85,8 +109,8 @@ const startDisplayEngine = () => {
   const processNext = () => {
     if (!isGenerating.value && contentQueue.value.length === 0 && traceQueue.value.length === 0) {
       streamStatus.value = '分析报告已生成完成';
-      if (selectedBriefing.value) {
-        selectedBriefing.value.content = bufferedContent.value;
+      if (streamingDraft.value) {
+        streamingDraft.value.content = bufferedContent.value;
       }
       displayTimeout = null;
       isStreaming.value = false;
@@ -106,9 +130,13 @@ const startDisplayEngine = () => {
           })),
         );
         traceQueue.value = [];
+        scrollTraceToBottom();
       }
       if (contentQueue.value.length > 0) {
         bufferedContent.value += contentQueue.value.join('');
+        if (streamingDraft.value) {
+          streamingDraft.value.content = bufferedContent.value;
+        }
         contentQueue.value = [];
       }
       delay = 0;
@@ -122,14 +150,20 @@ const startDisplayEngine = () => {
           timestamp: new Date().toLocaleTimeString('zh-CN', { hour12: false }),
           status: trace.level === 'DEBUG' ? 'info' : 'success',
         });
-        delay = 360;
+        scrollTraceToBottom();
+        delay = 320;
       }
     } else if (contentQueue.value.length > 0) {
-      const nextChar = contentQueue.value.shift();
-      if (nextChar) bufferedContent.value += nextChar;
-      delay = Math.random() * 10 + 14;
+      const chunkStep = contentQueue.value.splice(0, 2).join('');
+      if (chunkStep) {
+        bufferedContent.value += chunkStep;
+        if (streamingDraft.value) {
+          streamingDraft.value.content = bufferedContent.value;
+        }
+      }
+      delay = 14;
     } else {
-      delay = 100;
+      delay = 80;
     }
 
     displayTimeout = setTimeout(processNext, delay);
@@ -152,6 +186,7 @@ const triggerNew = async () => {
   if (triggering.value) return;
 
   const traceId = `briefing_${Date.now()}`;
+  const todayStr = new Date().toISOString().split('T')[0];
   triggering.value = true;
   isStreaming.value = true;
   isGenerating.value = true;
@@ -164,7 +199,15 @@ const triggerNew = async () => {
   streamStatus.value = '唤醒驻场诊断推理引擎…';
   streamError.value = '';
 
-  selectedBriefing.value = { briefingDate: new Date().toISOString().split('T')[0], content: '' };
+  const draft = {
+    id: `today_${todayStr}`,
+    briefingDate: todayStr,
+    summary: `${todayStr} 实时智能诊断研报：核心监测群 100 头多维评估与微环境协同建议。`,
+    content: '',
+  };
+  streamingDraft.value = draft;
+  history.value = [draft, ...history.value.filter((h) => h.briefingDate !== todayStr)];
+  selectedBriefing.value = draft;
 
   startDisplayEngine();
 
@@ -178,21 +221,20 @@ const triggerNew = async () => {
         const text = event.data?.text || '';
         if (isSkipping.value) {
           bufferedContent.value += text;
+          draft.content = bufferedContent.value;
         } else {
           contentQueue.value.push(...text.split(''));
         }
       } else if (event.event === 'done') {
         isGenerating.value = false;
-        if (isSkipping.value && selectedBriefing.value) {
-          selectedBriefing.value.content = bufferedContent.value;
+        if (isSkipping.value) {
+          draft.content = bufferedContent.value;
         }
       } else if (event.event === 'error') {
         streamError.value = event.data?.detail || event.data?.message || '生成异常';
         isGenerating.value = false;
         isStreaming.value = false;
-        if (selectedBriefing.value) {
-          selectedBriefing.value.content = bufferedContent.value;
-        }
+        draft.content = bufferedContent.value;
       }
     }, traceId);
   } catch (e: any) {
@@ -200,37 +242,47 @@ const triggerNew = async () => {
     streamError.value = e.message || '连接 AI 服务失败';
     isGenerating.value = false;
     isStreaming.value = false;
+  } finally {
+    triggering.value = false;
   }
 
-  try {
-    await apiService.triggerBriefing();
-  } catch {
-    // ignore
-  }
-
-  if (checkFinishedTimer) clearInterval(checkFinishedTimer);
-  checkFinishedTimer = setInterval(() => {
-    if (!isStreaming.value) {
-      void loadHistory();
-      if (checkFinishedTimer) {
-        clearInterval(checkFinishedTimer);
-        checkFinishedTimer = null;
+  // 后台异步触发持久化入库，绝不阻塞主界面交互按钮
+  void apiService
+    .triggerBriefing()
+    .then((persisted) => {
+      if (persisted?.id && streamingDraft.value?.briefingDate === persisted.briefingDate) {
+        streamingDraft.value.id = persisted.id;
       }
-    }
-  }, 1000);
-  triggering.value = false;
+    })
+    .catch(() => {});
 };
 
 const copyReport = async () => {
   if (!activeMarkdown.value) return;
+  let ok = false;
   try {
     await navigator.clipboard.writeText(activeMarkdown.value);
+    ok = true;
+  } catch {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = activeMarkdown.value;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+    } catch {
+      ok = false;
+    }
+  }
+  if (ok) {
     copied.value = true;
-    setTimeout(() => {
+    if (copiedTimer) clearTimeout(copiedTimer);
+    copiedTimer = setTimeout(() => {
       copied.value = false;
     }, 2000);
-  } catch {
-    // ignore
   }
 };
 
@@ -251,7 +303,7 @@ onMounted(() => {
 
 onUnmounted(() => {
   if (displayTimeout) clearTimeout(displayTimeout);
-  if (checkFinishedTimer) clearInterval(checkFinishedTimer);
+  if (copiedTimer) clearTimeout(copiedTimer);
 });
 </script>
 
@@ -404,10 +456,10 @@ onUnmounted(() => {
           </div>
 
           <div class="flex-1 overflow-y-auto p-7 sm:p-10 custom-scrollbar">
-            <div v-if="isStreaming || selectedBriefing?.content" class="max-w-3xl mx-auto">
+            <div v-if="isViewingStreamingDraft || selectedBriefing?.content" class="max-w-3xl mx-auto">
               <article class="editorial-markdown prose prose-slate prose-sm max-w-none" v-html="sanitizedHtml"></article>
               <span
-                v-if="isStreaming && !isSkipping"
+                v-if="isViewingStreamingDraft && !isSkipping"
                 class="inline-block w-2 h-5 bg-emerald-500 animate-pulse ml-1 align-middle rounded-full"
               ></span>
             </div>
@@ -456,7 +508,7 @@ onUnmounted(() => {
             <span class="text-[10px] font-mono text-white/45">TRACE</span>
           </div>
 
-          <div id="trace-container" class="flex-1 overflow-y-auto pt-3 space-y-3 custom-scrollbar-dark">
+          <div ref="traceContainerRef" id="trace-container" class="flex-1 overflow-y-auto pt-3 space-y-3 custom-scrollbar-dark">
             <div v-if="displayTraceLogs.length === 0 && !isStreaming" class="py-12 text-center text-xs text-white/45">
               启动诊断后在此实时播报思维链
             </div>

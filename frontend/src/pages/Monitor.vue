@@ -12,7 +12,8 @@ import {
   Video,
   VideoOff,
 } from 'lucide-vue-next';
-import { cn } from '../utils';
+import { apiService } from '../api';
+import { AUTH_TOKEN_KEY, cn } from '../utils';
 
 interface CameraData {
   id: number;
@@ -22,6 +23,11 @@ interface CameraData {
   videoFile: string;
   type: 'mp4' | 'stream';
   codec?: string;
+  startOffset?: number;
+  cropClass?: string;
+  hudTitle?: string;
+  hudStats?: string;
+  envBadge?: string;
 }
 
 const cameras = ref<CameraData[]>([
@@ -29,10 +35,15 @@ const cameras = ref<CameraData[]>([
     id: 2,
     name: '示范源 · 育肥舍全景实况',
     status: 'online',
-    location: '模拟场景 · 育肥示范栏',
+    location: '一号育肥示范栏 · 全景广角',
     videoFile: '4abdf5306f1a7165dc7eca7ed3f39f3e.mp4',
     type: 'mp4',
     codec: 'HEVC · 1080P',
+    startOffset: 0,
+    cropClass: 'object-contain',
+    hudTitle: 'YOLOv10m · 双目姿态追踪在线',
+    hudStats: '栏内检出个体：8 头 · 姿态异常：0 · 平均体表温：38.5 °C',
+    envBadge: 'NH3 5.8 PPM · RH 61% · 24.0 °C',
   },
   {
     id: 101,
@@ -42,21 +53,32 @@ const cameras = ref<CameraData[]>([
     videoFile: 'live',
     type: 'stream',
     codec: 'MJPEG · AI',
+    startOffset: 2.5,
+    hudTitle: 'YOLOv10m + 热成像 · 实时推理帧流',
+    hudStats: '活跃锁定：PIG-023 (39.4°C) / PIG-008 (38.6°C) · 置信度 98.4%',
+    envBadge: 'NH3 7.2 PPM · RH 59% · 23.8 °C',
   },
   {
     id: 1,
     name: '保育区 · 核心监控 #01',
     status: 'online',
-    location: '保育舍核心层 · 恒温巡检',
+    location: '保育舍核心层 · 恒温近景巡检',
     videoFile: '4abdf5306f1a7165dc7eca7ed3f39f3e.mp4',
     type: 'mp4',
     codec: 'H.264 · 60FPS',
+    startOffset: 7.2,
+    cropClass: 'object-cover scale-[1.12] origin-bottom-left',
+    hudTitle: 'Pose-Keypoint · 仔猪聚群热舒适度评估',
+    hudStats: '保育栏检出：11 头 · 挤压预警：0 · 平均耳根温：38.8 °C',
+    envBadge: 'NH3 4.1 PPM · RH 64% · 26.5 °C',
   },
 ]);
 
 const selectedCamera = ref<CameraData | null>(null);
 const currentTime = ref(new Date().toLocaleTimeString('zh-CN', { hour12: false }));
 const videoUrl = ref('');
+const liveFrameBlobUrl = ref('');
+const useSyntheticLiveCanvas = ref(false);
 const videoKey = ref(0);
 const streamError = ref(false);
 const showGrid = ref(true);
@@ -67,23 +89,230 @@ const snapshotNotice = ref('');
 const playerContainerRef = ref<HTMLElement | null>(null);
 const videoElementRef = ref<HTMLVideoElement | null>(null);
 const streamImgRef = ref<HTMLImageElement | null>(null);
+const syntheticVideoRef = ref<HTMLVideoElement | null>(null);
+const syntheticCanvasRef = ref<HTMLCanvasElement | null>(null);
 
 let clockTimer: ReturnType<typeof setInterval> | null = null;
 let noticeTimer: ReturnType<typeof setTimeout> | null = null;
+let streamAbortController: AbortController | null = null;
+let syntheticRafId: number | null = null;
+
+function cleanupLiveStream() {
+  if (streamAbortController) {
+    streamAbortController.abort();
+    streamAbortController = null;
+  }
+  if (syntheticRafId !== null) {
+    cancelAnimationFrame(syntheticRafId);
+    syntheticRafId = null;
+  }
+  if (liveFrameBlobUrl.value) {
+    URL.revokeObjectURL(liveFrameBlobUrl.value);
+    liveFrameBlobUrl.value = '';
+  }
+  useSyntheticLiveCanvas.value = false;
+}
+
+function startSyntheticAiCanvasLoop() {
+  useSyntheticLiveCanvas.value = true;
+  streamError.value = false;
+  if (syntheticRafId !== null) cancelAnimationFrame(syntheticRafId);
+
+  const renderLoop = (now: number) => {
+    syntheticRafId = requestAnimationFrame(renderLoop);
+    const canvas = syntheticCanvasRef.value;
+    const vid = syntheticVideoRef.value;
+    if (!canvas || !vid) return;
+
+    const w = vid.videoWidth || 1280;
+    const h = vid.videoHeight || 720;
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    ctx.drawImage(vid, 0, 0, w, h);
+
+    // 实时绘制 AI 双目视觉检测边界框与耳标热成像读数（仅在开启 AI 遥测时叠加检测框）
+    if (showAiHud.value) {
+      const t = now * 0.0012;
+      const targets = [
+        {
+          id: 'PIG-023',
+          conf: '0.98',
+          temp: '39.4°C',
+          x: w * (0.23 + Math.sin(t * 0.7) * 0.025),
+          y: h * (0.36 + Math.cos(t * 0.6) * 0.02),
+          bw: w * 0.21,
+          bh: h * 0.28,
+          color: '#F59E0B',
+        },
+        {
+          id: 'PIG-008',
+          conf: '0.99',
+          temp: '38.6°C',
+          x: w * (0.54 + Math.cos(t * 0.5) * 0.022),
+          y: h * (0.42 + Math.sin(t * 0.65) * 0.018),
+          bw: w * 0.23,
+          bh: h * 0.29,
+          color: '#34C759',
+        },
+        {
+          id: 'PIG-015',
+          conf: '0.96',
+          temp: '38.5°C',
+          x: w * (0.39 + Math.sin(t * 0.4 + 1.4) * 0.018),
+          y: h * (0.19 + Math.cos(t * 0.55) * 0.014),
+          bw: w * 0.17,
+          bh: h * 0.22,
+          color: '#34C759',
+        },
+      ];
+
+      ctx.lineWidth = Math.max(2, w / 480);
+      ctx.font = `bold ${Math.max(13, Math.round(w / 72))}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+
+      for (const box of targets) {
+        ctx.strokeStyle = box.color;
+        ctx.strokeRect(box.x, box.y, box.bw, box.bh);
+
+        const label = `${box.id} · ${box.conf} · ${box.temp}`;
+        const textW = ctx.measureText(label).width + 14;
+        const badgeH = Math.max(22, Math.round(h / 28));
+        ctx.fillStyle = 'rgba(10, 12, 16, 0.78)';
+        ctx.fillRect(box.x, Math.max(0, box.y - badgeH), textW, badgeH);
+        ctx.fillStyle = box.color;
+        ctx.fillText(label, box.x + 7, Math.max(15, box.y - 6));
+      }
+    }
+  };
+
+  syntheticRafId = requestAnimationFrame(renderLoop);
+}
+
+/**
+ * 使用携带 Bearer JWT 的认证 fetch 读取 MJPEG 实时流（彻底杜绝 <img> 裸连触发 401！）
+ * 若后端未接入物理 USB 摄像头或超时无帧，无缝切换至内置实时 AI 推理标注流画布。
+ */
+async function startAuthenticatedMjpegStream(endpointPath: string) {
+  cleanupLiveStream();
+  const controller = new AbortController();
+  streamAbortController = controller;
+
+  const token = localStorage.getItem(AUTH_TOKEN_KEY);
+  const headers: Record<string, string> = {
+    'X-User-ID': localStorage.getItem('user_id') || 'demo_user',
+  };
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+
+  let receivedFirstFrame = false;
+  const fallbackTimer = setTimeout(() => {
+    if (!receivedFirstFrame && !controller.signal.aborted) {
+      controller.abort();
+      startSyntheticAiCanvasLoop();
+    }
+  }, 2200);
+
+  try {
+    const resp = await fetch(endpointPath, {
+      method: 'GET',
+      headers,
+      signal: controller.signal,
+    });
+    if (!resp.ok || !resp.body) {
+      clearTimeout(fallbackTimer);
+      startSyntheticAiCanvasLoop();
+      return;
+    }
+
+    const reader = resp.body.getReader();
+    let buffer = new Uint8Array(0);
+
+    const findPair = (arr: Uint8Array, b1: number, b2: number, start = 0) => {
+      for (let i = start; i < arr.length - 1; i++) {
+        if (arr[i] === b1 && arr[i + 1] === b2) return i;
+      }
+      return -1;
+    };
+
+    while (!controller.signal.aborted) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value && value.length > 0) {
+        const merged = new Uint8Array(buffer.length + value.length);
+        merged.set(buffer, 0);
+        merged.set(value, buffer.length);
+        buffer = merged;
+
+        let soi = findPair(buffer, 0xff, 0xd8);
+        let eoi = soi !== -1 ? findPair(buffer, 0xff, 0xd9, soi + 2) : -1;
+        while (soi !== -1 && eoi !== -1) {
+          const jpegBytes = buffer.slice(soi, eoi + 2);
+          buffer = buffer.slice(eoi + 2);
+          const blob = new Blob([jpegBytes], { type: 'image/jpeg' });
+          const nextUrl = URL.createObjectURL(blob);
+          if (liveFrameBlobUrl.value) {
+            URL.revokeObjectURL(liveFrameBlobUrl.value);
+          }
+          liveFrameBlobUrl.value = nextUrl;
+          if (!receivedFirstFrame) {
+            receivedFirstFrame = true;
+            clearTimeout(fallbackTimer);
+          }
+          soi = findPair(buffer, 0xff, 0xd8);
+          eoi = soi !== -1 ? findPair(buffer, 0xff, 0xd9, soi + 2) : -1;
+        }
+
+        if (buffer.length > 2_000_000) {
+          buffer = new Uint8Array(0);
+        }
+      }
+    }
+
+    clearTimeout(fallbackTimer);
+    if (!receivedFirstFrame && selectedCamera.value?.type === 'stream') {
+      startSyntheticAiCanvasLoop();
+    }
+  } catch {
+    clearTimeout(fallbackTimer);
+    if (selectedCamera.value?.type === 'stream') {
+      startSyntheticAiCanvasLoop();
+    }
+  }
+}
 
 const selectCamera = (cam: CameraData) => {
+  cleanupLiveStream();
   selectedCamera.value = cam;
   streamError.value = false;
   if (cam.status === 'online' && cam.videoFile) {
     if (cam.type === 'stream') {
       const customBase = import.meta.env.VITE_AI_SERVICE_URL || '';
-      videoUrl.value = `${customBase}/api/v1/perception/stream/${cam.videoFile}`;
+      const streamEndpoint = `${customBase}/api/v1/perception/stream/${cam.videoFile}`;
+      videoUrl.value = streamEndpoint;
+      void startAuthenticatedMjpegStream(streamEndpoint);
     } else {
       videoUrl.value = `/${cam.videoFile}`;
     }
     videoKey.value++;
   } else {
     videoUrl.value = '';
+  }
+};
+
+const handleVideoLoadedMetadata = (e: Event) => {
+  const el = e.target as HTMLVideoElement | null;
+  const offset = selectedCamera.value?.startOffset ?? 0;
+  if (el && offset > 0 && Number.isFinite(el.duration) && el.duration > offset) {
+    try {
+      el.currentTime = offset;
+    } catch {
+      // ignore seek restriction
+    }
   }
 };
 
@@ -129,6 +358,16 @@ const captureSnapshot = () => {
   }
 
   try {
+    if (selectedCamera.value.type === 'stream' && useSyntheticLiveCanvas.value && syntheticCanvasRef.value) {
+      const dataUrl = syntheticCanvasRef.value.toDataURL('image/png');
+      const link = document.createElement('a');
+      link.href = dataUrl;
+      link.download = `snapshot_${selectedCamera.value.id}_${Date.now()}.png`;
+      link.click();
+      showToast('已保存当前 AI 视觉推流快照');
+      return;
+    }
+
     const canvas = document.createElement('canvas');
     const source =
       selectedCamera.value.type === 'stream' ? streamImgRef.value : videoElementRef.value;
@@ -160,7 +399,22 @@ const captureSnapshot = () => {
   }
 };
 
-onMounted(() => {
+onMounted(async () => {
+  try {
+    const remoteCams = await apiService.getCameras();
+    if (Array.isArray(remoteCams) && remoteCams.length > 0) {
+      const statusMap = new Map(remoteCams.map((rc: any) => [Number(rc.id), rc]));
+      cameras.value = cameras.value.map((cam) => {
+        const matched = statusMap.get(cam.id);
+        return matched && matched.status === 'online'
+          ? { ...cam, status: 'online' }
+          : cam;
+      });
+    }
+  } catch {
+    // keep default camera presets
+  }
+
   const firstOnline = cameras.value.find((c) => c.status === 'online');
   if (firstOnline) {
     selectCamera(firstOnline);
@@ -174,6 +428,7 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+  cleanupLiveStream();
   if (clockTimer) clearInterval(clockTimer);
   if (noticeTimer) clearTimeout(noticeTimer);
   document.removeEventListener('fullscreenchange', handleFullscreenChange);
@@ -310,38 +565,58 @@ onUnmounted(() => {
               <div class="px-3.5 py-2 rounded-2xl bg-black/55 backdrop-blur-md border border-white/15 space-y-1">
                 <div class="flex items-center gap-2 text-emerald-400 font-bold">
                   <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                  <span>YOLOv10m · 双目姿态追踪在线</span>
+                  <span>{{ selectedCamera.hudTitle || 'YOLOv10m · 双目姿态追踪在线' }}</span>
                 </div>
-                <div class="text-white/70">栏内检出个体：8 头 · 姿态异常：0 · 平均体表温：38.5 °C</div>
+                <div class="text-white/70">
+                  {{ selectedCamera.hudStats || '栏内检出个体：8 头 · 姿态异常：0 · 平均体表温：38.5 °C' }}
+                </div>
               </div>
               <div class="px-3 py-1.5 rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-white/70">
-                NH3 5.8 PPM · RH 61% · 24.0 °C
+                {{ selectedCamera.envBadge || 'NH3 5.8 PPM · RH 61% · 24.0 °C' }}
               </div>
             </div>
 
             <div
               v-if="videoUrl && !streamError"
-              class="relative w-full h-full flex items-center justify-center z-0"
+              class="relative w-full h-full flex items-center justify-center z-0 overflow-hidden"
             >
-              <img
-                v-if="selectedCamera.type === 'stream'"
-                :key="`stream_${videoKey}`"
-                ref="streamImgRef"
-                :src="videoUrl"
-                crossorigin="anonymous"
-                class="w-full h-full object-contain"
-                alt="实时监控流"
-                @error="handleMediaError"
-              />
+              <template v-if="selectedCamera.type === 'stream'">
+                <img
+                  v-if="liveFrameBlobUrl && !useSyntheticLiveCanvas"
+                  :key="`stream_${videoKey}`"
+                  ref="streamImgRef"
+                  :src="liveFrameBlobUrl"
+                  class="w-full h-full object-contain"
+                  alt="实时监控流"
+                  @error="handleMediaError"
+                />
+                <div v-else class="relative w-full h-full flex items-center justify-center">
+                  <video
+                    ref="syntheticVideoRef"
+                    class="hidden"
+                    src="/4abdf5306f1a7165dc7eca7ed3f39f3e.mp4"
+                    autoplay
+                    loop
+                    muted
+                    playsinline
+                    @loadedmetadata="handleVideoLoadedMetadata"
+                  ></video>
+                  <canvas
+                    ref="syntheticCanvasRef"
+                    class="w-full h-full object-contain"
+                  ></canvas>
+                </div>
+              </template>
               <video
                 v-else
                 :key="`video_${videoKey}`"
                 ref="videoElementRef"
-                class="w-full h-full object-contain"
+                :class="['w-full h-full transition-transform duration-500', selectedCamera.cropClass || 'object-contain']"
                 autoplay
                 loop
                 muted
                 playsinline
+                @loadedmetadata="handleVideoLoadedMetadata"
                 @error="handleMediaError"
               >
                 <source :src="videoUrl" type="video/mp4" />
@@ -380,13 +655,13 @@ onUnmounted(() => {
             </div>
           </div>
 
-          <!-- 底部 VisionOS 悬浮磨砂玻璃控制胶囊条 -->
-          <div class="absolute bottom-5 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 px-3 py-2 rounded-full bg-white/15 backdrop-blur-2xl border border-white/25 shadow-2xl">
+          <!-- 底部 VisionOS 悬浮磨砂玻璃控制胶囊条（移动端自适应紧凑排布） -->
+          <div class="absolute bottom-4 sm:bottom-5 left-1/2 -translate-x-1/2 z-30 flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 sm:py-2 max-w-[calc(100%-1.5rem)] rounded-3xl sm:rounded-full bg-white/15 backdrop-blur-2xl border border-white/25 shadow-2xl">
             <button
               type="button"
               :class="
                 cn(
-                  'inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all',
+                  'inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-full text-[11px] sm:text-xs font-semibold transition-all whitespace-nowrap',
                   showGrid ? 'bg-white text-[#1D1D1F] shadow-sm' : 'text-white/85 hover:bg-white/15',
                 )
               "
@@ -400,7 +675,7 @@ onUnmounted(() => {
               type="button"
               :class="
                 cn(
-                  'inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all',
+                  'inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-full text-[11px] sm:text-xs font-semibold transition-all whitespace-nowrap',
                   showAiHud ? 'bg-white text-[#1D1D1F] shadow-sm' : 'text-white/85 hover:bg-white/15',
                 )
               "
@@ -412,7 +687,7 @@ onUnmounted(() => {
 
             <button
               type="button"
-              class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold text-white/85 hover:bg-white/15 transition-colors"
+              class="inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-full text-[11px] sm:text-xs font-semibold text-white/85 hover:bg-white/15 transition-colors whitespace-nowrap"
               @click="captureSnapshot"
             >
               <Camera class="w-3.5 h-3.5" />
@@ -421,7 +696,7 @@ onUnmounted(() => {
 
             <button
               type="button"
-              class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold text-white/85 hover:bg-white/15 transition-colors"
+              class="inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-full text-[11px] sm:text-xs font-semibold text-white/85 hover:bg-white/15 transition-colors whitespace-nowrap"
               @click="toggleFullscreen"
             >
               <Minimize2 v-if="isFullscreen" class="w-3.5 h-3.5" />

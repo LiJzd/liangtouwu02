@@ -20,7 +20,7 @@ import {
 import { cn } from './utils';
 import { apiService } from './api';
 import { SESSION_EXPIRING_EVENT, stopSessionRenewal } from './sessionRenewal';
-import { alertVoiceState, setTTSMode } from './services/alertVoice';
+import { alertVoiceState, setTTSMode, startAlertVoiceListener, stopAlertVoiceListener } from './services/alertVoice';
 
 const router = useRouter();
 const route = useRoute();
@@ -83,6 +83,7 @@ async function handleLogout() {
   if (loggingOut.value) return;
   loggingOut.value = true;
   stopSessionRenewal();
+  stopAlertVoiceListener();
   try {
     const { revoked } = await apiService.logout();
     if (!revoked) {
@@ -95,6 +96,9 @@ async function handleLogout() {
 }
 
 onMounted(() => {
+  if (apiService.isAuthenticated()) {
+    startAlertVoiceListener();
+  }
   window.addEventListener(SESSION_EXPIRING_EVENT, handleSessionExpiring as EventListener);
 });
 
@@ -128,10 +132,10 @@ onBeforeUnmount(() => {
           </div>
         </button>
 
-        <!-- 中央主岛：7 大模块胶囊轨道（桌面端） -->
+        <!-- 中央主岛：8 大模块胶囊轨道（宽屏桌面端） -->
         <nav
           aria-label="主导航"
-          class="pointer-events-auto hidden lg:flex items-center gap-1 apple-glass !rounded-full p-1.5"
+          class="pointer-events-auto hidden xl:flex items-center gap-1 apple-glass !rounded-full p-1.5"
         >
           <button
             v-for="item in navItems"
@@ -216,11 +220,11 @@ onBeforeUnmount(() => {
             </button>
           </template>
 
-          <!-- 移动端菜单按钮 -->
+          <!-- 移动端/平板菜单按钮 -->
           <button
             type="button"
             aria-label="打开导航菜单"
-            class="lg:hidden w-8 h-8 rounded-full bg-[#1D1D1F] text-white flex items-center justify-center"
+            class="xl:hidden w-8 h-8 rounded-full bg-[#1D1D1F] text-white flex items-center justify-center shrink-0"
             @click="mobileMenuOpen = !mobileMenuOpen"
           >
             <X v-if="mobileMenuOpen" class="w-4 h-4" />
@@ -246,7 +250,7 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <!-- 移动端悬浮液态玻璃抽屉 -->
+      <!-- 移动端/中等屏悬浮液态玻璃抽屉（含完整身份徽标与语音引擎开关） -->
       <Transition
         enter-active-class="transition duration-300 ease-apple-spring"
         enter-from-class="opacity-0 -translate-y-3 scale-95"
@@ -257,25 +261,54 @@ onBeforeUnmount(() => {
       >
         <div
           v-if="mobileMenuOpen"
-          class="lg:hidden mt-3 pointer-events-auto apple-glass p-3 grid grid-cols-2 gap-2 max-w-md ml-auto"
+          class="xl:hidden mt-3 pointer-events-auto apple-glass p-3.5 space-y-3 max-w-md ml-auto"
         >
-          <button
-            v-for="item in navItems"
-            :key="item.id"
-            type="button"
-            :class="
-              cn(
-                'flex items-center gap-2 px-3.5 py-2.5 rounded-2xl text-xs font-semibold transition-all text-left',
-                isItemActive(item.path)
-                  ? 'bg-[#1D1D1F] text-white shadow-sm'
-                  : 'bg-white/60 text-[#1D1D1F] hover:bg-white',
-              )
-            "
-            @click="handleNavigate(item.path)"
-          >
-            <component :is="item.icon" class="w-4 h-4 shrink-0" />
-            <span>{{ item.label }}</span>
-          </button>
+          <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-black/[0.06] px-1">
+            <div v-if="currentUser" class="flex items-center gap-2 min-w-0">
+              <div class="w-7 h-7 rounded-full bg-[#1D1D1F] text-white flex items-center justify-center text-[11px] font-bold uppercase shrink-0">
+                {{ (currentUser.username || 'U').slice(0, 1) }}
+              </div>
+              <div class="leading-tight truncate">
+                <span class="text-xs font-bold text-[#1D1D1F] block truncate">{{ currentUser.username }}</span>
+                <span class="text-[10px] font-mono text-[#6E6E73] uppercase">{{ currentUser.role || 'ADMIN' }}</span>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/85 text-xs font-semibold text-[#1D1D1F] shadow-sm shrink-0"
+              @click="toggleTTS"
+            >
+              <span
+                :class="[
+                  'w-2 h-2 rounded-full',
+                  alertVoiceState.connected ? 'bg-[#34C759]' : 'bg-[#FF9F0A]',
+                ]"
+              ></span>
+              <Volume2 class="w-3.5 h-3.5 text-[#515154]" />
+              <span>{{ alertVoiceState.useBrowserTTS ? '原生语音' : '讯飞引擎' }}</span>
+            </button>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <button
+              v-for="item in navItems"
+              :key="item.id"
+              type="button"
+              :class="
+                cn(
+                  'flex items-center gap-2 px-3.5 py-2.5 rounded-2xl text-xs font-semibold transition-all text-left',
+                  isItemActive(item.path)
+                    ? 'bg-[#1D1D1F] text-white shadow-sm'
+                    : 'bg-white/60 text-[#1D1D1F] hover:bg-white',
+                )
+              "
+              @click="handleNavigate(item.path)"
+            >
+              <component :is="item.icon" class="w-4 h-4 shrink-0" />
+              <span>{{ item.label }}</span>
+            </button>
+          </div>
         </div>
       </Transition>
     </header>

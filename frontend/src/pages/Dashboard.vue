@@ -21,22 +21,28 @@ import {
   Utensils,
   Video,
 } from 'lucide-vue-next';
+import { apiService, type Alert } from '../api';
+import { ALERT_RECEIVED_EVENT } from '../services/alertVoice';
 import AnatomyPig3D, { PIG_ANATOMY_PARTS, type PigPartId } from '../components/AnatomyPig3D.vue';
 import { cn } from '../utils';
 
 const router = useRouter();
 
 const stats = ref({
-  count: '14,502',
+  count: '1,580',
+  coreCohort: 100,
+  healthRate: '99.2%',
   countChange: '+2.4%',
   efficiency: '92.5%',
   mortality: '0.5%',
-  avgWeight: '2.3kg',
-  feedRatio: '1.5:1',
+  avgWeight: '62.4kg',
+  feedRatio: '1.52:1',
   dailyFeed: '12.5T',
   dailyWater: '48.2m³',
   deviceOnline: '99.8%',
 });
+
+const liveAlertHeadline = ref<{ title: string; desc: string; time: string } | null>(null);
 
 // 3D 两头乌解剖拆解连续滑块 (0 ~ 100) 与异常病灶映射联动（默认展示高对比度 X光水晶透视内脏态）
 const explodeSlider = ref(28);
@@ -51,18 +57,18 @@ interface AbnormalFocusItem {
   reading: string;
 }
 
-const abnormalFocusList: AbnormalFocusItem[] = [
+const abnormalFocusList = ref<AbnormalFocusItem[]>([
   { pigId: 'PIG-001', score: 95, issue: '疑似持续高热', area: '一号舍-A区', part: 'head', reading: '40.5°C' },
   { pigId: 'PIG-023', score: 88, issue: '心肺活跃度下降', area: '二号舍-B区', part: 'thorax', reading: '呼吸急促' },
   { pigId: 'PIG-105', score: 76, issue: '尾臀应激攻击行为', area: '一号舍-C区', part: 'caudal', reading: '高频躁动' },
   { pigId: 'PIG-089', score: 65, issue: '采食代谢频次偏低', area: '三号舍-A区', part: 'abdomen', reading: '-18% 采食' },
   { pigId: 'PIG-221', score: 60, issue: '后肢行走步态跛行', area: '四号舍-D区', part: 'limbs', reading: '步态偏移' },
-];
+]);
 
 const activeAbnormalId = ref<string>('PIG-001');
 
 const activeAbnormal = computed(() => {
-  return abnormalFocusList.find((x) => x.pigId === activeAbnormalId.value) || null;
+  return abnormalFocusList.value.find((x) => x.pigId === activeAbnormalId.value) || null;
 });
 
 const highlightedAlertParts = computed<PigPartId[]>(() => {
@@ -83,12 +89,30 @@ function selectAbnormalPig(item: AbnormalFocusItem) {
 
 function handle3DPartPick(partId: PigPartId) {
   selectedPart.value = partId;
-  const matched = abnormalFocusList.find((x) => x.part === partId);
+  const matched = abnormalFocusList.value.find((x) => x.part === partId);
   if (matched) {
     activeAbnormalId.value = matched.pigId;
   } else {
     activeAbnormalId.value = '';
   }
+}
+
+function mapIssueToPart(issue: string): PigPartId {
+  if (/跛|腿|蹄|步态/.test(issue)) return 'limbs';
+  if (/攻击|咬|尾/.test(issue)) return 'caudal';
+  if (/进食|采食|饮水|肠/.test(issue)) return 'abdomen';
+  if (/活跃|呼吸|氨|肺/.test(issue)) return 'thorax';
+  return 'head';
+}
+
+function handleRealtimeAlert(e: Event) {
+  const incoming = (e as CustomEvent<Alert>)?.detail;
+  if (!incoming) return;
+  liveAlertHeadline.value = {
+    title: `${incoming.pigId} · ${incoming.type}`,
+    desc: incoming.message || `${incoming.area} 触发实时传感器预警，已联动 3D 定位`,
+    time: '刚刚',
+  };
 }
 
 const gasChartRef = ref<HTMLElement | null>(null);
@@ -104,10 +128,58 @@ onMounted(async () => {
     initMultiGasChart(gasChartRef.value);
   }
   window.addEventListener('resize', handleResize);
+  window.addEventListener(ALERT_RECEIVED_EVENT, handleRealtimeAlert as EventListener);
+
+  const [dashRes, abnRes, alertsRes] = await Promise.allSettled([
+    apiService.getDashboardStats(),
+    apiService.getAbnormalPigs(),
+    apiService.getAlerts(),
+  ]);
+
+  if (dashRes.status === 'fulfilled' && dashRes.value?.data) {
+    const d = dashRes.value.data;
+    if (d.healthRate) {
+      stats.value.healthRate = `${Number(d.healthRate).toFixed(1)}%`;
+    }
+  }
+
+  if (abnRes.status === 'fulfilled' && Array.isArray(abnRes.value?.data) && abnRes.value.data.length > 0) {
+    const remoteItems: AbnormalFocusItem[] = abnRes.value.data.map((item: any) => {
+      const issue = String(item.issue || '体征波动关注');
+      const part = mapIssueToPart(issue);
+      return {
+        pigId: String(item.id || item.pigId),
+        score: Number(item.score ?? 85),
+        issue,
+        area: String(item.area || '一号舍-A区'),
+        part,
+        reading: part === 'head' ? '40.5°C' : part === 'thorax' ? '活跃偏低' : '重点巡检',
+      };
+    });
+    const remoteIds = new Set(remoteItems.map((r) => r.pigId));
+    const merged = [
+      ...remoteItems,
+      ...abnormalFocusList.value.filter((x) => !remoteIds.has(x.pigId)),
+    ].slice(0, 5);
+    abnormalFocusList.value = merged;
+    if (!merged.some((x) => x.pigId === activeAbnormalId.value) && merged[0]) {
+      activeAbnormalId.value = merged[0].pigId;
+    }
+  }
+
+  if (alertsRes.status === 'fulfilled' && Array.isArray(alertsRes.value?.data) && alertsRes.value.data.length > 0) {
+    const latest = alertsRes.value.data[0];
+    liveAlertHeadline.value = {
+      title: `${latest.pigId} · ${latest.type}`,
+      desc: latest.message || `${latest.area} 实时异常监测记录，点击进入治理中心`,
+      time: latest.timestamp?.split(' ')[1] || '最新',
+    };
+  }
 });
 
 onUnmounted(() => {
   window.removeEventListener('resize', handleResize);
+  window.removeEventListener(ALERT_RECEIVED_EVENT, handleRealtimeAlert as EventListener);
   charts.forEach((c) => c.dispose());
   charts = [];
 });
@@ -208,12 +280,12 @@ function initMultiGasChart(el: HTMLElement) {
          ACT 01 · 3D 两头乌部位爆炸拆解与病灶标红交互叙事主舞台
          ========================================================= -->
     <section class="relative pt-2">
-      <!-- 背景穿插巨型空间水印字 -->
+      <!-- 背景穿插巨型空间水印字（移动端自动隐去防重叠） -->
       <div
         aria-hidden="true"
-        class="pointer-events-none select-none absolute -top-2 inset-x-0 flex justify-center overflow-hidden z-0"
+        class="pointer-events-none select-none absolute -top-2 inset-x-0 hidden sm:flex justify-center overflow-hidden z-0"
       >
-        <span class="awwwards-watermark text-[12vw] whitespace-nowrap">14,502 HEADS</span>
+        <span class="awwwards-watermark text-[11vw] whitespace-nowrap">{{ stats.count }} HEADS</span>
       </div>
 
       <!-- 章节序言头 -->
@@ -222,7 +294,7 @@ function initMultiGasChart(el: HTMLElement) {
           <span class="awwwards-label text-emerald-700 block mb-1.5">
             ACT 01 · ANATOMICAL TELEMETRY & PATHOLOGY LOCK
           </span>
-          <h1 class="awwwards-display text-3xl sm:text-4xl lg:text-5xl text-[#1D1D1F]">
+          <h1 class="awwwards-display text-2xl sm:text-4xl lg:text-5xl text-[#1D1D1F]">
             金华两头乌 · 空间数字孪生
           </h1>
         </div>
@@ -273,10 +345,10 @@ function initMultiGasChart(el: HTMLElement) {
               <span class="text-sm font-semibold text-[#6E6E73] ml-1.5">头</span>
             </div>
             <div class="pt-3 border-t border-black/[0.06] flex items-center justify-between text-xs">
-              <span class="text-[#6E6E73]">本周新增 <strong class="text-[#1D1D1F] tabular-nums">482 头</strong></span>
+              <span class="text-[#6E6E73]">核心耳标群 <strong class="text-[#1D1D1F] tabular-nums">{{ stats.coreCohort }} 头</strong> · 健康率 {{ stats.healthRate }}</span>
               <button
                 type="button"
-                class="font-semibold text-[#0071E3] hover:underline inline-flex items-center gap-1"
+                class="font-semibold text-[#0071E3] hover:underline inline-flex items-center gap-1 shrink-0"
                 @click="router.push('/growth-curve')"
               >
                 <span>生长档案</span>
@@ -674,10 +746,10 @@ function initMultiGasChart(el: HTMLElement) {
               </div>
               <div class="flex-1 min-w-0">
                 <div class="flex items-center justify-between">
-                  <p class="text-xs font-bold text-[#1D1D1F]">水流异常压降</p>
-                  <span class="text-[10px] text-[#86868B] tabular-nums">2分钟前</span>
+                  <p class="text-xs font-bold text-[#1D1D1F] truncate">{{ liveAlertHeadline?.title || '水流异常压降' }}</p>
+                  <span class="text-[10px] text-[#86868B] tabular-nums shrink-0 ml-2">{{ liveAlertHeadline?.time || '2分钟前' }}</span>
                 </div>
-                <p class="text-[11px] text-[#6E6E73] mt-0.5">02扇区主管道水压波动，已触发稳压自检</p>
+                <p class="text-[11px] text-[#6E6E73] mt-0.5 line-clamp-1">{{ liveAlertHeadline?.desc || '02扇区主管道水压波动，已触发稳压自检' }}</p>
               </div>
             </div>
 

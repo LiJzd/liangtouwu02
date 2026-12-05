@@ -1,11 +1,24 @@
 <script setup lang="ts">
-import { onMounted } from 'vue';
-import { startAlertVoiceListener } from './services/alertVoice';
+import { onBeforeUnmount, onMounted } from 'vue';
+import { apiService } from './api';
+import { startAlertVoiceListener, stopAlertVoiceListener } from './services/alertVoice';
+import { AUTH_EXPIRED_EVENT } from './utils';
 import SimulationActionPopup from './components/SimulationActionPopup.vue';
 import LiquidBackdrop from './components/LiquidBackdrop.vue';
 
+function handleAuthExpired() {
+  stopAlertVoiceListener();
+}
+
 onMounted(() => {
-  startAlertVoiceListener();
+  if (apiService.isAuthenticated()) {
+    startAlertVoiceListener();
+  }
+  window.addEventListener(AUTH_EXPIRED_EVENT, handleAuthExpired);
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener(AUTH_EXPIRED_EVENT, handleAuthExpired);
 });
 </script>
 

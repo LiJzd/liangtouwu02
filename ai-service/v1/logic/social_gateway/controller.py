@@ -110,10 +110,15 @@ async def gateway_handle_api(request: Request):
         metadata = payload_data.get("metadata", {})
 
     if audio_path:
-        import asyncio
-        import random
-        await asyncio.sleep(random.uniform(0.5, 1.2))
-        user_input_text = "我这只猪今天没精神，生病了"
+        try:
+            from v1.logic.voice_to_text import file_to_text
+            transcribed = await file_to_text(audio_path)
+            if transcribed and str(transcribed).strip():
+                user_input_text = str(transcribed).strip()
+        except Exception as asr_err:
+            logger.warning(f"Gateway ASR fallback triggered: {asr_err}")
+        if not user_input_text:
+            user_input_text = "请根据我上传的现场语音进行生猪健康与环控会诊"
         metadata["audio_path"] = audio_path
         
     logger.info(f"Gateway /handle invoked by {user_id} via {channel}")

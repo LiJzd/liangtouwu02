@@ -85,11 +85,16 @@ const areaOptions = computed(() => {
 });
 
 const filteredPigsList = computed(() => {
+  const rawKw = debouncedKeyword.value;
+  const compactKw = rawKw.replace(/-/g, '');
   return pigsList.value.filter((pig) => {
+    const lowerId = pig.pigId.toLowerCase();
+    const compactId = lowerId.replace(/-/g, '');
     const matchKeyword =
-      !debouncedKeyword.value ||
-      pig.pigId.toLowerCase().includes(debouncedKeyword.value) ||
-      pig.area.toLowerCase().includes(debouncedKeyword.value);
+      !rawKw ||
+      lowerId.includes(rawKw) ||
+      compactId.includes(compactKw) ||
+      pig.area.toLowerCase().includes(rawKw);
     const matchArea =
       selectedAreaFilter.value === '全部区域' || pig.area.startsWith(selectedAreaFilter.value);
     return matchKeyword && matchArea;
@@ -121,6 +126,8 @@ const contentQueue = ref<string[]>([]);
 const isTraceDone = ref(false);
 const isSkipping = ref(false);
 let displayTimeout: ReturnType<typeof setTimeout> | null = null;
+let chartPendingTimer: ReturnType<typeof setTimeout> | null = null;
+let traceCleanupTimer: ReturnType<typeof setTimeout> | null = null;
 
 const traceLogs = ref<TraceLog[]>([]);
 const displayTraceLogs = ref<TraceLog[]>([]);
@@ -263,19 +270,21 @@ const parseCurvePointsFromReport = (markdown: string): CurvePoint[] => {
 
 const historicalPoints = computed(() => {
   if (directHistoricalPoints.value.length > 0) return directHistoricalPoints.value;
-  return parseHistoricalPoints(reportContent.value);
+  return parseHistoricalPoints(reportContent.value || bufferedReportContent.value);
 });
 
 const curvePoints = computed(() => {
   if (directCurvePoints.value.length > 0) return directCurvePoints.value;
-  return parseCurvePointsFromReport(bufferedReportContent.value);
+  return parseCurvePointsFromReport(reportContent.value || bufferedReportContent.value);
 });
 
 const curveError = computed(() => {
-  if (reportError.value && !bufferedReportContent.value.trim()) return reportError.value;
+  const fullText = reportContent.value.trim() || bufferedReportContent.value.trim();
+  if (reportError.value && !fullText && !curvePoints.value.length) return reportError.value;
   if (
     !isGeneratingReport.value &&
-    bufferedReportContent.value.trim() &&
+    contentQueue.value.length === 0 &&
+    fullText &&
     !curvePoints.value.length
   ) {
     return 'AI 报告中未找到可解析的生长曲线数据。';
@@ -395,8 +404,10 @@ const startDisplayEngine = () => {
         isChartPending.value = true;
         nextTick(() => {
           void renderActiveChart();
-          setTimeout(() => {
+          if (chartPendingTimer) clearTimeout(chartPendingTimer);
+          chartPendingTimer = setTimeout(() => {
             isChartPending.value = false;
+            chartPendingTimer = null;
           }, 350);
         });
       } else {
@@ -529,11 +540,13 @@ const loadReport = async (pigId: string) => {
     }
   } finally {
     if (isCurrentPig(pigId)) isGeneratingReport.value = false;
-    setTimeout(() => {
+    if (traceCleanupTimer) clearTimeout(traceCleanupTimer);
+    traceCleanupTimer = setTimeout(() => {
       if (traceCleanup) {
         traceCleanup();
         traceCleanup = null;
       }
+      traceCleanupTimer = null;
     }, 10000);
   }
 };
@@ -561,6 +574,14 @@ const backToList = () => {
   if (displayTimeout) {
     clearTimeout(displayTimeout);
     displayTimeout = null;
+  }
+  if (chartPendingTimer) {
+    clearTimeout(chartPendingTimer);
+    chartPendingTimer = null;
+  }
+  if (traceCleanupTimer) {
+    clearTimeout(traceCleanupTimer);
+    traceCleanupTimer = null;
   }
   if (traceCleanup) {
     traceCleanup();
@@ -850,13 +871,21 @@ const renderGainChart = () => {
 
 const renderActiveChart = async () => {
   await nextTick();
-  if (activeTab.value === 'growth') renderGrowthChart();
-  else if (activeTab.value === 'gain') renderGainChart();
+  if (activeTab.value === 'growth') {
+    renderGrowthChart();
+    growthChart?.resize();
+  } else if (activeTab.value === 'gain') {
+    renderGainChart();
+    gainChart?.resize();
+  }
 };
 
 const switchTab = (tab: 'growth' | 'gain') => {
+  if (activeTab.value === tab) {
+    void renderActiveChart();
+    return;
+  }
   activeTab.value = tab;
-  void renderActiveChart();
 };
 
 const resizeAllCharts = () => {
@@ -867,7 +896,7 @@ const resizeAllCharts = () => {
 watch(
   [historicalPoints, curvePoints],
   async () => {
-    if (!isGeneratingReport.value && contentQueue.value.length === 0) {
+    if (selectedPig.value && (historicalPoints.value.length > 0 || curvePoints.value.length > 0)) {
       await nextTick();
       void renderActiveChart();
     }
@@ -887,6 +916,8 @@ onMounted(async () => {
 
 onUnmounted(() => {
   if (displayTimeout) clearTimeout(displayTimeout);
+  if (chartPendingTimer) clearTimeout(chartPendingTimer);
+  if (traceCleanupTimer) clearTimeout(traceCleanupTimer);
   if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
   if (traceCleanup) traceCleanup();
   window.removeEventListener('resize', resizeAllCharts);
@@ -947,7 +978,7 @@ onUnmounted(() => {
     <!-- 视图一：100 头两头乌高性能光学卡片网格 -->
     <template v-if="!selectedPig">
       <!-- Apple Spotlight 悬浮胶囊搜索栏 -->
-      <div class="apple-glass !rounded-full px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="apple-glass !rounded-3xl sm:!rounded-full px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div class="flex flex-col sm:flex-row sm:items-center gap-3 flex-1">
           <div class="relative flex-1 max-w-sm">
             <Search class="w-4 h-4 text-[#86868B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -1153,7 +1184,7 @@ onUnmounted(() => {
             </div>
 
             <div
-              v-else-if="curveError && !isGeneratingReport"
+              v-else-if="activeTab === 'growth' && curveError && !isGeneratingReport && contentQueue.length === 0"
               class="absolute inset-0 z-10 flex flex-col items-center justify-center px-6 text-center"
             >
               <AlertCircle class="w-9 h-9 text-[#FF3B30] mb-2" />

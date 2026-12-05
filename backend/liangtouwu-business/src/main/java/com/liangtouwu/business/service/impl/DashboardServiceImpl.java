@@ -4,7 +4,10 @@ import com.liangtouwu.domain.dto.DashboardStats;
 import com.liangtouwu.business.mapper.AlertMapper;
 import com.liangtouwu.business.mapper.PigMapper;
 import com.liangtouwu.business.service.DashboardService;
+import com.liangtouwu.common.security.VerifiedIdentity;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -24,25 +27,28 @@ public class DashboardServiceImpl implements DashboardService {
     @Autowired
     private AlertMapper alertMapper;
 
-    /**
-     * 获取全场核心统计指标
-     * 包含：
-     * 1. 全场生猪平均体温（反映是否存在热应激或疫情风险）
-     * 2. 全场生猪平均活力等级（由 AI 分析视频得出并存储在库中）
-     * 3. 今日新增预警总数
-     * 
-     * @return 封装好的统计 DTO
-     */
+    private String currentTenantId() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth != null && auth.getPrincipal() instanceof VerifiedIdentity identity) {
+            String tid = identity.getTenantId();
+            if (tid != null && !tid.isBlank()) {
+                return tid;
+            }
+        }
+        return null;
+    }
+
     @Override
     public DashboardStats getStats() {
-        // 从生猪表聚合平均体温
-        Double avgTemp = pigMapper.getAverageBodyTemp();
-        // 从生猪表聚合平均活动强度
-        Integer avgActivity = pigMapper.getAverageActivityLevel();
-        // 统计今日 0 点以来的预警记录数
+        String tenantId = currentTenantId();
+        Double avgTemp = tenantId != null
+                ? pigMapper.getAvgBodyTempByUserId(tenantId)
+                : pigMapper.getAverageBodyTemp();
+        Integer avgActivity = tenantId != null
+                ? pigMapper.getAvgActivityLevelByUserId(tenantId)
+                : pigMapper.getAverageActivityLevel();
         Integer alertCount = alertMapper.countTodayAlerts();
 
-        // 构造 DTO 并进行数值精修 (体温保留一位小数)
         return DashboardStats.builder()
                 .averageTemp(avgTemp != null ? BigDecimal.valueOf(avgTemp).setScale(1, RoundingMode.HALF_UP) : BigDecimal.ZERO)
                 .activityLevel(avgActivity != null ? avgActivity : 0)
