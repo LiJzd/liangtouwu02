@@ -1,6 +1,14 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+/**
+ * LiquidBackdrop.vue — 定稿（Dinggao）WebGL2 单色光学底台与微焦散底场
+ * ===================================================================
+ * - 彻底废除原彩色散景光球（薄荷绿/粉紫/鹅黄），锁定冷白舞台 #F8F9FB；
+ * - WebGL2 (#version 300 es) 渲染极克制的单焦点微焦散透射光斑（冰蓝 #7DD3FC -> 钴蓝 #2563EB，峰值 < 0.045）与防色带胶片微噪；
+ * - 指针采用帧率无关指数阻尼跟随，静置 2.2s 后无缝切入 5.2s 谐波呼吸巡航；提供优雅 2D Canvas 兜底。
+ */
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
+import { expDamp } from '../composables/useSpringTilt';
 
 const route = useRoute();
 const canvasRef = ref<HTMLCanvasElement | null>(null);
@@ -9,64 +17,55 @@ const cursorLabel = ref('');
 const cursorActive = ref(false);
 const showCustomCursor = ref(false);
 
-/**
- * 换幕即换色（Role-Based Color Rhythm）：
- * 不同功能幕拥有专属的柔和散景流体光球色谱，切换路由时平滑插值过渡。
- */
-const PALETTES: Record<string, { base: string; orbs: string[] }> = {
-  '/login': {
-    base: '#EEF3F7',
-    orbs: ['#A7F3D0', '#BAE6FD', '#DDD6FE', '#FEF3C7'],
-  },
-  '/dashboard': {
-    base: '#F1F5F8',
-    orbs: ['#A7F3D0', '#BFDBFE', '#E0E7FF', '#D1FAE5'],
-  },
-  '/monitor': {
-    base: '#EAEFF5',
-    orbs: ['#BAE6FD', '#99F6E4', '#CBD5E1', '#E0F2FE'],
-  },
-  '/growth-curve': {
-    base: '#F2F6F5',
-    orbs: ['#A7F3D0', '#FDE68A', '#BAE6FD', '#D1FAE5'],
-  },
-  '/daily-briefing': {
-    base: '#F5F5F7',
-    orbs: ['#E2E8F0', '#D1FAE5', '#FEF3C7', '#DBEAFE'],
-  },
-  '/alerts': {
-    base: '#F4F4F7',
-    orbs: ['#FECDD3', '#FDE68A', '#BAE6FD', '#E2E8F0'],
-  },
-  '/remote-control': {
-    base: '#EFF5F7',
-    orbs: ['#99F6E4', '#BAE6FD', '#A7F3D0', '#E0F2FE'],
-  },
-  '/pig-bot': {
-    base: '#F1F4F9',
-    orbs: ['#A7F3D0', '#BAE6FD', '#C7D2FE', '#FDE68A'],
-  },
-};
-
-const activePalette = computed(() => {
-  return PALETTES[route.path] || PALETTES['/dashboard'];
-});
-
-let rafId: number | null = null;
-let mx = 0.5;
-let my = 0.5;
-let cx = -100;
-let cy = -100;
-let tx = -100;
-let ty = -100;
-
-function hexToRgba(hex: string, alpha: number): string {
-  const clean = hex.replace('#', '');
-  const r = parseInt(clean.slice(0, 2), 16);
-  const g = parseInt(clean.slice(2, 4), 16);
-  const b = parseInt(clean.slice(4, 6), 16);
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+const VS_SOURCE = `#version 300 es
+precision highp float;
+const vec2 POS[3] = vec2[3](vec2(-1.0, -1.0), vec2(3.0, -1.0), vec2(-1.0, 3.0));
+out vec2 vUv;
+void main() {
+  vec2 p = POS[gl_VertexID];
+  vUv = p * 0.5 + 0.5;
+  gl_Position = vec4(p, 0.0, 1.0);
 }
+`;
+
+const FS_SOURCE = `#version 300 es
+precision highp float;
+in vec2 vUv;
+out vec4 fragColor;
+
+uniform vec2 uRes;
+uniform vec2 uFocus; // 0..1 归一化焦点位置（左上为 0,0）
+uniform float uSpeed;
+
+void main() {
+  vec2 px = vec2(vUv.x * uRes.x, (1.0 - vUv.y) * uRes.y);
+  vec2 focusPx = uFocus * uRes;
+
+  // 冷白光学台基色 #F8F9FB -> 中心微亮 #FFFFFF
+  vec2 centerRel = (px - uRes * 0.5) / max(uRes.x, uRes.y);
+  float vignette = clamp(length(centerRel) * 1.25, 0.0, 1.0);
+  vec3 col = mix(vec3(1.0, 1.0, 1.0), vec3(0.968, 0.976, 0.986), vignette);
+
+  // 唯一焦点极淡冷色焦散透射影（冰蓝 #7DD3FC -> 钴蓝 #2563EB，严格收敛不刺眼）
+  vec2 diff = (px - focusPx) / max(min(uRes.x, uRes.y), 1.0);
+  float distSq = dot(diff, diff);
+  float caustHalo = exp(-distSq * 4.6);
+  float caustArc = exp(-abs(sqrt(distSq) - 0.19) * 16.0) * 0.35;
+
+  vec3 iceBlue = vec3(0.490, 0.827, 0.988);
+  vec3 cobaltBlue = vec3(0.145, 0.388, 0.922);
+  vec3 tint = mix(iceBlue, cobaltBlue, clamp(distSq * 2.2, 0.0, 1.0));
+
+  col = mix(col, mix(col, tint, 0.048 + uSpeed * 0.015), caustHalo);
+  col = mix(col, mix(col, iceBlue, 0.036), caustArc);
+
+  // 极细微防断层光学纹理
+  float grain = fract(sin(dot(px, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
+  col += grain * 0.0035;
+
+  fragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+}
+`;
 
 onMounted(() => {
   if (typeof window === 'undefined' || /jsdom/i.test(navigator.userAgent || '')) return;
@@ -77,28 +76,95 @@ onMounted(() => {
 
   const canvas = canvasRef.value;
   if (!canvas) return;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
 
-  let w = window.innerWidth;
-  let h = window.innerHeight;
+  let w = Math.max(320, window.innerWidth);
+  let h = Math.max(240, window.innerHeight);
+
+  const gl = canvas.getContext('webgl2', {
+    antialias: false,
+    alpha: false,
+    depth: false,
+    stencil: false,
+    powerPreference: 'low-power',
+  });
+
+  let glProg: WebGLProgram | null = null;
+  let glVao: WebGLVertexArrayObject | null = null;
+  let uResLoc: WebGLUniformLocation | null = null;
+  let uFocusLoc: WebGLUniformLocation | null = null;
+  let uSpeedLoc: WebGLUniformLocation | null = null;
+  let ctx2d: CanvasRenderingContext2D | null = null;
+
+  if (gl) {
+    const compile = (type: number, src: string) => {
+      const sh = gl.createShader(type);
+      if (!sh) return null;
+      gl.shaderSource(sh, src);
+      gl.compileShader(sh);
+      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+        gl.deleteShader(sh);
+        return null;
+      }
+      return sh;
+    };
+    const vs = compile(gl.VERTEX_SHADER, VS_SOURCE);
+    const fs = compile(gl.FRAGMENT_SHADER, FS_SOURCE);
+    if (vs && fs) {
+      const prog = gl.createProgram();
+      if (prog) {
+        gl.attachShader(prog, vs);
+        gl.attachShader(prog, fs);
+        gl.linkProgram(prog);
+        if (gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+          glProg = prog;
+          glVao = gl.createVertexArray();
+          uResLoc = gl.getUniformLocation(prog, 'uRes');
+          uFocusLoc = gl.getUniformLocation(prog, 'uFocus');
+          uSpeedLoc = gl.getUniformLocation(prog, 'uSpeed');
+        }
+      }
+      gl.deleteShader(vs);
+      gl.deleteShader(fs);
+    }
+  }
+
+  if (!glProg) {
+    ctx2d = canvas.getContext('2d');
+  }
 
   const resize = () => {
-    w = window.innerWidth;
-    h = window.innerHeight;
-    // 背景散景光斑无需高分辨率，0.5 倍采样天然柔滑且极省 GPU
-    canvas.width = Math.max(320, Math.round(w * 0.5));
-    canvas.height = Math.max(240, Math.round(h * 0.5));
+    w = Math.max(320, window.innerWidth);
+    h = Math.max(240, window.innerHeight);
+    const scale = 0.6;
+    canvas.width = Math.max(320, Math.round(w * scale));
+    canvas.height = Math.max(240, Math.round(h * scale));
+    if (gl && glProg) {
+      gl.viewport(0, 0, canvas.width, canvas.height);
+    }
   };
 
   resize();
   window.addEventListener('resize', resize, { passive: true });
 
+  let targetFx = 0.52;
+  let targetFy = 0.36;
+  let curFx = 0.52;
+  let curFy = 0.36;
+  let cx = -100;
+  let cy = -100;
+  let tx = -100;
+  let ty = -100;
+  let lastInteractSec = -10;
+  let loopPhase = 0.15;
+  let lastTime = performance.now();
+  let rafId: number | null = null;
+
   const onPointerMove = (e: PointerEvent) => {
-    mx = e.clientX / Math.max(1, w);
-    my = e.clientY / Math.max(1, h);
+    targetFx = e.clientX / Math.max(1, w);
+    targetFy = e.clientY / Math.max(1, h);
     tx = e.clientX;
     ty = e.clientY;
+    lastInteractSec = performance.now() * 0.001;
 
     const target = e.target as HTMLElement | null;
     const cursorEl = target?.closest?.('[data-cursor]') as HTMLElement | null;
@@ -107,11 +173,11 @@ onMounted(() => {
       cursorActive.value = true;
       cursorLabel.value =
         mode === 'drag'
-          ? '360° DRAG'
+          ? '360° 拖拽'
           : mode === 'explore'
-            ? 'EXPLORE'
+            ? '探索'
             : mode === 'inspect'
-              ? 'INSPECT'
+              ? '检视'
               : '';
     } else {
       cursorActive.value = false;
@@ -122,37 +188,53 @@ onMounted(() => {
   window.addEventListener('pointermove', onPointerMove, { passive: true });
 
   const draw = (now: number) => {
-    // 当处于 /anatomy 全屏不透明深空剧场时，跳过底层 2D 散景渐变重绘以释放 100% GPU 带宽
+    const dt = Math.min(0.033, Math.max(0.001, (now - lastTime) / 1000));
+    lastTime = now;
+    const nowSec = now * 0.001;
+
+    // 静置 2.2s 后无缝接入 5.2s 谐波呼吸巡航
+    if (!reducedMotion && nowSec - lastInteractSec > 2.2) {
+      loopPhase = (loopPhase + dt / 5.2) % 1;
+      const p = loopPhase * Math.PI * 2;
+      const waveX = (Math.sin(p) + 0.14 * Math.sin(3 * p)) / 1.05;
+      const waveY = Math.cos(p) * 0.85;
+      targetFx = 0.5 + waveX * 0.18;
+      targetFy = 0.38 + waveY * 0.12;
+    }
+
+    const prevFx = curFx;
+    const prevFy = curFy;
+    curFx = expDamp(curFx, targetFx, 7.5, dt);
+    curFy = expDamp(curFy, targetFy, 7.5, dt);
+    const speed = Math.min(1, Math.hypot(curFx - prevFx, curFy - prevFy) / Math.max(dt, 0.001));
+
+    // /anatomy 为独立纯深黑剧场，跳过底层重绘以零占 GPU
     if (!route.path.startsWith('/anatomy')) {
-      const t = now * 0.00045;
-      const cw = canvas.width;
-      const ch = canvas.height;
-      const pal = activePalette.value;
-
-      ctx.fillStyle = pal.base;
-      ctx.fillRect(0, 0, cw, ch);
-
-      for (let i = 0; i < pal.orbs.length; i++) {
-        const ox =
-          cw * (0.5 + Math.sin(t * (0.7 + i * 0.18) + i * 1.7) * 0.34 + (mx - 0.5) * 0.08);
-        const oy =
-          ch * (0.5 + Math.cos(t * (0.58 + i * 0.15) + i * 2.2) * 0.3 + (my - 0.5) * 0.08);
-        const radius = Math.max(cw, ch) * (0.38 + (i % 2) * 0.1);
-        const grad = ctx.createRadialGradient(ox, oy, 2, ox, oy, radius);
-        grad.addColorStop(0, hexToRgba(pal.orbs[i], 0.52));
-        grad.addColorStop(0.6, hexToRgba(pal.orbs[i], 0.16));
-        grad.addColorStop(1, 'rgba(255,255,255,0)');
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.arc(ox, oy, radius, 0, Math.PI * 2);
-        ctx.fill();
+      if (gl && glProg && glVao) {
+        gl.useProgram(glProg);
+        gl.bindVertexArray(glVao);
+        gl.uniform2f(uResLoc, canvas.width, canvas.height);
+        gl.uniform2f(uFocusLoc, curFx, curFy);
+        gl.uniform1f(uSpeedLoc, speed);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      } else if (ctx2d) {
+        const cw = canvas.width;
+        const ch = canvas.height;
+        ctx2d.fillStyle = '#F8F9FB';
+        ctx2d.fillRect(0, 0, cw, ch);
+        const r = Math.min(cw, ch) * 0.45;
+        const g = ctx2d.createRadialGradient(curFx * cw, curFy * ch, 2, curFx * cw, curFy * ch, r);
+        g.addColorStop(0, 'rgba(125, 211, 252, 0.11)');
+        g.addColorStop(0.55, 'rgba(37, 99, 235, 0.035)');
+        g.addColorStop(1, 'rgba(248, 249, 251, 0)');
+        ctx2d.fillStyle = g;
+        ctx2d.fillRect(0, 0, cw, ch);
       }
     }
 
-    // 语义化流体光标平滑阻尼跟随
     if (showCustomCursor.value && cursorRef.value) {
-      cx += (tx - cx) * 0.22;
-      cy += (ty - cy) * 0.22;
+      cx = expDamp(cx, tx, 20, dt);
+      cy = expDamp(cy, ty, 20, dt);
       cursorRef.value.style.transform = `translate3d(${cx.toFixed(1)}px, ${cy.toFixed(1)}px, 0) translate(-50%, -50%)`;
     }
 
@@ -167,6 +249,10 @@ onMounted(() => {
     window.removeEventListener('resize', resize);
     window.removeEventListener('pointermove', onPointerMove);
     if (rafId !== null) cancelAnimationFrame(rafId);
+    if (gl && glProg) {
+      if (glVao) gl.deleteVertexArray(glVao);
+      gl.deleteProgram(glProg);
+    }
   };
 });
 
@@ -185,29 +271,20 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
-    <!-- 动态散景光球流动画布 -->
-    <canvas ref="canvasRef" class="w-full h-full block opacity-90"></canvas>
+    <canvas ref="canvasRef" class="w-full h-full block"></canvas>
 
-    <!-- 极细微光学胶片颗粒层（抑制大面积散景色彩断层） -->
+    <!-- 语义化指数阻尼跟随微光标（仅在标有 data-cursor 的 3D 交互区显形增强） -->
     <div
-      class="absolute inset-0 opacity-[0.025]"
-      style="background-image: radial-gradient(#0f172a 0.75px, transparent 0.75px); background-size: 18px 18px;"
-    ></div>
-
-    <!-- Awwwards 级语义化阻尼跟随光标胶囊 -->
-    <div
-      v-if="showCustomCursor"
+      v-if="showCustomCursor && (cursorActive || cursorLabel)"
       ref="cursorRef"
-      class="fixed top-0 left-0 z-[120] pointer-events-none transition-[width,height,background-color,border-color] duration-300 ease-apple-spring flex items-center justify-center rounded-full"
+      class="fixed top-0 left-0 z-[120] pointer-events-none transition-[width,height,background-color,border-color] duration-200 ease-apple-spring flex items-center justify-center rounded-full"
       :class="
         cursorLabel
-          ? 'px-3.5 h-8 bg-ink-950/90 text-white border border-white/25 shadow-xl'
-          : cursorActive
-            ? 'w-9 h-9 bg-emerald-500/15 border border-emerald-500/40'
-            : 'w-4 h-4 bg-slate-900/10 border border-slate-900/20'
+          ? 'px-3 h-7 bg-[#050608]/92 text-white border border-white/20 shadow-lg'
+          : 'w-7 h-7 bg-[#2563EB]/10 border border-[#2563EB]/35'
       "
     >
-      <span v-if="cursorLabel" class="text-[10px] font-mono font-bold tracking-widest whitespace-nowrap">
+      <span v-if="cursorLabel" class="text-[11px] font-mono font-medium tracking-wider whitespace-nowrap">
         {{ cursorLabel }}
       </span>
     </div>

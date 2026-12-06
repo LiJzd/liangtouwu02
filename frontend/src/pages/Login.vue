@@ -1,8 +1,9 @@
 <script setup lang="ts">
 /**
- * Login.vue — 严谨、克制的认证登录入口（面向答辩与生产使用）
+ * Login.vue — 定稿（Dinggao）认证登录入口
  * ============================================================
- * - 零未登录假数据、零模拟病灶演示按钮；3D 病灶标红与解剖诊断归属登录后的异常问诊与全息诊断模块。
+ * - 遵循定稿色彩克制律令：冷白舞台 #F8F9FB + 纯白光学面板 + 唯一钴蓝 #2563EB 聚焦焦点；
+ * - 零未登录假数据、零模拟病灶演示按钮；
  * - 严格保留全部认证测试契约（#login-username / #login-password / role="alert" / 口令清空）。
  */
 import { ref } from 'vue';
@@ -92,10 +93,10 @@ async function handleSubmit() {
     <!-- 顶栏品牌标识 -->
     <header class="relative z-20 flex items-center justify-between max-w-[1280px] w-full mx-auto">
       <div class="flex items-center gap-2.5">
-        <div class="w-9 h-9 rounded-full bg-white p-1 shadow-sm border border-black/[0.06] flex items-center justify-center shrink-0">
+        <div class="w-9 h-9 rounded-full bg-white p-1 border border-black/[0.07] flex items-center justify-center shrink-0">
           <img alt="掌上明猪" class="w-full h-full object-contain" :src="assetUrl('logo.png')" />
         </div>
-        <span class="text-[17px] font-bold text-[#1D1D1F] tracking-[-0.02em]">掌上明猪</span>
+        <span class="text-[17px] font-bold text-[#0B0E14] tracking-[-0.02em]">掌上明猪</span>
       </div>
       <span class="section-note hidden sm:inline">金华两头乌智慧农牧中枢</span>
     </header>
@@ -105,7 +106,7 @@ async function handleSubmit() {
       <!-- 左侧 7 列：简洁严谨的工程架构概述 -->
       <section class="lg:col-span-7 space-y-7">
         <div class="space-y-3 max-w-xl">
-          <h1 class="awwwards-display text-[clamp(2rem,1.5rem+2vw,3.15rem)] text-[#1D1D1F]">
+          <h1 class="awwwards-display text-[clamp(2rem,1.5rem+2vw,3.15rem)] text-[#0B0E14]">
             金华两头乌智慧养殖平台
           </h1>
           <p class="page-subtitle !max-w-xl">
@@ -113,39 +114,62 @@ async function handleSubmit() {
           </p>
         </div>
 
-        <!-- 四大真实模块列表：单一玻璃面板 + 1px 细线分隔，零虚假实时数值 -->
+        <!-- 四大真实模块列表：单一 BK7 光学面板 + 逢 5 精密节奏标尺底线，零虚假实时数值 -->
         <div class="apple-glass p-6 sm:p-7">
           <dl class="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-6">
             <div
-              v-for="item in systemCapabilities"
+              v-for="(item, idx) in systemCapabilities"
               :key="item.title"
               class="flex items-start gap-3.5"
             >
-              <span class="w-9 h-9 rounded-xl bg-emerald-500/10 text-[#047857] flex items-center justify-center shrink-0 mt-0.5">
+              <span
+                class="w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 mt-0.5 transition-colors"
+                :class="
+                  idx === 0
+                    ? 'bg-[#2563EB]/[0.07] border-[#2563EB]/20 text-[#2563EB]'
+                    : 'bg-[#F8F9FB] border-black/[0.06] text-[#0B0E14]'
+                "
+              >
                 <component :is="item.icon" class="w-4 h-4" />
               </span>
               <div class="space-y-1 min-w-0">
-                <dt class="text-sm font-bold text-[#1D1D1F]">{{ item.title }}</dt>
-                <dd class="text-[13px] leading-relaxed text-[#5F6368]">{{ item.desc }}</dd>
+                <dt class="text-sm font-bold text-[#0B0E14]">{{ item.title }}</dt>
+                <dd class="text-[13px] leading-relaxed text-[#525B6A]">{{ item.desc }}</dd>
               </div>
             </div>
           </dl>
 
-          <div class="mt-6 pt-4 border-t border-black/[0.06] flex flex-wrap items-center justify-between gap-2 text-xs text-[#6E6E73]">
-            <span>三端协同架构：Vue 3 · Spring Boot · FastAPI / LangGraph</span>
-            <span>严格 JWT 鉴权与租户物理隔离</span>
+          <!-- 精密逢 5 游标分隔尺 -->
+          <div class="mt-6 pt-4 border-t border-black/[0.06] space-y-2.5">
+            <svg class="w-full h-2.5 block opacity-65" viewBox="0 0 400 10" preserveAspectRatio="none" aria-hidden="true">
+              <line
+                v-for="n in 41"
+                :key="n"
+                :x1="(n - 1) * 10"
+                :y1="10"
+                :x2="(n - 1) * 10"
+                :y2="(n - 1) % 10 === 0 ? 1 : (n - 1) % 5 === 0 ? 3.5 : 6.5"
+                :stroke="(n - 1) === 20 ? '#2563EB' : '#0B0E14'"
+                :stroke-opacity="(n - 1) === 20 ? '0.85' : Math.max(0.08, Math.cos(Math.abs((n - 21) / 20) * 1.45) * ((n - 1) % 5 === 0 ? 0.35 : 0.16))"
+                :stroke-width="(n - 1) === 20 ? '1.5' : '1'"
+              />
+            </svg>
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-[#525B6A]">
+              <span>三端协同架构：Vue 3 · Spring Boot · FastAPI / LangGraph</span>
+              <span>严格 JWT 鉴权与租户物理隔离</span>
+            </div>
           </div>
         </div>
       </section>
 
-      <!-- 右侧 5 列：登录卡片 -->
+      <!-- 右侧 5 列：认证登录卡片 -->
       <main class="lg:col-span-5 flex justify-center lg:justify-end">
         <div
-          v-spring-tilt="{ maxTilt: 2.5, lift: 3 }"
-          class="w-full max-w-[420px] apple-glass !rounded-[28px] p-8 sm:p-9 space-y-6 relative z-20"
+          v-spring-tilt="{ maxTilt: 2.2, lift: 2.5 }"
+          class="w-full max-w-[420px] apple-glass !rounded-[24px] p-8 sm:p-9 space-y-6 relative z-20"
         >
           <div class="space-y-1.5">
-            <h2 class="text-[1.625rem] font-bold text-[#1D1D1F] tracking-[-0.025em] leading-tight">
+            <h2 class="text-[1.625rem] font-bold text-[#0B0E14] tracking-[-0.025em] leading-tight">
               登录牧场
             </h2>
             <p class="section-note">
@@ -155,17 +179,17 @@ async function handleSubmit() {
 
           <form class="space-y-4" @submit.prevent="handleSubmit">
             <div class="space-y-1.5">
-              <label class="block text-sm font-semibold text-[#1D1D1F] pl-0.5" for="login-username">
+              <label class="block text-sm font-semibold text-[#0B0E14] pl-0.5" for="login-username">
                 账号
               </label>
               <div class="relative">
-                <User class="w-4 h-4 text-[#6E6E73] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <User class="w-4 h-4 text-[#525B6A] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   id="login-username"
                   v-model="username"
                   autocomplete="username"
                   placeholder="请输入账号"
-                  class="w-full pl-11 pr-4 py-3 rounded-2xl bg-white/85 hover:bg-white focus:bg-white border border-black/[0.08] focus:border-[#047857] text-sm text-[#1D1D1F] placeholder:text-[#6E6E73] outline-none focus:ring-4 focus:ring-emerald-500/15 transition"
+                  class="w-full pl-11 pr-4 py-3 rounded-xl bg-[#F8F9FB] hover:bg-white focus:bg-white border border-black/[0.08] focus:border-[#2563EB] text-sm text-[#0B0E14] placeholder:text-[#7B8494] outline-none focus:ring-4 focus:ring-[#2563EB]/12 transition"
                   name="username"
                   type="text"
                 />
@@ -173,17 +197,17 @@ async function handleSubmit() {
             </div>
 
             <div class="space-y-1.5">
-              <label class="block text-sm font-semibold text-[#1D1D1F] pl-0.5" for="login-password">
+              <label class="block text-sm font-semibold text-[#0B0E14] pl-0.5" for="login-password">
                 口令
               </label>
               <div class="relative">
-                <Lock class="w-4 h-4 text-[#6E6E73] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Lock class="w-4 h-4 text-[#525B6A] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   id="login-password"
                   v-model="password"
                   autocomplete="current-password"
                   placeholder="请输入口令"
-                  class="w-full pl-11 pr-4 py-3 rounded-2xl bg-white/85 hover:bg-white focus:bg-white border border-black/[0.08] focus:border-[#047857] text-sm text-[#1D1D1F] placeholder:text-[#6E6E73] outline-none focus:ring-4 focus:ring-emerald-500/15 transition"
+                  class="w-full pl-11 pr-4 py-3 rounded-xl bg-[#F8F9FB] hover:bg-white focus:bg-white border border-black/[0.08] focus:border-[#2563EB] text-sm text-[#0B0E14] placeholder:text-[#7B8494] outline-none focus:ring-4 focus:ring-[#2563EB]/12 transition"
                   name="password"
                   type="password"
                 />
@@ -193,10 +217,10 @@ async function handleSubmit() {
             <!-- 无障碍错误播报 -->
             <div
               v-if="errorMessage"
-              class="flex items-start gap-2.5 rounded-2xl bg-[#FF3B30]/10 border border-[#FF3B30]/25 px-4 py-3 text-[#D70015] text-sm font-semibold"
+              class="flex items-start gap-2.5 rounded-xl bg-[#DC2626]/[0.07] border border-[#DC2626]/25 px-4 py-3 text-[#DC2626] text-sm font-semibold"
               role="alert"
             >
-              <AlertCircle class="w-4 h-4 shrink-0 mt-0.5 text-[#FF3B30]" />
+              <AlertCircle class="w-4 h-4 shrink-0 mt-0.5 text-[#DC2626]" />
               <span>{{ errorMessage }}</span>
             </div>
 
@@ -209,12 +233,12 @@ async function handleSubmit() {
               >
                 <Loader2 v-if="submitting" class="w-4 h-4 animate-spin" />
                 <span>{{ submitting ? '正在验证…' : '登录' }}</span>
-                <ArrowRight v-if="!submitting" class="w-4 h-4" />
+                <ArrowRight v-if="!submitting" class="w-4 h-4 text-[#7DD3FC]" />
               </button>
             </div>
           </form>
 
-          <p class="pt-4 border-t border-black/[0.06] text-xs text-[#6E6E73]">
+          <p class="pt-4 border-t border-black/[0.06] text-xs text-[#525B6A]">
             所有业务接口均受 JWT 签名校验与租户隔离保护，请使用授权账号登录。
           </p>
         </div>

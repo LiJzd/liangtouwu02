@@ -170,13 +170,37 @@ const summaryStats = computed(() => ({
   low: allAlerts.value.filter((alert) => alert.risk === 'Low').length,
 }));
 
-// 风险卡片：文字色均满足 WCAG AA（白色玻璃面上 ≥ 4.5:1）
+// 风险卡片：遵循定稿克制色谱（数量为 0 时收敛为次级灰，仅紧急 > 0 时点亮警示深红）
 const riskCards = computed(() => [
-  { key: ALL_OPTION, label: '全部告警', count: summaryStats.value.total, color: '#1D1D1F', dot: '#1D1D1F' },
-  { key: 'Critical', label: '紧急', count: summaryStats.value.critical, color: '#D70015', dot: '#FF3B30' },
-  { key: 'High', label: '高风险', count: summaryStats.value.high, color: '#B45309', dot: '#FF9F0A' },
-  { key: 'Medium', label: '中风险', count: summaryStats.value.medium, color: '#A16207', dot: '#EAB308' },
-  { key: 'Low', label: '低风险', count: summaryStats.value.low, color: '#0059B3', dot: '#0071E3' },
+  { key: ALL_OPTION, label: '全部告警', count: summaryStats.value.total, color: '#0B0E14', dot: '#0B0E14' },
+  {
+    key: 'Critical',
+    label: '紧急',
+    count: summaryStats.value.critical,
+    color: summaryStats.value.critical > 0 ? '#DC2626' : '#7B8494',
+    dot: summaryStats.value.critical > 0 ? '#DC2626' : '#CBD5E1',
+  },
+  {
+    key: 'High',
+    label: '高风险',
+    count: summaryStats.value.high,
+    color: summaryStats.value.high > 0 ? '#0B0E14' : '#7B8494',
+    dot: summaryStats.value.high > 0 ? '#334155' : '#CBD5E1',
+  },
+  {
+    key: 'Medium',
+    label: '中风险',
+    count: summaryStats.value.medium,
+    color: summaryStats.value.medium > 0 ? '#2563EB' : '#7B8494',
+    dot: summaryStats.value.medium > 0 ? '#2563EB' : '#CBD5E1',
+  },
+  {
+    key: 'Low',
+    label: '低风险',
+    count: summaryStats.value.low,
+    color: summaryStats.value.low > 0 ? '#525B6A' : '#7B8494',
+    dot: '#94A3B8',
+  },
 ]);
 
 async function loadAlerts() {
@@ -349,7 +373,7 @@ onBeforeUnmount(() => {
       <p
         v-if="actionFeedback"
         class="inline-flex items-center gap-2 text-sm font-semibold"
-        :class="actionFeedback.type === 'error' ? 'text-[#D70015]' : 'text-[#047857]'"
+        :class="actionFeedback.type === 'error' ? 'text-[#DC2626]' : 'text-[#2563EB]'"
         :role="actionFeedback.type === 'error' ? 'alert' : 'status'"
       >
         <AlertTriangle v-if="actionFeedback.type === 'error'" class="w-4 h-4" />
@@ -368,7 +392,7 @@ onBeforeUnmount(() => {
         :class="cn(
             'apple-glass p-5 text-left transition-shadow duration-200',
             card.key === 'Low' ? 'col-span-2 sm:col-span-1' : '',
-            filters.risk === card.key ? 'ring-2 ring-[#1D1D1F] ring-offset-2 ring-offset-[#F2F5F8]' : '',
+            filters.risk === card.key ? 'ring-1.5 ring-[#2563EB] bg-white' : '',
           )
         "
         @click="filters.risk = card.key"
@@ -377,7 +401,7 @@ onBeforeUnmount(() => {
           <span class="w-2 h-2 rounded-full" :style="{ backgroundColor: card.dot }"></span>
           {{ card.label }}
         </span>
-        <span class="block mt-2 text-[2rem] leading-none font-bold tracking-[-0.03em] tabular-nums" :style="{ color: card.color }">
+        <span class="font-mono block mt-2 text-[2rem] leading-none font-bold tracking-[-0.03em] tabular-nums" :style="{ color: card.color }">
           {{ card.count }}
         </span>
       </button>
@@ -386,26 +410,26 @@ onBeforeUnmount(() => {
     <!-- 主体双翼：左侧告警治理舱 (8列) + 右侧 3D 两头乌病灶标红实时定位仪 (4列) -->
     <div class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
       <!-- 左侧告警表格舱 -->
-      <div class="xl:col-span-8 apple-glass !rounded-[30px] flex flex-col overflow-hidden min-h-[480px]">
+      <div class="xl:col-span-8 apple-glass !rounded-[24px] flex flex-col overflow-hidden min-h-[480px]">
         <!-- 控制栏 -->
         <div class="p-4 sm:p-5 border-b border-black/[0.06] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div class="flex flex-wrap items-center gap-2.5 flex-1">
             <div class="relative w-full sm:w-64">
-              <Search class="w-4 h-4 text-[#6E6E73] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search class="w-4 h-4 text-[#525B6A] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 v-model="searchInputText"
                 type="search"
                 placeholder="搜索耳标、类型或区域"
-                class="w-full pl-9 pr-3 py-2 rounded-full bg-white/80 focus:bg-white border border-black/[0.06] focus:border-emerald-500 text-sm text-[#1D1D1F] placeholder:text-[#6E6E73] outline-none transition"
+                class="w-full pl-9 pr-3 py-2 rounded-full bg-[#F8F9FB] focus:bg-white border border-black/[0.06] focus:border-[#2563EB] text-sm text-[#0B0E14] placeholder:text-[#7B8494] outline-none transition"
               />
             </div>
 
             <div class="relative">
-              <Filter class="w-3.5 h-3.5 text-[#6E6E73] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Filter class="w-3.5 h-3.5 text-[#525B6A] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <select
                 v-model="filters.area"
                 aria-label="按区域筛选"
-                class="pl-8 pr-6 py-2 rounded-full bg-white/80 border border-black/[0.06] text-xs font-semibold text-[#1D1D1F] cursor-pointer outline-none"
+                class="pl-8 pr-6 py-2 rounded-full bg-[#F8F9FB] border border-black/[0.06] text-xs font-semibold text-[#0B0E14] cursor-pointer outline-none"
               >
                 <option v-for="area in availableAreas" :key="area" :value="area">{{ area === ALL_OPTION ? '全部区域' : area }}</option>
               </select>
@@ -495,8 +519,10 @@ onBeforeUnmount(() => {
                   :class="cn(
                       'perf-table-row transition-colors cursor-pointer group',
                       activeMappedAlert?.id === alert.id
-                        ? 'bg-[#FF3B30]/[0.07]'
-                        : 'hover:bg-white/60',
+                        ? alert.risk === 'Critical'
+                          ? 'bg-[#DC2626]/[0.05]'
+                          : 'bg-[#2563EB]/[0.05]'
+                        : 'hover:bg-[#F8F9FB]',
                     )
                   "
                   @click="focusedAlert = alert"
@@ -518,33 +544,33 @@ onBeforeUnmount(() => {
                     </button>
                   </td>
 
-                  <td class="px-3 py-3.5 text-xs tabular-nums text-[#6E6E73] tabular-nums">
+                  <td class="px-3 py-3.5 font-mono text-xs tabular-nums text-[#525B6A]">
                     #{{ String(alert.id).padStart(4, '0') }}
                   </td>
 
-                  <td class="px-3 py-3.5 text-sm font-bold text-[#1D1D1F] tabular-nums">
+                  <td class="px-3 py-3.5 font-mono text-sm font-bold text-[#0B0E14] tabular-nums">
                     {{ alert.pigId }}
                   </td>
 
-                  <td class="px-3 py-3.5 text-xs font-medium text-[#515154]">
+                  <td class="px-3 py-3.5 text-xs font-medium text-[#525B6A]">
                     {{ alert.area }}
                   </td>
 
-                  <td class="px-3 py-3.5 text-xs font-bold text-[#1D1D1F]">
+                  <td class="px-3 py-3.5 text-xs font-bold text-[#0B0E14]">
                     {{ alert.type }}
                   </td>
 
                   <td class="px-3 py-3.5">
                     <span
                       :class="cn(
-                          'inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-bold rounded-full',
+                          'inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-bold rounded-full whitespace-nowrap',
                           alert.risk === 'Critical'
-                            ? 'bg-[#FF3B30] text-white'
+                            ? 'bg-[#DC2626] text-white'
                             : alert.risk === 'High'
-                              ? 'bg-[#FF9F0A]/15 text-amber-800'
+                              ? 'bg-[#0B0E14] text-white'
                               : alert.risk === 'Medium'
-                                ? 'bg-amber-500/15 text-amber-700'
-                                : 'bg-[#0071E3]/12 text-[#0071E3]',
+                                ? 'bg-[#2563EB]/10 text-[#2563EB]'
+                                : 'bg-black/[0.06] text-[#525B6A]',
                         )
                       "
                     >
@@ -554,7 +580,7 @@ onBeforeUnmount(() => {
                     </span>
                   </td>
 
-                  <td class="px-3 py-3.5 text-xs tabular-nums text-[#6E6E73] tabular-nums">
+                  <td class="px-3 py-3.5 font-mono text-xs tabular-nums text-[#525B6A]">
                     {{ alert.timestamp }}
                   </td>
 
@@ -589,7 +615,7 @@ onBeforeUnmount(() => {
       </div>
 
       <!-- 右侧：3D 病灶定位 -->
-      <aside class="xl:col-span-4 apple-glass !rounded-[30px] p-5 space-y-4 xl:sticky xl:top-24">
+      <aside class="xl:col-span-4 apple-glass !rounded-[24px] p-5 space-y-4 xl:sticky xl:top-24">
         <div class="flex items-start justify-between gap-3">
           <div class="min-w-0">
             <h2 class="section-title truncate">
@@ -606,7 +632,7 @@ onBeforeUnmount(() => {
           </div>
         </div>
 
-        <div class="relative w-full h-64 rounded-2xl bg-[#0A0C10] overflow-hidden shadow-inner">
+        <div class="relative w-full h-64 rounded-2xl bg-[#050608] overflow-hidden shadow-inner">
           <AnatomyPig3D
             compact
             dark-theater

@@ -827,8 +827,8 @@ const stopRecording = () => {
 
 <template>
   <div class="h-[calc(100dvh-7.5rem)] min-h-[580px] grid grid-cols-1 lg:grid-cols-12 gap-6">
-    <!-- 左翼 7 列：Apple Intelligence 虹彩多模态问诊舱 -->
-    <section class="lg:col-span-7 xl:col-span-8 apple-glass !rounded-[34px] flex flex-col overflow-hidden min-h-[480px]">
+    <!-- 左翼 7 列：定稿 BK7 光学多模态问诊舱 -->
+    <section class="lg:col-span-7 xl:col-span-8 apple-glass !rounded-[26px] flex flex-col overflow-hidden min-h-[480px]">
       <!-- 顶栏 -->
       <header class="px-6 py-4 border-b border-black/[0.06] flex flex-wrap items-center justify-between gap-3 shrink-0">
         <div class="flex items-center gap-3.5 min-w-0">
@@ -837,27 +837,27 @@ const stopRecording = () => {
               v-if="!avatarFailed"
               :src="assetUrl('pigbot-avatar.jpeg')"
               alt="PigBOT"
-              class="w-11 h-11 rounded-2xl object-cover shadow-md border border-white"
+              class="w-11 h-11 rounded-2xl object-cover border border-black/[0.08]"
               @error="avatarFailed = true"
             />
             <div
               v-else
-              class="w-11 h-11 rounded-2xl bg-[#1D1D1F] text-white flex items-center justify-center shadow-md"
+              class="w-11 h-11 rounded-2xl bg-[#0B0E14] text-white flex items-center justify-center"
             >
               <Bot class="w-5 h-5" />
             </div>
-            <span class="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-[#34C759] ring-2 ring-white"></span>
+            <span class="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-[#2563EB] ring-2 ring-white"></span>
           </div>
 
           <div class="min-w-0">
             <div class="flex items-center gap-2 flex-wrap">
-              <h1 class="text-lg font-bold tracking-[-0.02em] text-[#1D1D1F] truncate">PigBOT 兽医助手</h1>
+              <h1 class="text-lg font-bold tracking-[-0.02em] text-[#0B0E14] truncate">PigBOT 兽医助手</h1>
               <!-- 临床专案上下文联动胶囊 -->
               <span
                 v-if="activeClinicalContext"
-                class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-500/12 text-rose-700 text-xs tabular-nums font-bold"
+                class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#2563EB]/10 text-[#2563EB] font-mono text-xs tabular-nums font-semibold"
               >
-                <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
+                <span class="w-1.5 h-1.5 rounded-full bg-[#2563EB]"></span>
                 {{ activeClinicalContext.pigId }} · {{ activeClinicalContext.issue }}
               </span>
             </div>
@@ -870,10 +870,10 @@ const stopRecording = () => {
         <div class="flex items-center gap-2 shrink-0">
           <button
             type="button"
-            class="apple-pill !py-1.5 !px-3.5 cursor-pointer text-[#1D1D1F]"
+            class="apple-pill !py-1.5 !px-3.5 cursor-pointer text-[#0B0E14]"
             @click="router.push('/anatomy')"
           >
-            <ScanEye class="w-3.5 h-3.5 text-emerald-600" />
+            <ScanEye class="w-3.5 h-3.5 text-[#2563EB]" />
             <span class="hidden sm:inline">全屏 3D 诊断</span>
           </button>
           <button
@@ -888,7 +888,7 @@ const stopRecording = () => {
         </div>
       </header>
 
-      <!-- iMessage 级立体气泡对话流（标准丰满内边距 px-5 py-3.5） -->
+      <!-- 对话流 -->
       <div
         ref="chatContainer"
         class="flex-1 overflow-y-auto px-5 sm:px-7 py-6 space-y-5 scroll-smooth custom-scrollbar"
@@ -899,7 +899,7 @@ const stopRecording = () => {
           class="flex flex-col"
           :class="msg.role === 'user' ? 'items-end' : 'items-start'"
         >
-          <span class="text-xs font-semibold text-[#6E6E73] mb-1.5 px-2 tabular-nums">
+          <span class="font-mono text-xs font-medium text-[#525B6A] mb-1.5 px-2 tabular-nums">
             {{ msg.role === 'assistant' ? 'PigBOT' : '你' }} · {{ msg.timestamp }}
           </span>
 
@@ -907,8 +907,8 @@ const stopRecording = () => {
             :class="cn(
                 'max-w-[86%] sm:max-w-[78%] px-5 py-3.5 text-sm leading-relaxed transition',
                 msg.role === 'user'
-                  ? 'bg-gradient-to-b from-[#007AFF] to-[#0062CC] text-white rounded-[24px] rounded-br-[6px] shadow-lg shadow-blue-500/20'
-                  : 'bg-white/95 text-[#1D1D1F] rounded-[24px] rounded-bl-[6px] shadow-md border border-white',
+                  ? 'bg-[#0B0E14] text-white rounded-[22px] rounded-br-[6px] shadow-md'
+                  : 'bg-[#F8F9FB] text-[#0B0E14] rounded-[22px] rounded-bl-[6px] border border-black/[0.06]',
               )
             "
           >
@@ -916,7 +916,7 @@ const stopRecording = () => {
               <div
                 v-if="msg.audio"
                 class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold mb-2"
-                :class="msg.role === 'user' ? 'bg-white/20 text-white' : 'bg-emerald-500/12 text-emerald-700'"
+                :class="msg.role === 'user' ? 'bg-white/15 text-white' : 'bg-[#2563EB]/10 text-[#2563EB]'"
               >
                 <Volume2 class="w-3.5 h-3.5" />
                 <span>语音流附件</span>
@@ -937,10 +937,10 @@ const stopRecording = () => {
             </template>
 
             <div v-else class="flex items-center gap-2 py-1 px-1">
-              <span class="w-2 h-2 rounded-full bg-emerald-500 animate-bounce"></span>
-              <span class="w-2 h-2 rounded-full bg-[#007AFF] animate-bounce [animation-delay:150ms]"></span>
-              <span class="w-2 h-2 rounded-full bg-indigo-500 animate-bounce [animation-delay:300ms]"></span>
-              <span class="text-xs text-[#6E6E73] ml-1 font-medium">正在协同多智能体推演临床方案…</span>
+              <span class="w-2 h-2 rounded-full bg-[#7DD3FC] animate-pulse"></span>
+              <span class="w-2 h-2 rounded-full bg-[#2563EB] animate-pulse [animation-delay:160ms]"></span>
+              <span class="w-2 h-2 rounded-full bg-[#0B0E14] animate-pulse [animation-delay:320ms]"></span>
+              <span class="text-xs text-[#525B6A] ml-1 font-medium">正在协同多智能体推演临床方案…</span>
             </div>
           </div>
         </div>
@@ -953,13 +953,13 @@ const stopRecording = () => {
               v-for="item in QUICK_PROMPTS"
               :key="item.text"
               type="button"
-              class="text-left p-4 rounded-2xl bg-white/80 hover:bg-white border border-white shadow-sm transition hover:scale-[1.01] group"
+              class="text-left p-4 rounded-2xl bg-[#F8F9FB] hover:bg-white border border-black/[0.06] hover:border-[#2563EB]/35 transition group"
               @click="applyQuickPrompt(item)"
             >
-              <span class="inline-block text-xs tabular-nums font-bold text-emerald-700 bg-emerald-500/10 px-2 py-0.5 rounded-full mb-1.5">
+              <span class="inline-block text-xs font-semibold text-[#2563EB] bg-[#2563EB]/[0.08] px-2 py-0.5 rounded-full mb-1.5">
                 {{ item.tag }}
               </span>
-              <p class="text-xs font-semibold text-[#1D1D1F] group-hover:text-emerald-900 leading-relaxed">
+              <p class="text-xs font-semibold text-[#0B0E14] group-hover:text-[#2563EB] leading-relaxed transition-colors">
                 {{ item.text }}
               </p>
             </button>
@@ -967,7 +967,7 @@ const stopRecording = () => {
         </div>
       </div>
 
-      <!-- Apple Intelligence 虹彩流光胶囊输入舱 -->
+      <!-- 定稿单焦点光学输入舱（彻底移除原彩虹流光环） -->
       <footer class="p-4 sm:p-5 pt-2 shrink-0 space-y-2.5">
         <input
           ref="fileInput"
@@ -979,12 +979,12 @@ const stopRecording = () => {
 
         <!-- 附件预览胶囊 -->
         <div v-if="pendingImage || audioPreviewUrl" class="flex flex-wrap items-center gap-3 px-1">
-          <div v-if="pendingImage" class="relative w-16 h-16 rounded-2xl overflow-hidden shadow-md border-2 border-white">
+          <div v-if="pendingImage" class="relative w-16 h-16 rounded-2xl overflow-hidden border border-black/10">
             <img :src="pendingImage" class="w-full h-full object-cover" alt="预览" />
             <button
               type="button"
               aria-label="移除图片"
-              class="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/70 text-white flex items-center justify-center"
+              class="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/75 text-white flex items-center justify-center"
               @click="removePendingImage"
             >
               <X class="w-3 h-3" />
@@ -995,7 +995,7 @@ const stopRecording = () => {
             v-if="audioPreviewUrl"
             class="apple-pill !py-1.5 !pl-3 !pr-2"
           >
-            <Mic class="w-3.5 h-3.5 text-[#FF3B30]" />
+            <Mic class="w-3.5 h-3.5 text-[#DC2626]" />
             <audio :src="audioPreviewUrl" controls class="h-7 w-36" />
             <button
               type="button"
@@ -1008,16 +1008,16 @@ const stopRecording = () => {
           </div>
         </div>
 
-        <p v-if="micErrorTip" class="text-xs font-semibold text-[#FF3B30] px-2">
+        <p v-if="micErrorTip" class="text-xs font-semibold text-[#DC2626] px-2">
           {{ micErrorTip }}
         </p>
 
-        <div class="rounded-[26px] bg-white/95 shadow-lg px-3.5 py-2.5 flex items-end gap-2.5 apple-intelligence-ring">
+        <div class="rounded-[22px] bg-white px-3.5 py-2.5 flex items-end gap-2.5 dinggao-focus-ring">
           <button
             type="button"
             aria-label="上传照片"
             title="上传体态照片"
-            class="w-9 h-9 rounded-full hover:bg-black/[0.06] flex items-center justify-center text-[#515154] hover:text-[#1D1D1F] transition-colors shrink-0 mb-0.5"
+            class="w-9 h-9 rounded-full hover:bg-black/[0.05] flex items-center justify-center text-[#525B6A] hover:text-[#0B0E14] transition-colors shrink-0 mb-0.5"
             @click="triggerFileUpload"
           >
             <ImagePlus class="w-[18px] h-[18px]" />
@@ -1029,8 +1029,8 @@ const stopRecording = () => {
             :class="cn(
                 'w-9 h-9 rounded-full flex items-center justify-center transition shrink-0 mb-0.5',
                 isRecording
-                  ? 'bg-[#FF3B30] text-white animate-pulse shadow-md shadow-red-500/30'
-                  : 'hover:bg-black/[0.06] text-[#515154] hover:text-[#1D1D1F]',
+                  ? 'bg-[#DC2626] text-white animate-pulse'
+                  : 'hover:bg-black/[0.05] text-[#525B6A] hover:text-[#0B0E14]',
               )
             "
             @click="handleMicClick"
@@ -1048,7 +1048,7 @@ const stopRecording = () => {
                 ? '正在倾听语音，再次点击麦克风完成录制…'
                 : '描述症状或耳标号'
             "
-            class="flex-1 bg-transparent border-none outline-none resize-none overflow-y-hidden py-2 px-1 text-sm leading-5 text-[#1D1D1F] placeholder:text-[#6E6E73] max-h-28"
+            class="flex-1 bg-transparent border-none outline-none resize-none overflow-y-hidden py-2 px-1 text-sm leading-5 text-[#0B0E14] placeholder:text-[#7B8494] max-h-28"
             @input="syncTextareaHeight"
             @keydown="handleKeydown"
           ></textarea>
@@ -1057,7 +1057,7 @@ const stopRecording = () => {
             type="button"
             aria-label="发送"
             :disabled="!canSend"
-            class="w-9 h-9 rounded-full bg-[#1D1D1F] hover:bg-black text-white flex items-center justify-center shadow-md transition disabled:opacity-30 shrink-0 mb-0.5"
+            class="w-9 h-9 rounded-full bg-[#0B0E14] hover:bg-[#2563EB] text-white flex items-center justify-center transition disabled:opacity-30 shrink-0 mb-0.5"
             @click="handleSend"
           >
             <Loader2 v-if="isSending" class="w-4 h-4 animate-spin" />
@@ -1067,16 +1067,16 @@ const stopRecording = () => {
       </footer>
     </section>
 
-    <!-- 右翼 5 列：深空黑曜石 3D 点选问诊剧场 & ReAct 推理黑匣子双模态舱 -->
-    <aside class="lg:col-span-5 xl:col-span-4 apple-glass-dark !bg-[#0A0C10] !rounded-[34px] p-5 flex flex-col justify-between overflow-hidden border border-white/10">
+    <!-- 右翼 5 列：#050608 纯深黑 3D 点选问诊剧场 & ReAct 推理轨迹舱 -->
+    <aside class="lg:col-span-5 xl:col-span-4 apple-glass-dark !bg-[#050608] !rounded-[26px] p-5 flex flex-col justify-between overflow-hidden">
       <!-- 顶部暗调胶囊切换器 -->
       <div class="flex items-center justify-between gap-2 pb-3.5 border-b border-white/[0.08] shrink-0">
         <div class="inline-flex bg-white/[0.06] p-1 rounded-full border border-white/[0.08]">
           <button
             type="button"
             :class="cn(
-                'px-2.5 sm:px-3.5 py-1.5 rounded-full text-xs sm:text-xs font-bold transition whitespace-nowrap',
-                sideMode === 'anatomy' ? 'bg-white text-[#0A0C10] shadow-sm' : 'text-slate-400 hover:text-white',
+                'px-2.5 sm:px-3.5 py-1.5 rounded-full text-xs font-bold transition whitespace-nowrap',
+                sideMode === 'anatomy' ? 'bg-white text-[#050608] shadow-sm' : 'text-slate-400 hover:text-white',
               )
             "
             @click="sideMode = 'anatomy'"
@@ -1086,8 +1086,8 @@ const stopRecording = () => {
           <button
             type="button"
             :class="cn(
-                'px-2.5 sm:px-3.5 py-1.5 rounded-full text-xs sm:text-xs font-bold transition tabular-nums whitespace-nowrap',
-                sideMode === 'trace' ? 'bg-white text-[#0A0C10] shadow-sm' : 'text-slate-400 hover:text-white',
+                'px-2.5 sm:px-3.5 py-1.5 rounded-full text-xs font-bold transition font-mono tabular-nums whitespace-nowrap',
+                sideMode === 'trace' ? 'bg-white text-[#050608] shadow-sm' : 'text-slate-400 hover:text-white',
               )
             "
             @click="sideMode = 'trace'"
@@ -1099,17 +1099,17 @@ const stopRecording = () => {
         <button
           v-if="sideMode === 'anatomy'"
           type="button"
-          class="px-2.5 sm:px-3 py-1.5 rounded-full bg-white/[0.08] hover:bg-white/[0.15] border border-white/10 text-xs tabular-nums text-slate-200 inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          class="px-2.5 sm:px-3 py-1.5 rounded-full bg-white/[0.08] hover:bg-white/[0.15] border border-white/10 text-xs text-slate-200 inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
           @click="modelExploded = !modelExploded"
         >
-          <Layers class="w-3 h-3 text-emerald-400 shrink-0" />
+          <Layers class="w-3 h-3 text-[#7DD3FC] shrink-0" />
           <span>{{ modelExploded ? '活体闭合' : '机芯拆解' }}</span>
         </button>
       </div>
 
       <!-- 模式 A：深空高反差 3D 解剖模特 + 6 大解剖靶区直选胶囊 -->
       <div v-if="sideMode === 'anatomy'" class="flex-1 flex flex-col justify-between pt-3 min-h-[340px]">
-        <div class="relative flex-1 rounded-2xl bg-[#07090D] border border-white/[0.06] overflow-hidden min-h-[240px]">
+        <div class="relative flex-1 rounded-2xl bg-[#050608] border border-white/[0.08] overflow-hidden min-h-[240px]">
           <AnatomyPig3D
             compact
             dark-theater
@@ -1124,7 +1124,7 @@ const stopRecording = () => {
           </span>
         </div>
 
-        <!-- 6 大靶区一键填入并高亮胶囊阵列 -->
+        <!-- 6 大靶区一键填入并高亮胶囊阵列（唯一冰蓝/钴蓝焦点） -->
         <div class="pt-3.5 space-y-2">
           <div class="grid grid-cols-3 gap-1.5">
             <button
@@ -1134,8 +1134,8 @@ const stopRecording = () => {
               :class="cn(
                   'px-2.5 py-2 rounded-xl text-xs font-semibold transition border text-center truncate',
                   modelPart === part.id
-                    ? 'bg-rose-500/20 border-rose-400/50 text-rose-200'
-                    : 'bg-white/[0.04] hover:bg-white/[0.09] border-white/[0.06] text-slate-300',
+                    ? 'bg-[#2563EB]/25 border-[#7DD3FC]/55 text-[#7DD3FC]'
+                    : 'bg-white/[0.04] hover:bg-white/[0.09] border-white/[0.08] text-slate-300',
                 )
               "
               @click="handle3DPartAsk(part.id)"
@@ -1149,7 +1149,7 @@ const stopRecording = () => {
         </div>
       </div>
 
-      <!-- 模式 B：多智能体 ReAct 实时黑曜石推理轨迹流 -->
+      <!-- 模式 B：多智能体 ReAct 实时推理轨迹流 -->
       <div
         v-else
         ref="traceScrollContainer"
@@ -1160,7 +1160,7 @@ const stopRecording = () => {
           class="h-full min-h-[280px] flex flex-col items-center justify-center text-center px-5"
         >
           <div class="w-12 h-12 rounded-2xl bg-white/[0.05] border border-white/10 flex items-center justify-center mb-3">
-            <Terminal class="w-5 h-5 text-emerald-400" />
+            <Terminal class="w-5 h-5 text-[#7DD3FC]" />
           </div>
           <p class="text-sm font-semibold text-slate-200">还没有推理记录</p>
           <p class="text-sm text-slate-400 mt-1.5 leading-relaxed max-w-[28ch]">
@@ -1171,18 +1171,18 @@ const stopRecording = () => {
         <div
           v-for="log in traceLogs"
           :key="log.id"
-          class="rounded-2xl bg-white/[0.05] border border-white/[0.09] p-3.5 space-y-2"
+          class="rounded-2xl bg-white/[0.04] border border-white/[0.09] p-3.5 space-y-2"
         >
           <div class="flex items-center justify-between text-xs">
             <div class="flex items-center gap-1.5 min-w-0">
-              <Wrench v-if="log.type === 'action'" class="w-3.5 h-3.5 text-sky-400 shrink-0" />
-              <Eye v-else-if="log.type === 'observation'" class="w-3.5 h-3.5 text-amber-400 shrink-0" />
-              <CheckCircle2 v-else-if="log.type === 'final_answer'" class="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-              <AlertTriangle v-else-if="log.type === 'error'" class="w-3.5 h-3.5 text-rose-400 shrink-0" />
-              <BrainCircuit v-else class="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+              <Wrench v-if="log.type === 'action'" class="w-3.5 h-3.5 text-[#7DD3FC] shrink-0" />
+              <Eye v-else-if="log.type === 'observation'" class="w-3.5 h-3.5 text-slate-300 shrink-0" />
+              <CheckCircle2 v-else-if="log.type === 'final_answer'" class="w-3.5 h-3.5 text-[#7DD3FC] shrink-0" />
+              <AlertTriangle v-else-if="log.type === 'error'" class="w-3.5 h-3.5 text-[#DC2626] shrink-0" />
+              <BrainCircuit v-else class="w-3.5 h-3.5 text-[#7DD3FC] shrink-0" />
               <span class="font-bold text-slate-100 truncate">{{ log.agent || log.title }}</span>
             </div>
-            <span class="tabular-nums text-xs text-slate-500 tabular-nums shrink-0 ml-2">{{ log.timestamp }}</span>
+            <span class="font-mono tabular-nums text-xs text-slate-400 shrink-0 ml-2">{{ log.timestamp }}</span>
           </div>
 
           <div
@@ -1192,8 +1192,8 @@ const stopRecording = () => {
           ></div>
 
           <div v-if="log.type === 'action'" class="space-y-1.5">
-            <div class="flex items-center justify-between bg-black/40 border border-white/[0.06] px-3 py-1.5 rounded-xl">
-              <span class="text-xs tabular-nums font-bold text-sky-300 truncate">{{ log.raw?.tool }}</span>
+            <div class="flex items-center justify-between bg-black/50 border border-white/[0.08] px-3 py-1.5 rounded-xl">
+              <span class="font-mono text-xs tabular-nums font-medium text-[#7DD3FC] truncate">{{ log.raw?.tool }}</span>
               <button
                 type="button"
                 class="text-xs font-bold text-slate-300 hover:text-white inline-flex items-center gap-0.5 shrink-0 ml-2"
@@ -1206,23 +1206,23 @@ const stopRecording = () => {
             </div>
             <pre
               v-if="!log.isFolded"
-              class="rounded-xl bg-black/60 border border-white/[0.06] text-emerald-300 p-2.5 text-xs tabular-nums overflow-x-auto whitespace-pre-wrap"
+              class="rounded-xl bg-black/70 border border-white/[0.08] text-slate-200 p-2.5 font-mono text-xs tabular-nums overflow-x-auto whitespace-pre-wrap"
             ><code>{{ log.raw?.input }}</code></pre>
           </div>
 
-          <div v-if="log.type === 'observation'" class="rounded-xl bg-amber-500/10 border border-amber-400/20 p-2.5">
+          <div v-if="log.type === 'observation'" class="rounded-xl bg-white/[0.04] border border-white/[0.08] p-2.5">
             <div class="flex items-center justify-between text-xs mb-1">
-              <span class="font-bold text-amber-300">查询结果</span>
-              <button type="button" class="text-xs font-bold text-amber-200 hover:text-white" @click="log.isFolded = !log.isFolded">
+              <span class="font-bold text-slate-300">查询结果</span>
+              <button type="button" class="text-xs font-bold text-[#7DD3FC] hover:text-white" @click="log.isFolded = !log.isFolded">
                 {{ log.isFolded ? '展开' : '收起' }}
               </button>
             </div>
-            <p v-if="!log.isFolded" class="text-xs text-slate-200 tabular-nums whitespace-pre-wrap leading-relaxed">{{ log.content }}</p>
+            <p v-if="!log.isFolded" class="font-mono text-xs text-slate-200 tabular-nums whitespace-pre-wrap leading-relaxed">{{ log.content }}</p>
           </div>
 
           <p
             v-if="log.type === 'final_answer' || log.type === 'connected' || log.type === 'error'"
-            :class="log.type === 'error' ? 'text-rose-400 font-semibold' : 'text-emerald-300/90'"
+            :class="log.type === 'error' ? 'text-[#DC2626] font-semibold' : 'text-[#7DD3FC]'"
             class="text-xs leading-relaxed"
           >
             {{ log.content }}

@@ -36,12 +36,12 @@ onBeforeUnmount(() => {
 
 <template>
   <Transition
-    enter-active-class="transition duration-500 ease-apple-spring"
-    enter-from-class="transform -translate-y-6 opacity-0 scale-90"
+    enter-active-class="transition duration-400 ease-apple-spring"
+    enter-from-class="transform -translate-y-5 opacity-0 scale-95"
     enter-to-class="transform translate-y-0 opacity-100 scale-100"
-    leave-active-class="transition duration-250 ease-in"
+    leave-active-class="transition duration-200 ease-in"
     leave-from-class="transform translate-y-0 opacity-100 scale-100"
-    leave-to-class="transform -translate-y-3 opacity-0 scale-95"
+    leave-to-class="transform -translate-y-2.5 opacity-0 scale-95"
   >
     <div
       v-if="isVisible && detail"
@@ -49,24 +49,24 @@ onBeforeUnmount(() => {
       aria-live="polite"
       class="fixed top-20 left-1/2 -translate-x-1/2 z-[110] w-[92vw] max-w-md"
     >
-      <!-- iPhone Dynamic Island 灵动岛黑曜石液态玻璃弹出舱 -->
-      <div class="apple-glass-dark !rounded-full pl-3 pr-4 py-2.5 flex items-center gap-3.5 apple-intelligence-ring">
+      <!-- 定稿深黑光学自动调度通知舱（零彩虹霓虹，唯一冰蓝 #7DD3FC 焦点） -->
+      <div class="apple-glass-dark !rounded-full pl-3 pr-4 py-2.5 flex items-center gap-3.5">
         <div class="relative shrink-0">
-          <div class="w-10 h-10 rounded-full bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center text-emerald-400">
+          <div class="w-10 h-10 rounded-full bg-white/[0.06] border border-white/[0.12] flex items-center justify-center text-[#7DD3FC]">
             <Fan v-if="detail.icon === 'fan'" class="w-5 h-5 animate-spin" />
             <Stethoscope v-else-if="detail.icon === 'medical'" class="w-5 h-5" />
             <BrainCircuit v-else-if="detail.icon === 'brain'" class="w-5 h-5" />
             <Settings2 v-else class="w-5 h-5" />
           </div>
-          <span class="absolute top-0 right-0 w-2.5 h-2.5 rounded-full bg-[#34C759] ring-2 ring-[#0D131A]"></span>
+          <span class="absolute top-0 right-0 w-2.5 h-2.5 rounded-full bg-[#7DD3FC] ring-2 ring-[#050608]"></span>
         </div>
 
         <div class="flex-1 min-w-0">
           <div class="flex items-center gap-2">
-            <span class="text-xs tabular-nums text-emerald-400 font-bold">
-              AI AUTO-DISPATCH
+            <span class="text-xs font-mono tabular-nums text-[#7DD3FC] font-medium">
+              智能体联动
             </span>
-            <span class="text-xs text-white/50 truncate">· {{ detail.target }}</span>
+            <span class="text-xs font-mono tabular-nums text-white/60 truncate">· {{ detail.target }}</span>
           </div>
           <p class="text-xs sm:text-sm font-semibold text-white truncate mt-0.5">
             {{ detail.action }}

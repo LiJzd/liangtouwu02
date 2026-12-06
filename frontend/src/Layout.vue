@@ -11,7 +11,6 @@ import {
   ScanEye,
   ShieldAlert,
   Sliders,
-  Sparkles,
   TrendingUp,
   Video,
   Volume2,
@@ -21,6 +20,7 @@ import { assetUrl, cn } from './utils';
 import { apiService } from './api';
 import { SESSION_EXPIRING_EVENT, stopSessionRenewal } from './sessionRenewal';
 import { alertVoiceState, setTTSMode, startAlertVoiceListener, stopAlertVoiceListener } from './services/alertVoice';
+import DinggaoLiquidDock from './components/DinggaoLiquidDock.vue';
 
 const router = useRouter();
 const route = useRoute();
@@ -117,7 +117,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="min-h-[100dvh] flex flex-col">
-    <!-- 顶部 Apple VisionOS 风格悬浮液态玻璃灵动岛导航舱（/anatomy 全息剧场使用其自带的极简五点式顶栏） -->
+    <!-- 顶部定稿光学悬浮导航舱（/anatomy 全息剧场使用其自带的五点式等宽顶栏） -->
     <header
       v-if="!currentPath.startsWith('/anatomy')"
       class="sticky top-0 z-50 px-4 sm:px-6 pt-4 pb-2 pointer-events-none"
@@ -126,56 +126,43 @@ onBeforeUnmount(() => {
         <!-- 左岛：品牌圆章胶囊 -->
         <button
           type="button"
-          class="pointer-events-auto apple-glass !rounded-full pl-2.5 pr-4 py-1.5 flex items-center gap-2.5 hover:scale-[1.02] transition-transform"
+          class="pointer-events-auto apple-glass !rounded-full pl-2.5 pr-4 py-1.5 flex items-center gap-2.5 shrink-0 transition-transform duration-200 ease-apple-spring hover:scale-[1.015]"
           @click="handleNavigate('/dashboard')"
         >
-          <div class="w-8 h-8 rounded-full bg-white shadow-sm p-1 flex items-center justify-center shrink-0">
+          <div class="w-8 h-8 rounded-full bg-white border border-black/[0.06] p-1 flex items-center justify-center shrink-0">
             <img alt="" class="w-full h-full object-contain" :src="assetUrl('logo.png')" />
           </div>
-          <span class="text-[15px] font-bold text-[#1D1D1F] tracking-[-0.02em] whitespace-nowrap">掌上明猪</span>
+          <span class="text-[15px] font-bold text-[#0B0E14] tracking-[-0.02em] whitespace-nowrap">掌上明猪</span>
         </button>
 
-        <!-- 中央主岛：8 大模块胶囊轨道（宽屏桌面端） -->
-        <nav
-          aria-label="主导航"
-          class="pointer-events-auto hidden xl:flex items-center gap-1 apple-glass !rounded-full p-1.5"
-        >
-          <button
-            v-for="item in navItems"
-            :key="item.id"
-            type="button"
-            :class="cn(
-                'relative flex items-center gap-1.5 px-3 2xl:px-4 py-2 rounded-full text-[13px] font-semibold whitespace-nowrap transition duration-200 ease-apple-spring',
-                isItemActive(item.path)
-                  ? item.ai
-                    ? 'bg-gradient-to-r from-emerald-600 to-teal-500 text-white shadow-md shadow-emerald-500/25'
-                    : 'bg-[#1D1D1F] text-white shadow-md shadow-black/15'
-                  : 'text-[#515154] hover:text-[#1D1D1F] hover:bg-white/65',
-              )
-            "
-            @click="handleNavigate(item.path)"
-          >
-            <Sparkles v-if="item.ai" class="w-3.5 h-3.5" />
-            <component :is="item.icon" v-else class="w-3.5 h-3.5" />
-            <span>{{ item.label }}</span>
-          </button>
-        </nav>
+        <!-- 中央主岛：定稿 WebGL2 SDF 液态玻璃折射滑块导航轨 -->
+        <DinggaoLiquidDock
+          :items="navItems"
+          :active-path="currentPath"
+          @navigate="handleNavigate"
+        />
 
-        <!-- 右岛：实时链路状态、语音引擎、账户胶囊与移动端菜单开关 -->
-        <div class="pointer-events-auto apple-glass !rounded-full px-2.5 py-1.5 flex items-center gap-2">
-          <!-- SSE 链路呼吸胶囊 -->
+        <!-- 右岛：实时链路状态、语音引擎、账户与移动端菜单开关 -->
+        <div class="pointer-events-auto apple-glass !rounded-full px-2.5 py-1.5 flex items-center gap-2 shrink-0">
+          <!-- SSE 链路单焦点指示胶囊 -->
           <button
             type="button"
-            class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/70 hover:bg-white text-xs font-medium text-[#1D1D1F] transition-colors"
+            class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#F8F9FB] hover:bg-white border border-black/[0.06] text-xs font-medium text-[#0B0E14] whitespace-nowrap transition-colors"
             title="点击切换语音合成引擎"
             @click="toggleTTS"
           >
             <span
-              :class="[ 'w-2 h-2 rounded-full',
-                alertVoiceState.connected ? 'bg-[#34C759] pulse-indicator' : 'bg-[#FF9F0A] animate-pulse',
+              :class="[
+                'w-2 h-2 rounded-full shrink-0',
+                alertVoiceState.connected ? 'bg-[#2563EB] pulse-indicator' : 'bg-[#8B95A5]',
               ]"
             ></span>
-            <Volume2 :class="['w-3 h-3', alertVoiceState.speaking ? 'text-emerald-600 animate-bounce' : 'text-[#6E6E73]']" />
+            <Volume2
+              :class="[
+                'w-3 h-3 shrink-0',
+                alertVoiceState.speaking ? 'text-[#2563EB]' : 'text-[#525B6A]',
+              ]"
+            />
             <span class="hidden 2xl:inline">
               {{ alertVoiceState.useBrowserTTS ? '原生语音' : '讯飞引擎' }}
             </span>
@@ -185,25 +172,25 @@ onBeforeUnmount(() => {
           <button
             type="button"
             aria-label="查看环境告警"
-            class="relative w-8 h-8 rounded-full bg-white/70 hover:bg-white flex items-center justify-center text-[#1D1D1F] transition-colors"
+            class="relative w-8 h-8 rounded-full bg-[#F8F9FB] hover:bg-white border border-black/[0.06] flex items-center justify-center text-[#0B0E14] transition-colors shrink-0"
             @click="handleNavigate('/alerts')"
           >
             <Bell class="w-3.5 h-3.5" />
             <span
               v-if="alertVoiceState.pendingCount > 0"
-              class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#FF3B30]"
+              class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#DC2626]"
             ></span>
           </button>
 
           <!-- 登录用户头像与退出 -->
           <template v-if="currentUser">
-            <div class="hidden sm:flex items-center gap-2 pl-1 pr-1">
-              <div class="w-7 h-7 rounded-full bg-[#1D1D1F] text-white flex items-center justify-center text-xs font-bold ">
-                {{ (currentUser.username || 'U').slice(0, 1) }}
+            <div class="hidden sm:flex items-center gap-2 pl-1 pr-1 shrink-0">
+              <div class="w-7 h-7 rounded-full bg-[#0B0E14] text-white flex items-center justify-center text-xs font-mono font-semibold shrink-0">
+                {{ (currentUser.username || 'U').slice(0, 1).toUpperCase() }}
               </div>
-              <div class="hidden md:flex xl:hidden 2xl:flex flex-col leading-none text-left">
-                <span class="text-xs font-bold text-[#1D1D1F]">{{ currentUser.username }}</span>
-                <span class="text-xs tabular-nums text-[#6E6E73] mt-0.5">
+              <div class="hidden md:flex xl:hidden 2xl:flex flex-col leading-none text-left whitespace-nowrap">
+                <span class="text-xs font-bold text-[#0B0E14]">{{ currentUser.username }}</span>
+                <span class="text-xs text-[#525B6A] mt-0.5">
                   {{ roleLabel }}
                 </span>
               </div>
@@ -214,7 +201,7 @@ onBeforeUnmount(() => {
               title="退出登录"
               type="button"
               :disabled="loggingOut"
-              class="w-8 h-8 rounded-full bg-white/70 hover:bg-rose-50 text-[#515154] hover:text-[#FF3B30] flex items-center justify-center transition-colors disabled:opacity-50"
+              class="w-8 h-8 rounded-full bg-[#F8F9FB] hover:bg-[#0B0E14] text-[#525B6A] hover:text-white border border-black/[0.06] flex items-center justify-center transition-colors disabled:opacity-50 shrink-0"
               @click="handleLogout"
             >
               <LogOut class="w-3.5 h-3.5" />
@@ -225,7 +212,7 @@ onBeforeUnmount(() => {
           <button
             type="button"
             aria-label="打开导航菜单"
-            class="xl:hidden w-8 h-8 rounded-full bg-[#1D1D1F] text-white flex items-center justify-center shrink-0"
+            class="xl:hidden w-8 h-8 rounded-full bg-[#0B0E14] text-white flex items-center justify-center shrink-0"
             @click="mobileMenuOpen = !mobileMenuOpen"
           >
             <X v-if="mobileMenuOpen" class="w-4 h-4" />
@@ -234,16 +221,16 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <!-- 会话即将到顶灵动提示胶囊 -->
+      <!-- 会话即将到顶提示胶囊 -->
       <div v-if="sessionExpiringMinutes !== null" class="max-w-xl mx-auto mt-2 pointer-events-auto">
         <div
           role="status"
-          class="apple-glass !rounded-full px-5 py-2 flex items-center justify-between text-xs text-amber-900"
+          class="apple-glass !rounded-full px-5 py-2 flex items-center justify-between text-xs text-[#0B0E14]"
         >
-          <span>会话将在约 {{ sessionExpiringMinutes }} 分钟后到达安全上限，建议择机重新登录</span>
+          <span>会话将在约 <strong class="font-mono tabular-nums">{{ sessionExpiringMinutes }}</strong> 分钟后到达安全上限，建议择机重新登录</span>
           <button
             type="button"
-            class="font-bold text-amber-700 hover:underline ml-3 shrink-0"
+            class="font-bold text-[#2563EB] hover:underline ml-3 shrink-0 whitespace-nowrap"
             @click="handleLogout"
           >
             重新登录
@@ -251,7 +238,7 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <!-- 移动端/中等屏悬浮液态玻璃抽屉（含完整身份徽标与语音引擎开关） -->
+      <!-- 移动端/中等屏悬浮光学菜单抽屉 -->
       <Transition
         enter-active-class="transition duration-300 ease-apple-spring"
         enter-from-class="opacity-0 -translate-y-3 scale-95"
@@ -266,26 +253,27 @@ onBeforeUnmount(() => {
         >
           <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-black/[0.06] px-1">
             <div v-if="currentUser" class="flex items-center gap-2 min-w-0">
-              <div class="w-7 h-7 rounded-full bg-[#1D1D1F] text-white flex items-center justify-center text-xs font-bold shrink-0">
-                {{ (currentUser.username || 'U').slice(0, 1) }}
+              <div class="w-7 h-7 rounded-full bg-[#0B0E14] text-white flex items-center justify-center text-xs font-mono font-semibold shrink-0">
+                {{ (currentUser.username || 'U').slice(0, 1).toUpperCase() }}
               </div>
               <div class="leading-tight truncate">
-                <span class="text-xs font-bold text-[#1D1D1F] block truncate">{{ currentUser.username }}</span>
-                <span class="text-xs text-[#6E6E73]">{{ roleLabel }}</span>
+                <span class="text-xs font-bold text-[#0B0E14] block truncate">{{ currentUser.username }}</span>
+                <span class="text-xs text-[#525B6A]">{{ roleLabel }}</span>
               </div>
             </div>
 
             <button
               type="button"
-              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/85 text-xs font-semibold text-[#1D1D1F] shadow-sm shrink-0"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#F8F9FB] border border-black/[0.06] text-xs font-semibold text-[#0B0E14] shrink-0 whitespace-nowrap"
               @click="toggleTTS"
             >
               <span
-                :class="[ 'w-2 h-2 rounded-full',
-                  alertVoiceState.connected ? 'bg-[#34C759]' : 'bg-[#FF9F0A]',
+                :class="[
+                  'w-2 h-2 rounded-full',
+                  alertVoiceState.connected ? 'bg-[#2563EB]' : 'bg-[#8B95A5]',
                 ]"
               ></span>
-              <Volume2 class="w-3.5 h-3.5 text-[#515154]" />
+              <Volume2 class="w-3.5 h-3.5 text-[#525B6A]" />
               <span>{{ alertVoiceState.useBrowserTTS ? '原生语音' : '讯飞引擎' }}</span>
             </button>
           </div>
@@ -295,16 +283,21 @@ onBeforeUnmount(() => {
               v-for="item in navItems"
               :key="item.id"
               type="button"
-              :class="cn(
-                  'flex items-center gap-2 px-3.5 py-2.5 rounded-2xl text-xs font-semibold transition text-left',
+              :class="
+                cn(
+                  'flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition text-left whitespace-nowrap',
                   isItemActive(item.path)
-                    ? 'bg-[#1D1D1F] text-white shadow-sm'
-                    : 'bg-white/60 text-[#1D1D1F] hover:bg-white',
+                    ? 'bg-[#0B0E14] text-white shadow-sm'
+                    : 'bg-[#F8F9FB] text-[#0B0E14] hover:bg-white border border-black/[0.05]',
                 )
               "
               @click="handleNavigate(item.path)"
             >
-              <component :is="item.icon" class="w-4 h-4 shrink-0" />
+              <component
+                :is="item.icon"
+                class="w-4 h-4 shrink-0"
+                :class="isItemActive(item.path) ? 'text-[#7DD3FC]' : 'text-[#525B6A]'"
+              />
               <span>{{ item.label }}</span>
             </button>
           </div>
@@ -312,7 +305,7 @@ onBeforeUnmount(() => {
       </Transition>
     </header>
 
-    <!-- 主内容叙事画卷 -->
+    <!-- 主内容画卷 -->
     <main class="flex-1 w-full max-w-[1520px] mx-auto px-4 sm:px-6 lg:px-8 pt-3 pb-12">
       <router-view />
     </main>

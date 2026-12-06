@@ -6,7 +6,7 @@
  * - 阻尼虚拟滚轮驱动 (Damped Virtual Scroll)：开场工程蓝图校准 -> 活体高反差雕塑 -> 42° 机芯爆炸；
  * - 3D 锚点实时屏幕投射 + 弹簧物理阻尼滞后追踪 (Spring-Damped Leader Lines) + 字符机械解码动效 (`[+]` Callouts)。
  */
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import AnatomyPig3D, {
   type AnatomySystemId,
@@ -201,6 +201,7 @@ watch(activeCaseId, () => {
   Object.values(calloutMap).forEach((c) => {
     triggerTextScramble(c.key, c.label);
   });
+  centerActiveCompactCase();
 });
 
 function handleAnchorsUpdate(anchors: ProjectedAnchor[]) {
@@ -261,6 +262,18 @@ const activeChapterMeta = computed(() => {
 });
 
 const hasInteracted = ref(false);
+const compactCaseStripRef = ref<HTMLElement | null>(null);
+
+function centerActiveCompactCase() {
+  void nextTick(() => {
+    const strip = compactCaseStripRef.value;
+    if (!strip) return;
+    const activeBtn = strip.querySelector('[data-active-case="true"]') as HTMLElement | null;
+    if (activeBtn && typeof activeBtn.scrollIntoView === 'function') {
+      activeBtn.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+    }
+  });
+}
 
 function selectCallout(c: DampedCallout) {
   hasInteracted.value = true;
@@ -340,29 +353,36 @@ function onPointerMoveParallax(e: PointerEvent) {
 }
 
 onMounted(() => {
+  centerActiveCompactCase();
   introTimer = setTimeout(() => {
     introBlueprint.value = false;
   }, 750);
 
+  let lastFrameNow = performance.now();
+
   const tick = (now: number) => {
     rafId = requestAnimationFrame(tick);
+    // 定稿规范 4.1：帧率无关 dt 积分，消除 60Hz/120Hz 手感漂移
+    const dt = Math.min(0.033, Math.max(0.001, (now - lastFrameNow) / 1000));
+    lastFrameNow = now;
+
     const t = now * 0.001;
     floatClock.value = t;
     const diff = rawScroll.value - smoothScroll.value;
     scrollVelocity.value = diff * 22.0;
-    smoothScroll.value += diff * 0.085;
+    const scrollAlpha = 1 - Math.exp(-6.5 * dt);
+    smoothScroll.value += diff * scrollAlpha;
 
-    // 更新全部 3D 引出标签的弹簧物理坐标 + 稳定解剖槽位防碰撞排斥 + 持续微失重呼吸浮动！
+    // 更新全部 3D 引出标签的帧率无关二阶弹簧物理坐标 + 稳定解剖槽位防碰撞排斥
     for (const side of ['left', 'right'] as const) {
       const group = Object.values(calloutMap)
         .filter((c) => c.visible && c.side === side)
         .sort((a, b) => a.order - b.order);
 
-      // 计算垂直防重叠安全间距 (至少相隔 14% 屏幕高度，两侧引线舒展延伸至负空间绝不压模型！)
       const minGap = 14.0;
       const desiredYs = group.map((g, idx) => {
-        const zeroG = Math.sin(t * 1.45 + idx * 1.35 + (side === 'left' ? 0 : 0.8)) * 0.38;
-        const mouseFloat = -pointerNorm.y * (0.32 + (idx % 3) * 0.14);
+        const zeroG = Math.sin(t * 1.45 + idx * 1.35 + (side === 'left' ? 0 : 0.8)) * 0.36;
+        const mouseFloat = -pointerNorm.y * (0.3 + (idx % 3) * 0.14);
         const topBias = idx === 0 ? -4.5 : 0;
         return Math.max(19, Math.min(78, g.targetY + topBias + zeroG + mouseFloat));
       });
@@ -377,14 +397,15 @@ onMounted(() => {
         }
       }
 
+      const endAlpha = 1 - Math.exp(-8.0 * dt);
       group.forEach((item, idx) => {
-        const ax = (item.targetX - item.curX) * item.stiffness;
-        const ay = (item.targetY - item.curY) * item.stiffness;
-        item.velX = (item.velX + ax) * 0.74;
-        item.velY = (item.velY + ay) * 0.74;
-        item.curX += item.velX;
-        item.curY += item.velY;
-        item.endY += (desiredYs[idx] - item.endY) * 0.11;
+        const k = 150 + (idx % 4) * 26;
+        const damp = 21.5;
+        item.velX += ((item.targetX - item.curX) * k - item.velX * damp) * dt;
+        item.velY += ((item.targetY - item.curY) * k - item.velY * damp) * dt;
+        item.curX += item.velX * dt;
+        item.curY += item.velY * dt;
+        item.endY += (desiredYs[idx] - item.endY) * endAlpha;
       });
     }
   };
@@ -410,12 +431,12 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="fixed inset-0 z-[80] bg-[#0A0C10] text-[#E2E8F0] overflow-hidden select-none font-sans">
+  <div class="fixed inset-0 z-[80] bg-[#050608] text-[#E2E8F0] overflow-hidden select-none font-sans">
     <h1 class="sr-only">两头乌全屏 3D 解剖诊断</h1>
-    <!-- 顶部 2px 极细冷银灰滚轮进度线 (致敬 Prägen Hätlen 顶边微进度尺) -->
-    <div class="fixed top-0 left-0 right-0 h-[2px] z-50 bg-white/[0.04]">
+    <!-- 顶部 2px 极细进度尺（末端唯一冰蓝/钴蓝焦点） -->
+    <div class="fixed top-0 left-0 right-0 h-[2px] z-50 bg-white/[0.05]">
       <div
-        class="h-full bg-[#94A3B8] transition-transform duration-75 origin-left"
+        class="h-full bg-gradient-to-r from-[#2563EB] to-[#7DD3FC] transition-transform duration-75 origin-left"
         :style="{ transform: `scaleX(${Math.max(0.04, smoothScroll)})` }"
       ></div>
     </div>
@@ -559,7 +580,6 @@ onBeforeUnmount(() => {
       <!-- SVG 引线层 (百分比视口映射 0..100) -->
       <svg class="w-full h-full" viewBox="0 0 100 100" preserveAspectRatio="none">
         <g v-for="c in sortedCallouts" :key="`line-${c.key}`">
-          <!-- 从 3D 器官质心微折引向两侧宽阔负空间水平基准线 -->
           <polyline
             :points="
               c.side === 'left'
@@ -569,44 +589,44 @@ onBeforeUnmount(() => {
             fill="none"
             :stroke="
               c.isAlert
-                ? 'rgba(244, 63, 94, 0.65)'
+                ? 'rgba(220, 38, 38, 0.72)'
                 : focusedOrganKey === c.key
-                  ? 'rgba(226, 232, 240, 0.75)'
-                  : 'rgba(226, 232, 240, 0.22)'
+                  ? 'rgba(125, 211, 252, 0.85)'
+                  : 'rgba(226, 232, 240, 0.24)'
             "
             stroke-width="0.11"
           />
         </g>
       </svg>
 
-      <!-- 3D 器官锚点处的 3px 呼吸微星圆点 -->
+      <!-- 3D 器官锚点处的 3px 微定位圆点 -->
       <div
         v-for="c in sortedCallouts"
         :key="`dot-${c.key}`"
         class="absolute w-1.5 h-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full transition-colors duration-300"
-        :class="c.isAlert ? 'bg-rose-500 shadow-[0_0_10px_#f43f5e]' : 'bg-slate-300/80'"
+        :class="c.isAlert ? 'bg-[#DC2626]' : focusedOrganKey === c.key ? 'bg-[#7DD3FC]' : 'bg-slate-300/85'"
         :style="{ left: `${c.curX}%`, top: `${c.curY}%` }"
       ></div>
 
-      <!-- 左右两侧水平引线上方轻盈浮动的 `[+]` 微字标签 -->
+      <!-- 左右两侧水平引线上方轻盈浮动的 `[+]` 微字标签（配定稿径向暗光晕兜底） -->
       <button
         v-for="(c, idx) in sortedCallouts"
         :key="`lbl-${c.key}`"
         type="button"
-        class="pointer-events-auto absolute -translate-y-full pb-1.5 text-left group transition-opacity duration-300 will-change-transform"
+        class="pointer-events-auto absolute -translate-y-full pb-1.5 px-2 rounded-lg text-halo-dark text-left group transition-opacity duration-300 will-change-transform"
         :class="[
-          c.side === 'left' ? 'left-[4.5%] xl:left-[8.5%]' : 'right-[4.5%] xl:right-[8.5%] text-right',
-          focusedOrganKey && focusedOrganKey !== c.key ? 'opacity-35 hover:opacity-85' : 'opacity-100',
+          c.side === 'left' ? 'left-[4.2%] xl:left-[8.2%]' : 'right-[4.2%] xl:right-[8.2%] text-right',
+          focusedOrganKey && focusedOrganKey !== c.key ? 'opacity-40 hover:opacity-90' : 'opacity-100',
         ]"
         :style="{
           top: `${c.endY}%`,
-          transform: `translate3d(${(Math.cos(floatClock * 1.15 + idx * 1.7) * 2.2 - pointerNorm.x * 3.5).toFixed(1)}px, calc(-100% + ${(scrollVelocity * (0.9 + (idx % 3) * 0.4)).toFixed(1)}px), 0)`,
+          transform: `translate3d(${(Math.cos(floatClock * 1.15 + idx * 1.7) * 2.0 - pointerNorm.x * 3.0).toFixed(1)}px, calc(-100% + ${(scrollVelocity * (0.9 + (idx % 3) * 0.4)).toFixed(1)}px), 0)`,
         }"
         @click="selectCallout(c)"
       >
         <div
           class="inline-flex items-center gap-2 text-[10px] xl:text-[11px] font-mono tracking-[0.14em] xl:tracking-[0.16em] uppercase transition-transform duration-300 group-hover:translate-x-0.5"
-          :class="c.isAlert ? 'text-rose-400' : 'text-slate-200 group-hover:text-white'"
+          :class="c.isAlert ? 'text-red-400' : focusedOrganKey === c.key ? 'text-[#7DD3FC]' : 'text-slate-200 group-hover:text-white'"
         >
           <span class="text-slate-500 group-hover:text-slate-300">
             {{ focusedOrganKey === c.key ? '[-]' : c.isAlert ? '[!]' : '[+]' }}
@@ -614,7 +634,6 @@ onBeforeUnmount(() => {
           <span>{{ displayTexts[c.key] || c.label }}</span>
         </div>
 
-        <!-- 点击或告警时轻盈浮现的单行极简遥测读数 -->
         <Transition
           enter-active-class="transition duration-300 ease-out"
           enter-from-class="opacity-0 translate-y-1"
@@ -625,8 +644,8 @@ onBeforeUnmount(() => {
         >
           <p
             v-if="focusedOrganKey === c.key || c.isAlert"
-            class="text-[10px] font-mono tracking-[0.12em] mt-1"
-            :class="c.isAlert ? 'text-rose-300/90' : 'text-slate-400'"
+            class="text-[10px] font-mono tabular-nums tracking-[0.12em] mt-1"
+            :class="c.isAlert ? 'text-red-300/95' : 'text-[#7DD3FC]/90'"
           >
             {{ activeCase.organMetrics[c.key] || c.enLabel }}
           </p>
@@ -634,7 +653,45 @@ onBeforeUnmount(() => {
       </button>
     </div>
 
-    <!-- 手机竖屏 (< md) 顶部轻盈无遮挡器官横滑微尺（绝不压中央 3D 模型！） -->
+    <!-- 右侧边缘（xl+）定稿竖向逢 5 节奏层析深度游标标尺（深黑舞台次级刻度抬升至 0.42/0.22 确保清晰） -->
+    <div
+      aria-hidden="true"
+      class="pointer-events-none fixed right-4 top-1/2 -translate-y-1/2 z-20 hidden xl:flex flex-col items-end gap-1.5"
+    >
+      <span class="font-mono tabular-nums text-[10px] text-[#7DD3FC] tracking-wider pr-1">
+        {{ String(Math.round(smoothScroll * 100)).padStart(3, '0') }}%
+      </span>
+      <svg class="w-4 h-44 block" viewBox="0 0 16 176">
+        <line
+          v-for="tick in 21"
+          :key="tick"
+          :x1="16 - ((tick - 1) % 10 === 0 ? 13 : (tick - 1) % 5 === 0 ? 9 : 5)"
+          :y1="(tick - 1) * 8.4 + 4"
+          x2="16"
+          :y2="(tick - 1) * 8.4 + 4"
+          :stroke="Math.abs((tick - 1) / 20 - smoothScroll) < 0.055 ? '#7DD3FC' : '#E2E8F0'"
+          :stroke-opacity="
+            Math.abs((tick - 1) / 20 - smoothScroll) < 0.055
+              ? '0.95'
+              : Math.max(
+                  0.14,
+                  Math.pow(Math.cos(Math.abs(((tick - 1) - 10) / 10) * 1.35), 1.4) *
+                    ((tick - 1) % 5 === 0 ? 0.46 : 0.24),
+                )
+          "
+          :stroke-width="(tick - 1) % 5 === 0 ? '1.2' : '0.9'"
+        />
+        <!-- 当前深度冰蓝游标针 -->
+        <circle
+          cx="2.5"
+          :cy="smoothScroll * 168 + 4"
+          r="2"
+          fill="#7DD3FC"
+        />
+      </svg>
+    </div>
+
+    <!-- 手机竖屏 (< md) 顶部轻盈无遮挡器官横滑微尺（零 backdrop-blur） -->
     <div
       v-if="calloutsVisible"
       class="fixed top-16 inset-x-0 z-30 md:hidden px-4 space-y-1.5"
@@ -647,10 +704,10 @@ onBeforeUnmount(() => {
           class="shrink-0 px-2.5 py-1 rounded-full border text-[10px] font-mono tracking-wider transition-colors"
           :class="
             focusedOrganKey === c.key
-              ? 'bg-white text-[#0A0C10] border-white font-bold'
+              ? 'bg-white text-[#050608] border-white font-bold'
               : c.isAlert
-                ? 'bg-rose-500/20 border-rose-400/50 text-rose-200'
-                : 'bg-white/[0.05] border-white/10 text-slate-300'
+                ? 'bg-[#DC2626]/20 border-[#DC2626]/50 text-red-200'
+                : 'bg-[#050608]/88 border-white/15 text-slate-200'
           "
           @click="selectCallout(c)"
         >
@@ -659,7 +716,7 @@ onBeforeUnmount(() => {
       </div>
       <p
         v-if="focusedOrganKey && calloutMap[focusedOrganKey]"
-        class="text-center text-[10px] font-mono tracking-wider text-slate-300 bg-black/55 backdrop-blur-md py-1 px-3 rounded-full border border-white/10 mx-auto w-fit max-w-full truncate"
+        class="text-center text-[10px] font-mono tabular-nums tracking-wider text-slate-200 bg-[#050608]/92 py-1 px-3 rounded-full border border-white/15 mx-auto w-fit max-w-full truncate"
       >
         {{ activeCase.organMetrics[focusedOrganKey] || calloutMap[focusedOrganKey]?.enLabel }}
       </p>
@@ -704,12 +761,16 @@ onBeforeUnmount(() => {
 
     <!-- 底部正中：Prägen Hätlen 冷银雾白行动舱（< xl 自动整合病猪刻度与表皮开关，彻底杜绝平板/手机碰撞！） -->
     <div class="fixed bottom-4 sm:bottom-6 inset-x-3 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 z-30 flex flex-col items-center gap-2 sm:gap-2.5">
-      <!-- 平板与手机 (< xl) 居中病猪个体切换微标 -->
-      <div class="flex 2xl:hidden items-center justify-start sm:justify-center gap-4 sm:gap-5 w-full max-w-full overflow-x-auto no-scrollbar px-3 text-xs font-mono tracking-[0.08em]">
+      <!-- 平板与手机 (< xl) 居中病猪个体切换微标（自动将激活项滚至视口正中） -->
+      <div
+        ref="compactCaseStripRef"
+        class="flex 2xl:hidden items-center justify-start sm:justify-center gap-4 sm:gap-5 w-full max-w-full overflow-x-auto no-scrollbar px-4 text-xs font-mono tracking-[0.08em]"
+      >
         <button
           v-for="item in CASES"
           :key="`compact-${item.pigId}`"
           type="button"
+          :data-active-case="activeCaseId === item.pigId ? 'true' : undefined"
           class="transition pb-0.5 border-b shrink-0 whitespace-nowrap"
           :class="
             activeCaseId === item.pigId

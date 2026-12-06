@@ -1,64 +1,51 @@
 # 🤝 交接文档 (HANDOFF.md)
 
-## 📌 当前状态（2026-12-05 全栈安全加固 + CI/CD + 页间服务器 HTTPS 上线）
-- **当前分支**: `master`（由 `feat/production-auth-hardening` 快进合并并推送至 GitHub `LiJzd/liangtouwu02`）
-- **线上正式访问地址**: `https://39.107.204.200/liangtouwu/`（复用服务器合法 Let's Encrypt HTTPS 证书，独立子路径 `/liangtouwu/` 挂载，与既有“页间”主站 `https://39.107.204.200/` 及 `/shuati/`、`/review-api/` 完全零冲突）
+## 📌 当前状态（2026-12-06 全站 UI 定稿化升级 · `dinggao-motion-ui` 光学与机械阻尼标准落地）
+- **当前分支**: `master`（本地提交已完成，按安全规则未经用户允许未推送远程仓库）
+- **线上正式访问地址**: `https://39.107.204.200/liangtouwu/`（待用户确认后可推送触发 CD 发布）
+- **本地可交互预览地址**: `http://127.0.0.1:5173`（Java H2 测试服务 `:18081` + Python AI 服务 `:18002`）
 - **本轮目标**:
-  1. 清零第二轮代码审计发现的全部 P0/P1/P2 安全、契约与资源泄漏问题；
-  2. 完成 Round 3 本地及公网端到端实机验收（0 控制台错误、0 跨租户泄露、0 API 4xx/5xx）；
-  3. 搭建 GitHub Actions 并行 CI 质量门禁与带健康检查及自动回滚的 SSH CD 流水线并推至 GitHub；
-  4. 将前端静态站、Java Spring Boot 后端与 Python FastAPI AI 服务独立部署至页间服务器并验收通过。
+  1. 严格遵循 `dinggao-motion-ui`（定稿）6 条设计硬约束重构全站前端 UI，根除彩色散景流体球、彩虹呼吸环、多巴胺混色胶囊与廉价 CSS `backdrop-filter` 磨砂塑料感；
+  2. 构建零外部依赖的 WebGL2 (`#version 300 es`) + 离屏 Canvas 2D 分层光学与精密仪器组件，并集成至全局导航、牧场总览与猪舍控制中心；
+  3. 完成全量单元测试、生产构建与两轮真实浏览器多视口（`1440×900` / `680×860` / `390×760`）视觉挑刺精修验收。
 
 ---
 
 ## 🚀 本轮完成内容
 
-### 1. AI 服务与 Java 后端全栈安全与契约加固
-- **Python AI 服务 (`ai-service/main.py`, `social_gateway/controller.py`, `iot_controller.py`, `inspection_controller.py`, `liangtouwu_rag_controller.py`)**:
-  - 入口中间件 `require_identity` 升级为调用 `security.auth.authenticate_headers()` 执行真实 HS256 JWT 验签与反向 Java `/api/auth/me` 吊销内省（吊销服务不可用时 fail-closed 返回 `503`，缺失/伪造/仅自述 `X-User-ID` 返回 `401`），并将 `VerifiedIdentity` 绑定至 `request.state.identity`；
-  - 新增入口 RBAC 门禁：`GUEST` 禁止操作 `/api/v1/iot/device/control`（`403`），非 `ADMIN`/`TECHNICIAN` 禁止调用 `/api/v1/rag/liangtouwu/init`（`403`）；
-  - 修复 `social_gateway/controller.py` 中 `trace_id` 未定义风险、ASR `file_to_text(audio_bytes, audio_filename)` 参数签名及 `try...finally` 临时文件清理；
-  - 修复 `liangtouwu_rag_controller.py` 不安全重置 `sys.stdout` 文件描述符问题；修复 `inspection_controller.py` 耳标归一化（`PIG001`/`PIG-001`/`pig_003` 一致解析）；无串口硬件时 `iot_controller.py` 优雅回退 `simulated` 模式。
-- **Java Spring Boot 后端 (`backend/`)**:
-  - 新增文件化 SQL 迁移 [`007_add_alert_tenant_id.sql`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/backend/migrations/007_add_alert_tenant_id.sql) 与 [`007_rollback.sql`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/backend/migrations/007_rollback.sql)，同步更新 `schema.sql` 与 `data.sql`（植入跨租户哨兵告警 `id=900 / PIG-900`）；
-  - `Alert`、`AlertMapper`、`AlertServiceImpl`、`AlertRealtimeService`、`DashboardServiceImpl` 全面实施按 `VerifiedIdentity.getTenantId()` 物理隔离（含查询、统计、单删/批删/清空与 SSE 推流隔离）；
-  - `SecurityConfig` 加固：`DELETE /alerts/*` 仅限 `ADMIN`，`POST /alerts` 仅限 `ADMIN`/`TECHNICIAN`；
-  - `DailyBriefingServiceImpl`、`GrowthCurveServiceImpl`、`AlertSimulationService` 补齐对外调用 Python AI 服务的 `Authorization` 透传与无 Web 上下文时可选 `JwtUtils` 短期服务令牌签发；
-  - 排查并修复 `AlertController` 与 `AnalysisController` 5 处 Spring Boot 3.2 缺少显式 `@PathVariable`/`@RequestParam` 名称导致的 `IllegalArgumentException (500)` 隐患。
+### 1. 全局定稿设计令牌、双层焦散物理阴影与 WebGL2 光学底台
+- **[`index.css`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/frontend/src/index.css) & [`App.vue`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/frontend/src/App.vue)**:
+  - 锁定**黑白双舞台 + 唯一视觉焦点**：主舞台采用冷白 `#F8F9FB` 与纯白光学面板 `#FFFFFF`，3D/监控/解剖舞台统一采用纯深黑 `#050608`；全站唯一强调焦点收敛为**冰蓝 `#7DD3FC` → 钴蓝 `#2563EB`**（仅真实高危告警与错误态保留克制警示深红 `#DC2626`）；
+  - 全站清零 `backdrop-filter` / `backdrop-blur` 滤镜与 `.apple-intelligence-ring` 彩虹流光环；升级 `.apple-glass` 为 BK7 高透冷白微体色表面 + 双层物理阴影（中性环境影 + 偏移更低的极淡钴蓝焦散透射冷影），新增 `.mono-readout` 与 `.text-halo-dark` / `.text-halo-light` 兜底光晕工具类。
+- **[`useSpringTilt.ts`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/frontend/src/composables/useSpringTilt.ts) & [`LiquidBackdrop.vue`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/frontend/src/components/LiquidBackdrop.vue)**:
+  - 废除原 4 色散景流体彩球，升级为 WebGL2 单色光学底台与极克制单焦点微焦散光斑（`< 0.05` 强度），搭载帧率无关指数阻尼 `expDamp` 与静置 2.2s 后无缝接入的 5.2s 谐波呼吸巡航（含 2D Canvas 兜底与 `prefers-reduced-motion` 支持）。
 
-### 2. 前端 3D 资源释放、子路径支持与契约对齐 (`frontend/`)
-- `AnatomyPig3D.vue`：将 `isUnmounted` 提升至顶层并在 `onBeforeUnmount` 无条件置位，在异步加载后早期退出分支完整释放 `composer`/`envTex`/`pmrem`/`extraDisposables`/`renderer`；按 `scrollProgress` 初始化首帧偏航/俯仰角消除初始偏移；
-- `SmartBarn3DStage.vue`：新增 `IntersectionObserver` 离屏暂停渲染与异步加载卸载保护；
-- `api.ts` / `RemoteControl.vue` / `Dashboard.vue` / `alertVoice.ts`：IoT 控制改传布尔 `state`、兼容 `current_state === 'OPEN'`、Dashboard 消费真实 `averageTemp`/`alertCount`、日期改用本地时区 `formatLocalDate()`、登出时取消 `speechSynthesis`；
-- 全站适配 `VITE_BASE_PATH`（默认本地 `/` 不变，生产构建支持 `/liangtouwu/`），兼容根路径本地开发与子路径反代部署；
-- **答辩级入口与总览重构（零作秀）**：修复 `.gitignore` 放行 `frontend/public/` 静态图片（彻底消除 `logo.png` 等裂图），并将 `4abdf5306f1a7165dc7eca7ed3f39f3e.mp4` 持久挂载至服务器 `/opt/liangtouwu/media/`；`Login.vue` 移除全部未登录模拟拆解/标红按钮与伪传感器读数，改为严谨工程模块概览；`Dashboard.vue` 移除首页 3D 演示台与硬编码假猪，全部 4 项核心指标、猪舍温湿度趋势、待复核异常个体（`PIG-001`/`PIG-003`）与告警列表 100% 消费真实接口，直接跳转 `/pig-bot` 异常问诊与 `/anatomy?pigId=` 全息解剖。
+### 2. 三大定稿 WebGL2 / Canvas 2D 光学与机械阻尼组件
+- **[`DinggaoLiquidDock.vue`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/frontend/src/components/DinggaoLiquidDock.vue)**（集成于 [`Layout.vue`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/frontend/src/Layout.vue) 顶部主导航轨）:
+  - 锚定 BK7 光学凸面滑块参照物：离屏 Canvas 2D 绘制逢 5 导轨微刻度与锐利中文模块名，WebGL2 片段着色器沿速度拉伸圆角 SDF 法线计算凸面放大、边缘折射弯曲、`~1.8px` 收敛 RGB 微色散（零黄斑/洋红斑）与双层焦散阴影，采用二阶欠阻尼弹簧（`k=210, c=24.5`）跟随指针并保留完整无障碍 `<button>` 语义。
+- **[`DinggaoVernierRuler.vue`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/frontend/src/components/DinggaoVernierRuler.vue)**（集成于 [`RemoteControl.vue`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/frontend/src/pages/RemoteControl.vue)）:
+  - 锚定瑞士游标卡尺参照物：支持鼠标/触屏拖拽、滚轮微调与键盘方向键步进，具备惯性指数摩擦衰减、低速自动磁力齿槽吸附与越界橡皮筋回弹；严格实现逢 5 加长配微圆点、逢 10 标等宽数、两端余弦指数渐隐与逐字符定宽锁位读数，实时联动 3D 智慧猪舍沙盘的风机、空调、照明与投喂配额。
+- **[`DinggaoOpticalDial.vue`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/frontend/src/components/DinggaoOpticalDial.vue)**（集成于 [`Dashboard.vue`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/frontend/src/pages/Dashboard.vue)）:
+  - 锚定蓝宝石球面表镜参照物：表镜弧率自 `smoothstep(0.58, 1.0, rNorm)` 起步保障中心 58% 区域零畸变，外环 270° 逢 5 放射刻度仅在进度末端点亮唯一冰蓝→钴蓝亮珠，逐字符定宽渲染后端真实耳根均温。
 
-### 3. GitHub Actions CI/CD 流水线 (`.github/workflows/`)
-- [`ci.yml`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/.github/workflows/ci.yml)：并行执行 `frontend-ci`（Node 20 `tsc` + Vitest + Vite build）、`backend-ci`（JDK 21 Maven 5 模块反应器 `clean test package`）、`ai-service-ci`（Python 3.12 轻量依赖 `requirements-ci.txt` + 安全中间件与 441 项 DSH 回归测试）及 `quality-gate-summary`；
-- [`deploy.yml`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/.github/workflows/deploy.yml)：`master`/`main` 推送及 `workflow_dispatch` 手动触发，零硬编码密钥（全部经 GitHub Secrets `DEPLOY_HOST`/`DEPLOY_USER`/`DEPLOY_SSH_KEY`/`DEPLOY_PORT`/`DEPLOY_BASE_DIR`/`DEPLOY_BASE_PATH`/`DEPLOY_HEALTH_URL` 注入），自动构建、原子同步产物、重启 systemd 服务、重载 Nginx 并执行健康检查（失败自动回滚上一版 jar）。
-
-### 4. 页间服务器独立部署拓扑（零干扰页间业务）
-- **独立目录**：`/opt/liangtouwu/{frontend/dist,backend,ai-service,data,backups,logs}`；共享运行时密钥文件 `/opt/liangtouwu/liangtouwu.env`（`chmod 600`，服务器本地 `openssl rand` 独立生成）；
-- **Systemd 服务（均配置 cgroup 内存硬上限与回环监听）**：
-  - `liangtouwu-backend.service` -> `127.0.0.1:8082`（OpenJDK 21，`-Xms128m -Xmx320m -XX:+UseSerialGC`，`MemoryMax=512M`，落盘持久化 H2 MySQL 兼容库 + `JdbcTokenDenylist`）；
-  - `liangtouwu-ai.service` -> `127.0.0.1:8002`（Python 3.10 venv 单 worker，`MemoryMax=450M`，`PIGBOT_JAVA_API_BASE_URL=http://127.0.0.1:8082/api`）；
-- **Nginx 挂载**：仅新增 `/etc/nginx/paperlab-web/liangtouwu.conf`（由既有 `paperlab-tls.conf` 的 `include /etc/nginx/paperlab-web/*.conf;` 自动加载，未修改任何页间原有配置文件）。
+### 3. 全站 8 大业务页统一重构与第二轮挑刺精修
+- **[`Login.vue`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/frontend/src/pages/Login.vue)**、**[`Dashboard.vue`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/frontend/src/pages/Dashboard.vue)**、**[`RemoteControl.vue`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/frontend/src/pages/RemoteControl.vue)**、**[`GrowthCurve.vue`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/frontend/src/pages/GrowthCurve.vue)**、**[`Monitor.vue`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/frontend/src/pages/Monitor.vue)**、**[`Alerts.vue`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/frontend/src/pages/Alerts.vue)**、**[`DailyBriefing.vue`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/frontend/src/pages/DailyBriefing.vue)**、**[`PigBot.vue`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/frontend/src/pages/PigBot.vue)**、**[`SimulationActionPopup.vue`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/frontend/src/components/SimulationActionPopup.vue)**:
+  - ECharts 温湿度、Gompertz 生长曲线与日增重柱状图全面统一为深墨 `#0B0E14` + 钴蓝 `#2563EB` + 钢灰 `#64748B` 克制色谱与等宽数字坐标轴；
+  - `AnatomyDiagnosis.vue` 滚轮与引线全面改为帧率无关 `dt` 积分，新增右侧竖向逢 5 节奏层析深度游标尺与引线微字径向暗光晕兜底；
+  - 经首轮真实浏览器截图挑刺后完成 5 项定向精修：消除总览页表镜旁重复均温读数、修复解剖页 `390px` 底部激活个体自动居中、过滤生长报告流式瞬态裸 `#` 符、剥离每日简报装饰性彩色 Emoji、收敛告警页 0 计数灰阶与关机设备游标灰针。
 
 ---
 
 ## 🔍 验证结果
-- **前端本地验证**：`npx tsc --noEmit` 0 错误；`npm test` 7 套件 **58/58** 全绿；`VITE_BASE_PATH=/liangtouwu/ npm run build` 通过；
-- **Java 后端验证**：完整反应器 `mvn clean test package` 5 模块全绿（`liangtouwu-app` 53/53 集成测试含跨租户告警隔离与 RBAC 断言）；
-- **Python AI 验证**：`pytest tests/test_security_middleware.py tests/test_architecture_isolation.py` **8/8** + `pytest pigbot-dsh/tests` **441/441**，共计 **449/449** 全绿；
-- **GitHub Actions 云端 CI/CD**：`CI Quality Gate` 4/4 全绿，`CD Production Deploy` 在 `master` 实测全绿（含线上健康探活通过）；
-- **Round 3 本地与公网 HTTPS 真机浏览器验收**：
-  - 本地 `http://127.0.0.1:5173`：0 控制台错误、0 API 4xx/5xx、无 `PIG-900` 泄露、1280×800 `/anatomy` 居中无重叠；
-  - 线上 `https://39.107.204.200/liangtouwu/`：8/8 全过，0 控制台错误，所有 `/liangtouwu/models/*`、`/liangtouwu/api/*`、`/liangtouwu/api/v1/*` 均 200，退出吊销 200；同时既有页间主站 `https://39.107.204.200/` 返回 HTTP 200 零受影响。
+- **静态扫描**：`frontend/src` 下实际生效的 `backdrop-filter`、`backdrop-blur`、`apple-intelligence-ring` 数量为 **0**；
+- **前端类型与单测构建**：`npx tsc --noEmit` **0 错误**；`npm test` **8 套件 61/61 全绿**（含新增 [`DinggaoMotion.spec.ts`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/frontend/src/components/DinggaoMotion.spec.ts) 及全部既有认证/路由/弹窗契约测试）；`npm run build` **0 错误通过**；
+- **两轮真实浏览器多视口验收（`1440×900` / `680×860` / `390×760`）**：
+  - 全链路对接真实本地 Java H2 后端与 Python AI 服务，登录及 8 大业务路由 **0 控制台错误、0 WebGL 着色器编译警告、0 HTTP 4xx/5xx 失败请求、三档视口 0 横向溢出**。
 
 ---
 
 ## ⚠️ 已知问题 / 给下一个 Agent 的提醒
-1. **生产口令与 LLM 密钥**：服务器目前加载的测试初始化账号（`admin`/`user`）沿用仓库测试种子，正式对外开放前请通过数据库更新为强生产口令；如需启用在线大模型对话与讯飞语音，可在服务器 `/opt/liangtouwu/liangtouwu.env` 中补充 `DASHSCOPE_API_KEY` / `OPENAI_API_KEY` / `XFYUN_TTS_*` 后重启对应 systemd 服务（切勿提交任何密钥到仓库）。
-2. **服务器内存余量**：目标服务器物理内存为 `1.7Gi` + `2.0Gi Swap`，与页间同机运行后可用物理内存约 `300Mi`、`Swap` 空闲 `1.0Gi`，切勿在服务器上为 AI 服务安装重型 PyTorch/CUDA 或调大 `uvicorn --workers`。
-3. **Maven 打包铁律**：修改 `liangtouwu-business` 或 `liangtouwu-common` 后必须从 `backend/` 根目录运行完整 `mvn clean test package`，禁止 `-rf :liangtouwu-app` 打包旧模块缓存。
-4. **本地端口说明**：当前开发机 8080 端口被外部进程占用，本地调试使用 `--server.port=8081`、`VITE_JAVA_API_TARGET=http://127.0.0.1:8081`、`PIGBOT_JAVA_API_BASE_URL=http://127.0.0.1:8081/api`（注意 `/api` 后缀供令牌吊销内省）。
+1. **远端推送与生产发布**：本轮定稿 UI 改动已完成本地 Git 提交，待用户明确同意后再执行 `git push` 触发 GitHub Actions CD 同步至 `https://39.107.204.200/liangtouwu/`。
+2. **本地开发端口避让**：当前开发机 `8080`/`8081` 被外部无关进程占用，本地联调建议使用空闲端口（如 Java `--server.port=18081 --spring.kafka.admin.auto-create=false --spring.kafka.listener.auto-startup=false`、Python AI `--port 18002`、Vite `VITE_JAVA_API_TARGET=http://127.0.0.1:18081 VITE_AI_API_TARGET=http://127.0.0.1:18002`）。
+3. **生产口令与 LLM 密钥**：服务器测试初始化账号（`admin`/`user`）正式对外开放前请更新为强生产口令；切勿提交任何密钥到仓库。
+4. **定稿视觉红线**：后续迭代前端页面时，严禁重新引入紫蓝渐变、彩色散景球、彩虹流光环或 `backdrop-filter: blur()` 糊毛玻璃，保持黑白双舞台与唯一冰蓝/钴蓝焦点。

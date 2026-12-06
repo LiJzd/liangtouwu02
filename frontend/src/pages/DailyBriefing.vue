@@ -62,7 +62,12 @@ const activeMarkdown = computed(() => {
 
 const sanitizedHtml = computed(() => {
   if (!activeMarkdown.value) return '';
-  return DOMPurify.sanitize(marked.parse(activeMarkdown.value, { gfm: true, breaks: true }) as string);
+  // 剥离标题与正文中的装饰性彩色 Emoji，保持定稿纯净学术排版质感
+  const cleaned = activeMarkdown.value.replace(
+    /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]\uFE0F?\s*/gu,
+    '',
+  );
+  return DOMPurify.sanitize(marked.parse(cleaned, { gfm: true, breaks: true }) as string);
 });
 
 const scrollTraceToBottom = () => {
@@ -323,13 +328,13 @@ onUnmounted(() => {
           class="inline-flex items-center gap-2 section-note"
           role="status"
         >
-          <span v-if="isStreaming" class="w-2 h-2 rounded-full bg-[#34C759] animate-pulse"></span>
+          <span v-if="isStreaming" class="w-2 h-2 rounded-full bg-[#2563EB] animate-pulse"></span>
           <span>{{ streamStatus }}</span>
         </p>
 
         <p
           v-if="streamError"
-          class="inline-flex items-center gap-1.5 text-sm font-semibold text-[#D70015]"
+          class="inline-flex items-center gap-1.5 text-sm font-semibold text-[#DC2626]"
           role="alert"
         >
           <AlertCircle class="w-4 h-4" />
@@ -347,14 +352,14 @@ onUnmounted(() => {
         </button>
 
         <button
-          v-magnetic="6"
+          v-magnetic="5"
           type="button"
           :disabled="triggering"
-          class="apple-btn-primary apple-intelligence-ring disabled:opacity-55"
+          class="apple-btn-primary disabled:opacity-55"
           @click="triggerNew"
         >
           <Loader2 v-if="triggering" class="w-4 h-4 animate-spin" />
-          <Sparkles v-else class="w-4 h-4 text-emerald-400" />
+          <Sparkles v-else class="w-4 h-4 text-[#7DD3FC]" />
           <span>{{ triggering ? '正在生成…' : '生成今日简报' }}</span>
         </button>
       </div>
@@ -373,7 +378,7 @@ onUnmounted(() => {
 
         <div class="flex-1 overflow-y-auto space-y-2 pr-1 custom-scrollbar">
           <div v-if="loading" class="py-16 flex justify-center">
-            <Loader2 class="w-6 h-6 animate-spin text-emerald-600" />
+            <Loader2 class="w-6 h-6 animate-spin text-[#2563EB]" />
           </div>
 
           <button
@@ -384,19 +389,19 @@ onUnmounted(() => {
             :class="cn(
                 'w-full text-left p-3.5 rounded-2xl transition duration-200 ease-apple-spring',
                 selectedBriefing?.id === item.id
-                  ? 'bg-[#1D1D1F] text-white shadow-lg'
-                  : 'bg-white/65 hover:bg-white text-[#1D1D1F]',
+                  ? 'bg-[#0B0E14] text-white shadow-md'
+                  : 'bg-[#F8F9FB] hover:bg-white border border-black/[0.05] text-[#0B0E14]',
               )
             "
             @click="handleSelect(item)"
           >
             <div class="flex items-center justify-between mb-1">
-              <span class="text-sm font-bold tabular-nums">{{ item.briefingDate }}</span>
+              <span class="font-mono text-sm font-bold tabular-nums">{{ item.briefingDate }}</span>
               <FileText class="w-3.5 h-3.5 opacity-60" />
             </div>
             <p
               class="text-xs line-clamp-2 leading-relaxed"
-              :class="selectedBriefing?.id === item.id ? 'text-white/75' : 'text-[#6E6E73]'"
+              :class="selectedBriefing?.id === item.id ? 'text-white/75' : 'text-[#525B6A]'"
             >
               {{ item.summary || '全场综合诊断简报' }}
             </p>
@@ -404,14 +409,14 @@ onUnmounted(() => {
         </div>
       </aside>
 
-      <!-- 阅读器与黑曜石推理舱 -->
+      <!-- 阅读器与深黑推理舱 -->
       <div class="lg:col-span-9 flex flex-col xl:flex-row gap-6 min-h-0 overflow-hidden">
-        <section class="flex-1 apple-glass !rounded-[34px] flex flex-col min-h-[420px] overflow-hidden">
+        <section class="flex-1 apple-glass !rounded-[26px] flex flex-col min-h-[420px] overflow-hidden">
           <div class="px-6 py-4 border-b border-black/[0.06] flex items-center justify-between shrink-0">
             <div class="flex items-center gap-2.5 min-w-0">
               <span
                 v-if="isViewingStreamingDraft"
-                class="w-2 h-2 rounded-full bg-[#34C759] pulse-indicator shrink-0"
+                class="w-2 h-2 rounded-full bg-[#2563EB] pulse-indicator shrink-0"
               ></span>
               <h2 class="section-title tabular-nums truncate">
                 {{ selectedBriefing?.briefingDate ? `${selectedBriefing.briefingDate} 简报` : '简报正文' }}
@@ -425,7 +430,7 @@ onUnmounted(() => {
                 class="apple-pill !py-1.5 !px-3"
                 @click="copyReport"
               >
-                <Check v-if="copied" class="w-4 h-4 text-[#047857]" />
+                <Check v-if="copied" class="w-4 h-4 text-[#2563EB]" />
                 <Copy v-else class="w-4 h-4" />
                 <span class="hidden sm:inline">{{ copied ? '已复制' : '复制' }}</span>
               </button>
@@ -458,12 +463,12 @@ onUnmounted(() => {
               <article class="editorial-markdown prose prose-slate prose-sm max-w-none" v-html="sanitizedHtml"></article>
               <span
                 v-if="isViewingStreamingDraft && !isSkipping"
-                class="inline-block w-2 h-5 bg-emerald-500 animate-pulse ml-1 align-middle rounded-full"
+                class="inline-block w-1.5 h-4 bg-[#2563EB] animate-pulse ml-1 align-middle rounded-sm"
               ></span>
             </div>
 
             <div v-else class="h-full min-h-[300px] flex flex-col items-center justify-center text-center px-6">
-              <div class="w-16 h-16 rounded-3xl bg-white/80 shadow-sm flex items-center justify-center text-[#1D1D1F] mb-4">
+              <div class="w-16 h-16 rounded-3xl bg-[#F8F9FB] border border-black/[0.06] flex items-center justify-center text-[#0B0E14] mb-4">
                 <FileText class="w-7 h-7" />
               </div>
               <h3 class="section-title">还没有选择简报</h3>
@@ -484,14 +489,14 @@ onUnmounted(() => {
           </div>
         </section>
 
-        <!-- 右侧黑曜石液态玻璃实时思维链 -->
+        <!-- 右侧纯深黑实时思维链 -->
         <aside
           v-if="showTraceDrawer || isStreaming || displayTraceLogs.length > 0"
           v-show="showTraceDrawer || isStreaming"
-          class="w-full xl:w-72 apple-glass-dark p-4 flex flex-col overflow-hidden shrink-0 max-h-72 xl:max-h-none"
+          class="w-full xl:w-72 apple-glass-dark !bg-[#050608] p-4 flex flex-col overflow-hidden shrink-0 max-h-72 xl:max-h-none"
         >
           <div class="pb-3 border-b border-white/10 flex items-center gap-2 shrink-0">
-            <BrainCircuit :class="['w-4 h-4', isStreaming ? 'text-[#34C759] animate-pulse' : 'text-white/60']" />
+            <BrainCircuit :class="['w-4 h-4', isStreaming ? 'text-[#7DD3FC] animate-pulse' : 'text-white/60']" />
             <h2 class="text-sm font-bold text-white">推理过程</h2>
           </div>
 
@@ -503,11 +508,11 @@ onUnmounted(() => {
             <div
               v-for="log in displayTraceLogs"
               :key="log.id"
-              class="rounded-2xl bg-white/[0.06] p-3 space-y-1"
+              class="rounded-2xl bg-white/[0.05] border border-white/[0.08] p-3 space-y-1"
             >
               <div class="flex items-center justify-between text-xs">
-                <span class="tabular-nums text-white/55">{{ log.timestamp }}</span>
-                <span class="text-[#4ADE80] font-semibold">
+                <span class="font-mono tabular-nums text-white/55">{{ log.timestamp }}</span>
+                <span class="text-[#7DD3FC] font-semibold">
                   {{ log.status === 'info' ? '分析' : '完成' }}
                 </span>
               </div>
@@ -522,15 +527,15 @@ onUnmounted(() => {
 
 <style scoped>
 .editorial-markdown :deep(h1) {
-  @apply text-2xl font-extrabold text-[#1D1D1F] tracking-tight pb-4 mb-6 border-b border-black/[0.08];
+  @apply text-2xl font-extrabold text-[#0B0E14] tracking-tight pb-4 mb-6 border-b border-black/[0.08];
 }
 .editorial-markdown :deep(h2) {
-  @apply text-base font-bold text-[#1D1D1F] mt-7 mb-3 px-4 py-2 rounded-2xl bg-white/75 shadow-sm;
+  @apply text-base font-bold text-[#0B0E14] mt-7 mb-3 pl-3.5 pr-4 py-2 rounded-r-xl bg-[#F8F9FB] border-y border-r border-black/[0.05] border-l-2 border-l-[#2563EB];
 }
 .editorial-markdown :deep(strong) {
-  @apply text-emerald-800 font-bold;
+  @apply text-[#0B0E14] font-bold;
 }
 .editorial-markdown :deep(blockquote) {
-  @apply bg-emerald-500/10 border-l-4 border-emerald-500 py-3 px-5 not-italic text-[#1D1D1F] text-xs rounded-r-2xl my-4;
+  @apply bg-[#F8F9FB] border-l-2 border-[#2563EB] py-3 px-5 not-italic text-[#525B6A] text-xs rounded-r-xl my-4;
 }
 </style>

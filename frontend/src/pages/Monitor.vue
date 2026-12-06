@@ -412,8 +412,8 @@ onUnmounted(() => {
             :class="cn(
                 'w-full text-left p-4 rounded-2xl transition duration-200 ease-apple-spring',
                 selectedCamera?.id === cam.id
-                  ? 'bg-[#1D1D1F] text-white shadow-lg'
-                  : 'bg-white/70 hover:bg-white text-[#1D1D1F]',
+                  ? 'bg-[#0B0E14] text-white shadow-md'
+                  : 'bg-[#F8F9FB] hover:bg-white border border-black/[0.05] text-[#0B0E14]',
               )
             "
             @click="selectCamera(cam)"
@@ -421,15 +421,15 @@ onUnmounted(() => {
             <div class="flex items-start justify-between gap-2">
               <span class="text-sm font-bold leading-snug">{{ cam.name }}</span>
               <span
-                class="shrink-0 inline-flex items-center gap-1.5 text-xs font-semibold"
+                class="shrink-0 inline-flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap"
                 :class="cam.status === 'online'
-                    ? selectedCamera?.id === cam.id ? 'text-[#4ADE80]' : 'text-[#047857]'
-                    : selectedCamera?.id === cam.id ? 'text-white/50' : 'text-[#6E6E73]'
+                    ? selectedCamera?.id === cam.id ? 'text-[#7DD3FC]' : 'text-[#2563EB]'
+                    : selectedCamera?.id === cam.id ? 'text-white/50' : 'text-[#525B6A]'
                 "
               >
                 <span
                   class="w-1.5 h-1.5 rounded-full"
-                  :class="cam.status === 'online' ? 'bg-[#34C759]' : 'bg-slate-400'"
+                  :class="cam.status === 'online' ? (selectedCamera?.id === cam.id ? 'bg-[#7DD3FC]' : 'bg-[#2563EB]') : 'bg-slate-400'"
                 ></span>
                 {{ cam.status === 'online' ? '在线' : '离线' }}
               </span>
@@ -438,14 +438,14 @@ onUnmounted(() => {
             <div class="mt-2 flex items-center justify-between text-xs">
               <span
                 class="inline-flex items-center gap-1 truncate"
-                :class="selectedCamera?.id === cam.id ? 'text-white/70' : 'text-[#6E6E73]'"
+                :class="selectedCamera?.id === cam.id ? 'text-white/70' : 'text-[#525B6A]'"
               >
                 <MapPin class="w-3 h-3 shrink-0" />
                 <span class="truncate">{{ cam.location }}</span>
               </span>
               <span
-                class="tabular-nums text-xs shrink-0 ml-2"
-                :class="selectedCamera?.id === cam.id ? 'text-white/55' : 'text-[#6E6E73]'"
+                class="font-mono tabular-nums text-xs shrink-0 ml-2"
+                :class="selectedCamera?.id === cam.id ? 'text-white/60' : 'text-[#525B6A]'"
               >
                 {{ cam.codec }}
               </span>
@@ -458,18 +458,18 @@ onUnmounted(() => {
         </p>
       </aside>
 
-      <!-- 右侧 VisionOS 空间黑曜石悬浮巨幕 -->
+      <!-- 右侧定稿纯深黑精密监视器舞台（#050608，零 backdrop-blur） -->
       <section
         ref="playerContainerRef"
-        class="lg:col-span-8 xl:col-span-9 apple-glass-dark !rounded-[34px] overflow-hidden relative flex flex-col justify-between min-h-[420px]"
+        class="lg:col-span-8 xl:col-span-9 apple-glass-dark !bg-[#050608] !rounded-[28px] overflow-hidden relative flex flex-col justify-between min-h-[420px]"
       >
         <template v-if="selectedCamera">
-          <!-- 顶部悬浮玻璃胶囊 HUD -->
+          <!-- 顶部深黑高对比遥测条 -->
           <div class="absolute top-5 inset-x-5 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
-            <div class="inline-flex items-center gap-2.5 px-4 py-2 rounded-full bg-black/50 backdrop-blur-xl border border-white/15 text-xs font-semibold text-white">
+            <div class="inline-flex items-center gap-2.5 px-4 py-2 rounded-full bg-[#050608]/90 border border-white/15 text-xs font-semibold text-white">
               <span
                 :class="[ 'w-2 h-2 rounded-full',
-                  !streamError && videoUrl ? 'bg-[#34C759] pulse-indicator' : 'bg-[#FF9F0A]',
+                  !streamError && videoUrl ? 'bg-[#7DD3FC] pulse-indicator' : 'bg-slate-400',
                 ]"
               ></span>
               <span>{{ selectedCamera.name }}</span>
@@ -478,40 +478,55 @@ onUnmounted(() => {
             <div class="flex items-center gap-2">
               <span
                 v-if="snapshotNotice"
-                class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#34C759]/25 backdrop-blur-xl border border-[#34C759]/40 text-[#34C759] text-xs font-semibold"
+                class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#050608]/92 border border-[#7DD3FC]/40 text-[#7DD3FC] text-xs font-semibold"
               >
                 <CheckCircle2 class="w-3.5 h-3.5" />
                 {{ snapshotNotice }}
               </span>
-              <span class="tabular-nums text-xs font-semibold text-white/90 px-3.5 py-2 rounded-full bg-black/50 backdrop-blur-xl border border-white/15 tabular-nums">
+              <span class="font-mono tabular-nums text-xs font-medium text-white/95 px-3.5 py-2 rounded-full bg-[#050608]/90 border border-white/15">
                 {{ currentTime }}
               </span>
             </div>
           </div>
 
           <!-- 核心画布 -->
-          <div class="relative flex-1 w-full h-full flex items-center justify-center bg-[#070A0F] overflow-hidden">
+          <div class="relative flex-1 w-full h-full flex items-center justify-center bg-[#050608] overflow-hidden">
+            <!-- 定稿光学取景标尺（逢 5 加长加亮边缘刻度 + 极细中心准星） -->
             <div
               v-if="showGrid"
-              class="absolute inset-0 pointer-events-none z-10 opacity-15"
-              style="background-image: linear-gradient(rgba(255, 255, 255, 0.22) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.22) 1px, transparent 1px); background-size: 72px 72px;"
-            ></div>
+              class="absolute inset-0 pointer-events-none z-10"
+              aria-hidden="true"
+            >
+              <svg class="absolute bottom-16 inset-x-10 h-3 w-[calc(100%-5rem)]" viewBox="0 0 400 12" preserveAspectRatio="none">
+                <line
+                  v-for="t in 41"
+                  :key="t"
+                  :x1="(t - 1) * 10"
+                  y1="12"
+                  :x2="(t - 1) * 10"
+                  :y2="(t - 1) % 10 === 0 ? 1 : (t - 1) % 5 === 0 ? 4 : 7.5"
+                  :stroke="(t - 1) === 20 ? '#7DD3FC' : '#F8FAFC'"
+                  :stroke-opacity="(t - 1) === 20 ? '0.9' : Math.max(0.14, Math.cos(Math.abs((t - 21) / 20) * 1.4) * ((t - 1) % 5 === 0 ? 0.55 : 0.25))"
+                  :stroke-width="(t - 1) === 20 ? '1.6' : '1'"
+                />
+              </svg>
+            </div>
 
             <!-- 空间视觉 AI 实时感知遥测 HUD 角标层 -->
             <div
               v-if="showAiHud && videoUrl && !streamError"
-              class="absolute top-[4.5rem] left-5 right-5 z-20 pointer-events-none hidden sm:flex items-start justify-between text-xs tabular-nums text-white/85"
+              class="absolute top-[4.5rem] left-5 right-5 z-20 pointer-events-none hidden sm:flex items-start justify-between text-xs tabular-nums text-white/90"
             >
-              <div class="px-3.5 py-2 rounded-2xl bg-black/55 backdrop-blur-md border border-white/15 space-y-1">
-                <div class="flex items-center gap-2 text-emerald-400 font-bold">
-                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+              <div class="px-3.5 py-2 rounded-2xl bg-[#050608]/88 border border-white/15 space-y-1">
+                <div class="flex items-center gap-2 text-[#7DD3FC] font-bold">
+                  <span class="w-1.5 h-1.5 rounded-full bg-[#7DD3FC]"></span>
                   <span>{{ selectedCamera.hudTitle || 'YOLOv10m · 双目姿态追踪在线' }}</span>
                 </div>
-                <div class="text-white/70">
+                <div class="font-mono text-white/75">
                   {{ selectedCamera.hudStats || '栏内检出个体：8 头 · 姿态异常：0 · 平均体表温：38.5 °C' }}
                 </div>
               </div>
-              <div class="px-3 py-1.5 rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-white/70">
+              <div class="font-mono px-3 py-1.5 rounded-full bg-[#050608]/88 border border-white/15 text-white/80 whitespace-nowrap">
                 {{ selectedCamera.envBadge || 'NH3 5.8 PPM · RH 61% · 24.0 °C' }}
               </div>
             </div>
@@ -595,13 +610,13 @@ onUnmounted(() => {
             </div>
           </div>
 
-          <!-- 底部 VisionOS 悬浮磨砂玻璃控制胶囊条（移动端自适应紧凑排布） -->
-          <div class="absolute bottom-4 sm:bottom-5 left-1/2 -translate-x-1/2 z-30 flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 sm:py-2 max-w-[calc(100%-1.5rem)] rounded-3xl sm:rounded-full bg-white/15 backdrop-blur-2xl border border-white/25 shadow-2xl">
+          <!-- 底部深黑实体控制胶囊条（零 backdrop-blur，窄屏防折行自适应） -->
+          <div class="absolute bottom-4 sm:bottom-5 left-1/2 -translate-x-1/2 z-30 flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 sm:py-2 max-w-[calc(100%-1.5rem)] rounded-3xl sm:rounded-full bg-[#050608]/92 border border-white/15 shadow-2xl">
             <button
               type="button"
               :class="cn(
-                  'inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-full text-xs sm:text-xs font-semibold transition whitespace-nowrap',
-                  showGrid ? 'bg-white text-[#1D1D1F] shadow-sm' : 'text-white/85 hover:bg-white/15',
+                  'inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-full text-xs font-semibold transition whitespace-nowrap flex-shrink-0',
+                  showGrid ? 'bg-white text-[#0B0E14] shadow-sm' : 'text-white/85 hover:bg-white/12',
                 )
               "
               @click="showGrid = !showGrid"
@@ -613,8 +628,8 @@ onUnmounted(() => {
             <button
               type="button"
               :class="cn(
-                  'inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-full text-xs sm:text-xs font-semibold transition whitespace-nowrap',
-                  showAiHud ? 'bg-white text-[#1D1D1F] shadow-sm' : 'text-white/85 hover:bg-white/15',
+                  'inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-full text-xs font-semibold transition whitespace-nowrap flex-shrink-0',
+                  showAiHud ? 'bg-white text-[#0B0E14] shadow-sm' : 'text-white/85 hover:bg-white/12',
                 )
               "
               @click="showAiHud = !showAiHud"
@@ -625,7 +640,7 @@ onUnmounted(() => {
 
             <button
               type="button"
-              class="inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-full text-xs sm:text-xs font-semibold text-white/85 hover:bg-white/15 transition-colors whitespace-nowrap"
+              class="inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-full text-xs font-semibold text-white/85 hover:bg-white/12 transition-colors whitespace-nowrap flex-shrink-0"
               @click="captureSnapshot"
             >
               <Camera class="w-3.5 h-3.5" />
@@ -634,7 +649,7 @@ onUnmounted(() => {
 
             <button
               type="button"
-              class="inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-full text-xs sm:text-xs font-semibold text-white/85 hover:bg-white/15 transition-colors whitespace-nowrap"
+              class="inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-full text-xs font-semibold text-white/85 hover:bg-white/12 transition-colors whitespace-nowrap flex-shrink-0"
               @click="toggleFullscreen"
             >
               <Minimize2 v-if="isFullscreen" class="w-3.5 h-3.5" />

@@ -3,34 +3,44 @@
 @tailwind utilities;
 
 :root {
-  /* ---------- 设计令牌：色彩 ---------- */
-  --color-bg: #f2f5f8;
+  /* ---------- 定稿（Dinggao）设计令牌：黑白双舞台 + 唯一冰蓝/钴蓝焦点 ---------- */
+  --color-bg: #f8f9fb;
   --color-surface: #ffffff;
-  --color-surface-subtle: #f7f9fb;
-  --color-text: #1d1d1f;
-  --color-text-muted: #5f6368; /* 在 #F2F5F8 与玻璃面上对比度 ≥ 5.4:1 */
-  --color-accent: #047857; /* 唯一主强调色：两头乌竹林翡翠 */
-  --color-accent-soft: rgba(4, 120, 87, 0.1);
-  --color-danger: #d70015;
-  --color-hairline: rgba(15, 23, 42, 0.07);
+  --color-surface-subtle: #f3f5f8;
+  --color-stage-dark: #050608;
+  --color-text: #0b0e14;
+  --color-text-muted: #525b6a; /* 在 #F8F9FB 与 #FFFFFF 上对比度 ≥ 6.4:1 */
+  --color-text-subtle: #7b8494;
+  --color-accent-ice: #7dd3fc;
+  --color-accent: #2563eb; /* 唯一主强调焦点：钴蓝 #2563EB */
+  --color-accent-soft: rgba(37, 99, 235, 0.08);
+  --color-danger: #dc2626; /* 仅限真实高危告警与错误态，严禁作日常装饰 */
+  --color-hairline: rgba(11, 14, 20, 0.08);
+  --color-hairline-strong: rgba(11, 14, 20, 0.14);
 
-  /* ---------- 设计令牌：字号（页面主标题与品牌字标除外，正文只用三档） ---------- */
+  /* ---------- 设计令牌：字号（正文严格控制三档） ---------- */
   --text-heading: 1.125rem; /* 区块标题 18px */
   --text-body: 0.875rem; /* 正文 14px */
   --text-sm: 0.8125rem; /* 辅助说明 13px */
-  --text-dense: 0.75rem; /* 仅用于高密度表格与数据胶囊 12px */
+  --text-dense: 0.75rem; /* 仅用于高密度表格与等宽刻度 12px */
 
-  /* ---------- 设计令牌：动效 ---------- */
+  /* ---------- 设计令牌：物理阻尼动效 ---------- */
   --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --dur-fast: 160ms;
   --dur-base: 220ms;
 
-  /* ---------- 液态玻璃材质 ---------- */
-  --glass-border: rgba(255, 255, 255, 0.72);
-  --glass-highlight: rgba(255, 255, 255, 0.94);
-  --glass-shadow: 0 1px 1px rgba(15, 23, 42, 0.03), 0 12px 32px -12px rgba(15, 23, 42, 0.1);
-  --glass-shadow-hover: 0 1px 1px rgba(15, 23, 42, 0.04), 0 22px 48px -16px rgba(15, 23, 42, 0.16);
+  /* ---------- 定稿双层物理阴影（中性环境影 + 极淡冷色焦散透射影） ---------- */
+  --optical-border: rgba(11, 14, 20, 0.075);
+  --optical-highlight: rgba(255, 255, 255, 0.96);
+  --optical-shadow:
+    0 10px 26px -10px rgba(11, 14, 20, 0.07),
+    0 18px 36px -18px rgba(37, 99, 235, 0.065),
+    0 1px 2px rgba(11, 14, 20, 0.04);
+  --optical-shadow-hover:
+    0 14px 32px -10px rgba(11, 14, 20, 0.095),
+    0 22px 44px -16px rgba(37, 99, 235, 0.11),
+    0 2px 4px rgba(11, 14, 20, 0.05);
 }
 
 @layer base {
@@ -43,7 +53,7 @@
   }
 
   body {
-    @apply bg-[#F2F5F8] text-[#1D1D1F] font-sans selection:bg-emerald-500/20 selection:text-emerald-900 min-h-screen overflow-x-hidden;
+    @apply bg-[#F8F9FB] text-[#0B0E14] font-sans selection:bg-[#2563EB]/15 selection:text-[#0B0E14] min-h-screen overflow-x-hidden;
     font-size: var(--text-body);
     line-height: 1.6;
     font-variant-numeric: tabular-nums;
@@ -72,26 +82,25 @@
 
 @layer components {
   /* =========================================================
-   * Apple Liquid Glass · 苹果液态玻璃卡片体系
-   * 多层镜面高光边缘 + 柔和弥散层叠阴影 + 动态指针追光斑
+   * 定稿（Dinggao）BK7 高透光学实体面板
+   * 零 backdrop-filter 糊塑料滤镜；采用 BK7 冷白微体色 + 清脆上缘高光 + 双层焦散物理阴影
    * ========================================================= */
   .apple-glass {
     position: relative;
     background: linear-gradient(
-      145deg,
-      rgba(255, 255, 255, 0.82) 0%,
-      rgba(255, 255, 255, 0.56) 100%
+      165deg,
+      rgba(255, 255, 255, 0.985) 0%,
+      rgba(248, 250, 253, 0.965) 100%
     );
-    backdrop-filter: saturate(180%) blur(22px);
-    -webkit-backdrop-filter: saturate(180%) blur(22px);
-    border-radius: 26px;
+    border-radius: 22px;
     box-shadow:
-      inset 0 1.5px 0.5px var(--glass-highlight),
-      inset 0 0 0 1px var(--glass-border),
-      var(--glass-shadow);
+      inset 0 1.5px 0 var(--optical-highlight),
+      inset 0 -1px 0 rgba(125, 211, 252, 0.16),
+      inset 0 0 0 1px var(--optical-border),
+      var(--optical-shadow);
     transition:
-      box-shadow 0.45s var(--ease-spring),
-      background-color 0.45s var(--ease-spring);
+      box-shadow 0.36s var(--ease-spring),
+      border-color 0.24s ease;
   }
 
   .apple-glass::before {
@@ -101,195 +110,179 @@
     border-radius: inherit;
     pointer-events: none;
     background: radial-gradient(
-      460px circle at var(--mx, 50%) var(--my, -20%),
-      rgba(255, 255, 255, 0.65),
-      transparent 55%
+      380px circle at var(--mx, 50%) var(--my, -20%),
+      rgba(125, 211, 252, 0.12),
+      transparent 58%
     );
     opacity: var(--glare-opacity, 0);
-    transition: opacity 0.35s ease;
+    transition: opacity 0.3s ease;
     z-index: 1;
   }
 
   .apple-glass:hover {
     box-shadow:
-      inset 0 1.5px 1px #ffffff,
-      inset 0 0 0 1px rgba(255, 255, 255, 0.88),
-      var(--glass-shadow-hover);
+      inset 0 1.5px 0 #ffffff,
+      inset 0 -1px 0 rgba(37, 99, 235, 0.18),
+      inset 0 0 0 1px rgba(11, 14, 20, 0.1),
+      var(--optical-shadow-hover);
   }
 
-  /* 高频长列表专用轻量光学玻璃：零 backdrop-filter，保证 100+ 卡片 120fps 满帧滚动 */
+  /* 高频长列表专用轻量光学卡片：零滤镜 + 双层微冷影，保证 100+ 卡片满帧滚动 */
   .apple-glass-lite {
     position: relative;
     background: linear-gradient(
-      150deg,
-      rgba(255, 255, 255, 0.96) 0%,
-      rgba(246, 250, 253, 0.92) 100%
+      165deg,
+      #ffffff 0%,
+      #f8f9fb 100%
     );
-    border-radius: 24px;
+    border-radius: 20px;
     box-shadow:
-      inset 0 1.5px 0 #ffffff,
-      inset 0 0 0 1px rgba(226, 232, 240, 0.85),
-      0 14px 34px -10px rgba(15, 23, 42, 0.06),
-      0 2px 8px -2px rgba(15, 23, 42, 0.03);
+      inset 0 1px 0 #ffffff,
+      inset 0 0 0 1px rgba(11, 14, 20, 0.075),
+      0 8px 22px -10px rgba(11, 14, 20, 0.06),
+      0 14px 28px -16px rgba(37, 99, 235, 0.05);
     transition:
-      transform 0.4s var(--ease-spring),
-      box-shadow 0.4s var(--ease-spring);
+      transform 0.32s var(--ease-spring),
+      box-shadow 0.32s var(--ease-spring);
   }
 
   .apple-glass-lite:hover {
-    transform: translateY(-4px) scale(1.008);
+    transform: translateY(-2.5px);
     box-shadow:
-      inset 0 1.5px 0 #ffffff,
-      inset 0 0 0 1px rgba(16, 185, 129, 0.35),
-      0 24px 48px -12px rgba(15, 23, 42, 0.1),
-      0 6px 16px -4px rgba(16, 185, 129, 0.08);
+      inset 0 1px 0 #ffffff,
+      inset 0 -1px 0 rgba(125, 211, 252, 0.35),
+      inset 0 0 0 1px rgba(37, 99, 235, 0.28),
+      0 16px 34px -12px rgba(11, 14, 20, 0.09),
+      0 20px 38px -16px rgba(37, 99, 235, 0.11);
   }
 
-  /* 深空黑曜石液态玻璃舱（3D 舞台 / 空间监视器 / 推理黑匣子） */
+  /* 定稿纯深黑精密舞台舱（#050608：3D 舞台 / 实时监视器 / 推理轨迹舱） */
   .apple-glass-dark {
     position: relative;
     background: linear-gradient(
-      155deg,
-      rgba(17, 24, 34, 0.88) 0%,
-      rgba(8, 12, 18, 0.94) 100%
+      168deg,
+      #0a0d13 0%,
+      #050608 100%
     );
-    border-radius: 28px;
+    border-radius: 24px;
     box-shadow:
-      inset 0 1px 0.5px rgba(255, 255, 255, 0.22),
+      inset 0 1px 0 rgba(255, 255, 255, 0.12),
+      inset 0 -1px 0 rgba(125, 211, 252, 0.12),
       inset 0 0 0 1px rgba(255, 255, 255, 0.08),
-      0 30px 70px -16px rgba(7, 11, 16, 0.45);
-    color: #f5f7fa;
+      0 22px 48px -16px rgba(5, 6, 8, 0.5),
+      0 28px 56px -24px rgba(37, 99, 235, 0.14);
+    color: #f4f6fa;
   }
 
-  /* 苹果灵动胶囊（仅用于可交互控件与真实状态） */
+  /* 精密光学胶囊控件（仅用于真实交互按钮） */
   .apple-pill {
-    @apply inline-flex items-center gap-2 rounded-full px-4 py-2 font-semibold text-[#1D1D1F];
+    @apply inline-flex items-center gap-2 rounded-full px-4 py-2 font-semibold text-[#0B0E14] whitespace-nowrap;
     font-size: var(--text-sm);
     line-height: 1.25;
-    background: linear-gradient(
-      180deg,
-      rgba(255, 255, 255, 0.94) 0%,
-      rgba(248, 250, 252, 0.82) 100%
-    );
+    background: #ffffff;
     box-shadow:
       inset 0 1px 0 #ffffff,
       inset 0 0 0 1px var(--color-hairline),
-      0 2px 8px -2px rgba(15, 23, 42, 0.06);
+      0 2px 8px -2px rgba(11, 14, 20, 0.05);
     transition:
       transform var(--dur-base) var(--ease-spring),
       box-shadow var(--dur-base) var(--ease-spring),
-      background-color var(--dur-fast) ease-out,
       color var(--dur-fast) ease-out;
   }
 
   button.apple-pill:hover:not(:disabled),
   a.apple-pill:hover {
     transform: translateY(-1px);
+    color: var(--color-accent);
     box-shadow:
       inset 0 1px 0 #ffffff,
-      inset 0 0 0 1px rgba(15, 23, 42, 0.12),
-      0 8px 20px -6px rgba(15, 23, 42, 0.12);
+      inset 0 0 0 1px rgba(37, 99, 235, 0.32),
+      0 8px 18px -6px rgba(11, 14, 20, 0.08),
+      0 10px 20px -10px rgba(37, 99, 235, 0.14);
   }
 
   button.apple-pill:active:not(:disabled) {
-    transform: scale(0.97);
+    transform: scale(0.975);
   }
 
-  /* 高对比度警示红胶囊按钮（避免与 .apple-pill 白色 linear-gradient 背景图冲突） */
+  /* 克制高危操作胶囊按钮（仅限管理员批量删除告警等破坏性确认操作） */
   .apple-pill-danger {
-    @apply inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-bold text-white;
-    background: linear-gradient(180deg, #FF453A 0%, #D70015 100%);
+    @apply inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold text-white whitespace-nowrap;
+    background: #dc2626;
     box-shadow:
-      inset 0 1px 0.5px rgba(255, 255, 255, 0.35),
-      0 6px 16px -3px rgba(255, 59, 48, 0.38);
+      inset 0 1px 0 rgba(255, 255, 255, 0.25),
+      0 6px 16px -4px rgba(220, 38, 38, 0.28);
     transition:
       transform var(--dur-base) var(--ease-spring),
-      box-shadow var(--dur-base) var(--ease-spring);
+      box-shadow var(--dur-base) var(--ease-spring),
+      background-color var(--dur-fast) ease-out;
   }
 
   .apple-pill-danger:hover:not(:disabled) {
     transform: translateY(-1px);
-    box-shadow:
-      inset 0 1px 0.5px rgba(255, 255, 255, 0.45),
-      0 10px 22px -4px rgba(255, 59, 48, 0.48);
+    background: #b91c1c;
   }
 
-  /* 苹果主行动黑曜石胶囊按钮 */
+  /* 定稿主行动实体按钮（深墨主调 + 底部极细冰蓝光学折射焦点线） */
   .apple-btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-semibold text-white;
-    background: linear-gradient(180deg, #2C2C2E 0%, #141416 100%);
+    @apply inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-semibold text-white whitespace-nowrap;
+    background: #0b0e14;
     box-shadow:
-      inset 0 1px 0.5px rgba(255, 255, 255, 0.28),
-      0 10px 24px -6px rgba(0, 0, 0, 0.32),
-      0 2px 6px rgba(0, 0, 0, 0.14);
+      inset 0 1px 0 rgba(255, 255, 255, 0.22),
+      inset 0 -1px 0 rgba(125, 211, 252, 0.38),
+      0 10px 22px -6px rgba(11, 14, 20, 0.26),
+      0 14px 26px -12px rgba(37, 99, 235, 0.18);
     transition:
-      transform 0.32s var(--ease-spring),
-      box-shadow 0.32s var(--ease-spring),
+      transform 0.28s var(--ease-spring),
+      box-shadow 0.28s var(--ease-spring),
+      background-color 0.2s ease,
       opacity 0.2s ease;
   }
 
   .apple-btn-primary:hover:not(:disabled) {
-    transform: translateY(-1.5px) scale(1.015);
+    transform: translateY(-1px);
+    background: #141923;
     box-shadow:
-      inset 0 1px 0.5px rgba(255, 255, 255, 0.38),
-      0 16px 32px -6px rgba(0, 0, 0, 0.38),
-      0 4px 10px rgba(0, 0, 0, 0.16);
+      inset 0 1px 0 rgba(255, 255, 255, 0.28),
+      inset 0 -1px 0 rgba(125, 211, 252, 0.62),
+      0 14px 28px -6px rgba(11, 14, 20, 0.32),
+      0 18px 32px -10px rgba(37, 99, 235, 0.25);
   }
 
   .apple-btn-primary:active:not(:disabled) {
     transform: scale(0.975);
   }
 
-  /* 翡翠生命绿胶囊主按钮 */
+  /* 统一旧翡翠按钮类至唯一钴蓝焦点主按钮，严守色彩单焦点纪律 */
   .apple-btn-emerald {
-    @apply inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-semibold text-white;
-    background: linear-gradient(180deg, #10B981 0%, #059669 100%);
+    @apply inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-semibold text-white whitespace-nowrap;
+    background: #2563eb;
     box-shadow:
-      inset 0 1px 0.5px rgba(255, 255, 255, 0.42),
-      0 12px 28px -6px rgba(5, 150, 105, 0.4),
-      0 2px 6px rgba(5, 150, 105, 0.2);
+      inset 0 1px 0 rgba(125, 211, 252, 0.5),
+      0 10px 22px -6px rgba(37, 99, 235, 0.32);
     transition:
-      transform 0.32s var(--ease-spring),
-      box-shadow 0.32s var(--ease-spring);
+      transform 0.28s var(--ease-spring),
+      box-shadow 0.28s var(--ease-spring),
+      background-color 0.2s ease;
   }
 
   .apple-btn-emerald:hover:not(:disabled) {
-    transform: translateY(-1.5px) scale(1.015);
-    box-shadow:
-      inset 0 1px 0.5px rgba(255, 255, 255, 0.55),
-      0 18px 36px -6px rgba(5, 150, 105, 0.48);
+    transform: translateY(-1px);
+    background: #1d4ed8;
   }
 
-  /* Apple Intelligence 虹彩呼吸边框 */
-  .apple-intelligence-ring {
+  /* 定稿单焦点微光学棱边（彻底取代原彩虹呼吸边框，零霓虹外发光） */
+  .dinggao-focus-ring {
     position: relative;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.9),
+      inset 0 -1px 0 rgba(125, 211, 252, 0.42),
+      inset 0 0 0 1px rgba(37, 99, 235, 0.18),
+      0 10px 26px -10px rgba(11, 14, 20, 0.08),
+      0 16px 32px -16px rgba(37, 99, 235, 0.12);
   }
 
-  .apple-intelligence-ring::after {
-    content: "";
-    position: absolute;
-    inset: -1.5px;
-    border-radius: inherit;
-    padding: 1.5px;
-    background: linear-gradient(
-      125deg,
-      rgba(52, 211, 153, 0.75),
-      rgba(50, 173, 230, 0.75),
-      rgba(129, 140, 248, 0.65),
-      rgba(255, 159, 10, 0.65),
-      rgba(52, 211, 153, 0.75)
-    );
-    background-size: 260% 260%;
-    animation: aiShimmer 7s ease infinite;
-    -webkit-mask:
-      linear-gradient(#fff 0 0) content-box,
-      linear-gradient(#fff 0 0);
-    -webkit-mask-composite: xor;
-    mask-composite: exclude;
-    pointer-events: none;
-  }
-
-  /* 建筑感展示排版（中英混排：收紧字距，行高留给中文字面） */
+  /* 建筑感展示排版 */
   .awwwards-display {
     font-family: theme("fontFamily.headline");
     letter-spacing: -0.035em;
@@ -298,23 +291,39 @@
     font-feature-settings: "ss01", "cv11";
   }
 
-  /* 页面标题区：标题直接起笔，下方一行弱化说明，不再使用英文眉标 */
+  /* 等宽防晃读数（所有高频/核心数值统一使用） */
+  .mono-readout {
+    font-family: theme("fontFamily.mono");
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+  }
+
+  /* 动态背景上的文字兜底径向光晕（遵循定稿第 2 条硬约束） */
+  .text-halo-light {
+    background: radial-gradient(closest-side, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0) 100%);
+  }
+
+  .text-halo-dark {
+    background: radial-gradient(closest-side, rgba(5, 6, 8, 0.88) 0%, rgba(5, 6, 8, 0) 100%);
+  }
+
+  /* 页面标题区 */
   .page-header {
     @apply flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between;
   }
 
   .page-title {
     font-family: theme("fontFamily.headline");
-    font-size: clamp(1.75rem, 1.2rem + 1.6vw, 2.5rem);
+    font-size: clamp(1.65rem, 1.2rem + 1.45vw, 2.35rem);
     font-weight: 700;
-    letter-spacing: -0.035em;
-    line-height: 1.1;
+    letter-spacing: -0.03em;
+    line-height: 1.12;
     color: var(--color-text);
   }
 
   .page-subtitle {
-    margin-top: 0.5rem;
-    max-width: 60ch;
+    margin-top: 0.45rem;
+    max-width: 62ch;
     font-size: var(--text-body);
     line-height: 1.55;
     color: var(--color-text-muted);
@@ -334,15 +343,15 @@
     color: var(--color-text-muted);
   }
 
-  /* 连接式分段切换控件（替代成组独立按钮） */
+  /* 连接式精密分段切换控件 */
   .segmented {
     @apply inline-flex items-center rounded-full p-1;
-    background: rgba(15, 23, 42, 0.05);
-    box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.04);
+    background: rgba(11, 14, 20, 0.045);
+    box-shadow: inset 0 0 0 1px rgba(11, 14, 20, 0.06);
   }
 
   .segmented > button {
-    @apply inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 font-semibold text-[#5F6368];
+    @apply inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 font-semibold text-[#525B6A] whitespace-nowrap flex-shrink-0;
     font-size: var(--text-sm);
     transition:
       background-color var(--dur-fast) ease-out,
@@ -356,33 +365,13 @@
 
   .segmented > button[aria-pressed="true"],
   .segmented > button.is-active {
-    @apply bg-white text-[#1D1D1F];
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08), 0 4px 10px -4px rgba(15, 23, 42, 0.12);
+    @apply bg-white text-[#0B0E14];
+    box-shadow:
+      0 1px 2px rgba(11, 14, 20, 0.08),
+      0 4px 10px -4px rgba(37, 99, 235, 0.14),
+      inset 0 -1px 0 rgba(125, 211, 252, 0.45);
   }
 
-  .awwwards-watermark {
-    font-family: "SF Pro Display", "Inter", sans-serif;
-    font-weight: 900;
-    letter-spacing: -0.05em;
-    line-height: 0.88;
-    color: transparent;
-    -webkit-text-stroke: 1.25px rgba(15, 23, 42, 0.08);
-    user-select: none;
-    pointer-events: none;
-  }
-
-  .awwwards-watermark-dark {
-    font-family: "SF Pro Display", "Inter", sans-serif;
-    font-weight: 900;
-    letter-spacing: -0.05em;
-    line-height: 0.88;
-    color: transparent;
-    -webkit-text-stroke: 1.25px rgba(255, 255, 255, 0.11);
-    user-select: none;
-    pointer-events: none;
-  }
-
-  /* 兼容保留：句式大小写、正文字体，不再使用全大写等宽眉标 */
   .awwwards-label {
     font-size: var(--text-sm);
     font-weight: 600;
@@ -406,42 +395,31 @@
     contain-intrinsic-size: auto 60px;
   }
 
+  /* 单焦点冰蓝/钴蓝柔和呼吸指示点（替代刺眼绿霓虹扩散） */
   .pulse-indicator {
-    box-shadow: 0 0 0 0 rgba(52, 199, 89, 0.55);
-    animation: statusPulse 2.2s infinite;
+    box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.42);
+    animation: statusPulse 2.8s infinite;
   }
 
   @keyframes statusPulse {
     0% {
-      transform: scale(0.95);
-      box-shadow: 0 0 0 0 rgba(52, 199, 89, 0.7);
+      transform: scale(0.96);
+      box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.45);
     }
     70% {
       transform: scale(1);
-      box-shadow: 0 0 0 7px rgba(52, 199, 89, 0);
+      box-shadow: 0 0 0 6px rgba(125, 211, 252, 0);
     }
     100% {
-      transform: scale(0.95);
-      box-shadow: 0 0 0 0 rgba(52, 199, 89, 0);
-    }
-  }
-
-  @keyframes aiShimmer {
-    0% {
-      background-position: 0% 50%;
-    }
-    50% {
-      background-position: 100% 50%;
-    }
-    100% {
-      background-position: 0% 50%;
+      transform: scale(0.96);
+      box-shadow: 0 0 0 0 rgba(125, 211, 252, 0);
     }
   }
 
   .chart-line {
     stroke-dasharray: 1000;
     stroke-dashoffset: 1000;
-    animation: dashDraw 2.2s var(--ease-expo) forwards;
+    animation: dashDraw 2s var(--ease-expo) forwards;
   }
 
   @keyframes dashDraw {
@@ -460,12 +438,12 @@
   }
 
   .custom-scrollbar::-webkit-scrollbar-thumb {
-    background: rgba(15, 23, 42, 0.14);
+    background: rgba(11, 14, 20, 0.14);
     border-radius: 9999px;
   }
 
   .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-    background: rgba(15, 23, 42, 0.28);
+    background: rgba(11, 14, 20, 0.28);
   }
 
   .custom-scrollbar-dark::-webkit-scrollbar {
@@ -478,7 +456,7 @@
   }
 
   .custom-scrollbar-dark::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.2);
+    background: rgba(255, 255, 255, 0.22);
     border-radius: 9999px;
   }
 
@@ -492,7 +470,7 @@
   }
 }
 
-/* 尊重系统“减少动态效果”设置：保留状态变化，去掉位移、循环与滚动动画 */
+/* 尊重系统“减少动态效果”设置 */
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -511,21 +489,24 @@
   }
 }
 
-/* 去除 @tailwindcss/typography 默认给行内 code 添加的裸反引号伪元素，升级为精致微胶囊 */
+/* 行内 code 精致等宽微胶囊 */
 .prose :where(code):not(:where([class~="not-prose"], [class~="not-prose"] *))::before,
 .prose :where(code):not(:where([class~="not-prose"], [class~="not-prose"] *))::after {
   content: none !important;
 }
 
 .prose :where(code):not(:where(pre code, [class~="not-prose"], [class~="not-prose"] *)) {
+  font-family: theme("fontFamily.mono");
   padding: 0.12rem 0.42rem;
-  border-radius: 0.42rem;
-  background-color: rgba(15, 23, 42, 0.065);
-  font-weight: 600;
+  border-radius: 0.375rem;
+  background-color: rgba(11, 14, 20, 0.055);
+  color: #0b0e14;
+  font-weight: 500;
   font-size: 0.84em;
 }
 
 .prose-invert :where(code):not(:where(pre code, [class~="not-prose"], [class~="not-prose"] *)) {
-  background-color: rgba(255, 255, 255, 0.18);
+  font-family: theme("fontFamily.mono");
+  background-color: rgba(255, 255, 255, 0.14);
   color: #ffffff;
 }

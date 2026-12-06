@@ -23,7 +23,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="relative font-sans antialiased text-[#1D1D1F] min-h-screen selection:bg-emerald-500/20">
+  <div class="relative font-sans antialiased text-[#0B0E14] min-h-screen selection:bg-[#2563EB]/15">
     <!-- 全站持久母题：动态散景流体光球场 + 语义化阻尼光标 -->
     <LiquidBackdrop />
 

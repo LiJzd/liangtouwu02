@@ -1,16 +1,16 @@
 import type { Directive } from 'vue';
 
 /**
- * 物理阻尼弹簧求解器（源自 immersive-motion-web 六维时间系统）
+ * 定稿（Dinggao）二阶欠阻尼物理弹簧求解器（帧率无关 dt 积分）
  */
-class DampedSpring {
+export class DampedSpring {
   value: number;
   target: number;
   velocity = 0;
   stiffness: number;
   damping: number;
 
-  constructor(initial = 0, stiffness = 175, damping = 22) {
+  constructor(initial = 0, stiffness = 210, damping = 24.5) {
     this.value = initial;
     this.target = initial;
     this.stiffness = stiffness;
@@ -18,44 +18,51 @@ class DampedSpring {
   }
 
   step(dt: number): number {
-    const safeDt = Math.min(0.05, Math.max(0.001, dt));
-    const force = -this.stiffness * (this.value - this.target);
-    const damp = -this.damping * this.velocity;
-    this.velocity += (force + damp) * safeDt;
+    const safeDt = Math.min(0.033, Math.max(0.001, dt));
+    const acc = (this.target - this.value) * this.stiffness - this.velocity * this.damping;
+    this.velocity += acc * safeDt;
     this.value += this.velocity * safeDt;
     return this.value;
   }
 
   isSettled(): boolean {
     return (
-      Math.abs(this.value - this.target) < 0.0015 &&
-      Math.abs(this.velocity) < 0.0015
+      Math.abs(this.value - this.target) < 0.0012 &&
+      Math.abs(this.velocity) < 0.0012
     );
   }
 }
 
-function shouldSkipMotion(): boolean {
+/**
+ * 帧率无关指数阻尼插值：alpha = 1 - Math.exp(-lambda * dt)
+ */
+export function expDamp(current: number, target: number, lambda: number, dt: number): number {
+  const safeDt = Math.min(0.033, Math.max(0.001, dt));
+  const alpha = 1 - Math.exp(-lambda * safeDt);
+  return current + (target - current) * alpha;
+}
+
+export function shouldSkipMotion(): boolean {
   if (typeof window === 'undefined' || typeof navigator === 'undefined') return true;
   if (/jsdom/i.test(navigator.userAgent || '')) return true;
   if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return true;
-  if (window.innerWidth < 820) return true;
   return false;
 }
 
 /**
  * v-spring-tilt 指令：
- * 为苹果液态玻璃卡片赋予 3D 物理弹簧透视微倾 + 表面镜面高光追光（--mx / --my）
+ * 为定稿 BK7 光学面板赋予克制的二阶欠阻尼视差微倾 + 冷光折射追光斑（--mx / --my）
  */
 export const springTiltDirective: Directive<HTMLElement, { maxTilt?: number; lift?: number } | undefined> = {
   mounted(el, binding) {
-    if (shouldSkipMotion()) return;
+    if (shouldSkipMotion() || window.innerWidth < 820) return;
 
-    const maxTilt = binding.value?.maxTilt ?? 4.8;
-    const lift = binding.value?.lift ?? 5;
+    const maxTilt = binding.value?.maxTilt ?? 2.6;
+    const lift = binding.value?.lift ?? 2.5;
 
-    const sx = new DampedSpring(0, 180, 22);
-    const sy = new DampedSpring(0, 180, 22);
-    const sz = new DampedSpring(0, 200, 24);
+    const sx = new DampedSpring(0, 210, 24.5);
+    const sy = new DampedSpring(0, 210, 24.5);
+    const sz = new DampedSpring(0, 220, 26.0);
 
     let rafId: number | null = null;
     let lastTime = performance.now();
@@ -68,7 +75,7 @@ export const springTiltDirective: Directive<HTMLElement, { maxTilt?: number; lif
       const ny = sy.step(dt);
       const nz = sz.step(dt);
 
-      el.style.transform = `perspective(1100px) rotateY(${(nx * maxTilt).toFixed(2)}deg) rotateX(${(-ny * maxTilt).toFixed(2)}deg) translate3d(${(nx * 3.5).toFixed(1)}px, ${(ny * 3.5 - nz * lift).toFixed(1)}px, 0)`;
+      el.style.transform = `perspective(1200px) rotateY(${(nx * maxTilt).toFixed(2)}deg) rotateX(${(-ny * maxTilt).toFixed(2)}deg) translate3d(${(nx * 2.0).toFixed(1)}px, ${(ny * 2.0 - nz * lift).toFixed(1)}px, 0)`;
 
       if (!sx.isSettled() || !sy.isSettled() || !sz.isSettled()) {
         rafId = requestAnimationFrame(loop);
@@ -126,27 +133,57 @@ export const springTiltDirective: Directive<HTMLElement, { maxTilt?: number; lif
 
 /**
  * v-magnetic 指令：
- * 磁吸胶囊按钮手感（指针靠近时轻微牵引，离开后丝滑弹回）
+ * 二阶欠阻尼弹簧磁吸按钮手感（帧率无关 dt 积分，松开后克制轻回弹）
  */
 export const magneticDirective: Directive<HTMLElement, number | undefined> = {
   mounted(el, binding) {
-    if (shouldSkipMotion()) return;
-    const strength = binding.value ?? 8;
+    if (shouldSkipMotion() || window.innerWidth < 820) return;
+    const strength = binding.value ?? 5;
+    const spX = new DampedSpring(0, 230, 23.5);
+    const spY = new DampedSpring(0, 230, 23.5);
+    let rafId: number | null = null;
+    let lastTime = performance.now();
+
+    const tick = (now: number) => {
+      const dt = (now - lastTime) / 1000;
+      lastTime = now;
+      const x = spX.step(dt);
+      const y = spY.step(dt);
+      el.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0)`;
+      if (!spX.isSettled() || !spY.isSettled()) {
+        rafId = requestAnimationFrame(tick);
+      } else {
+        rafId = null;
+        if (spX.target === 0 && spY.target === 0) {
+          el.style.transform = '';
+        }
+      }
+    };
+
+    const ensureTick = () => {
+      if (rafId === null) {
+        lastTime = performance.now();
+        rafId = requestAnimationFrame(tick);
+      }
+    };
 
     const onMove = (e: PointerEvent) => {
       const r = el.getBoundingClientRect();
-      const dx = ((e.clientX - r.left) / Math.max(1, r.width) - 0.5) * strength;
-      const dy = ((e.clientY - r.top) / Math.max(1, r.height) - 0.5) * (strength * 0.65);
-      el.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
+      spX.target = ((e.clientX - r.left) / Math.max(1, r.width) - 0.5) * strength;
+      spY.target = ((e.clientY - r.top) / Math.max(1, r.height) - 0.5) * (strength * 0.65);
+      ensureTick();
     };
 
     const onLeave = () => {
-      el.style.transform = '';
+      spX.target = 0;
+      spY.target = 0;
+      ensureTick();
     };
 
     el.addEventListener('pointermove', onMove, { passive: true });
     el.addEventListener('pointerleave', onLeave, { passive: true });
     (el as any).__magCleanup = () => {
+      if (rafId !== null) cancelAnimationFrame(rafId);
       el.removeEventListener('pointermove', onMove);
       el.removeEventListener('pointerleave', onLeave);
     };
