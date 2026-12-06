@@ -1,8 +1,8 @@
 # 🤝 交接文档 (HANDOFF.md)
 
-## 📌 当前状态（2026-12-06 全站 UI 定稿化升级 · `dinggao-motion-ui` 光学与机械阻尼标准落地）
-- **当前分支**: `master`（本地提交已完成，按安全规则未经用户允许未推送远程仓库）
-- **线上正式访问地址**: `https://39.107.204.200/liangtouwu/`（待用户确认后可推送触发 CD 发布）
+## 📌 当前状态（2026-12-06 全站 UI 定稿化升级 · `dinggao-motion-ui` 落地并经 CI/CD 自动上线）
+- **当前分支**: `master`（提交 `ccb78e9` 已推送至 GitHub `LiJzd/liangtouwu02`）
+- **线上正式访问地址**: `https://39.107.204.200/liangtouwu/`（已通过 GitHub Actions CD 原子同步上线并通过健康探活）
 - **本地可交互预览地址**: `http://127.0.0.1:5173`（Java H2 测试服务 `:18081` + Python AI 服务 `:18002`）
 - **本轮目标**:
   1. 严格遵循 `dinggao-motion-ui`（定稿）6 条设计硬约束重构全站前端 UI，根除彩色散景流体球、彩虹呼吸环、多巴胺混色胶囊与廉价 CSS `backdrop-filter` 磨砂塑料感；
@@ -40,12 +40,15 @@
 - **静态扫描**：`frontend/src` 下实际生效的 `backdrop-filter`、`backdrop-blur`、`apple-intelligence-ring` 数量为 **0**；
 - **前端类型与单测构建**：`npx tsc --noEmit` **0 错误**；`npm test` **8 套件 61/61 全绿**（含新增 [`DinggaoMotion.spec.ts`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/frontend/src/components/DinggaoMotion.spec.ts) 及全部既有认证/路由/弹窗契约测试）；`npm run build` **0 错误通过**；
 - **两轮真实浏览器多视口验收（`1440×900` / `680×860` / `390×760`）**：
-  - 全链路对接真实本地 Java H2 后端与 Python AI 服务，登录及 8 大业务路由 **0 控制台错误、0 WebGL 着色器编译警告、0 HTTP 4xx/5xx 失败请求、三档视口 0 横向溢出**。
+  - 全链路对接真实本地 Java H2 后端与 Python AI 服务，登录及 8 大业务路由 **0 控制台错误、0 WebGL 着色器编译警告、0 HTTP 4xx/5xx 失败请求、三档视口 0 横向溢出**；
+- **GitHub Actions 云端 CI/CD 验证**：
+  - `CI Quality Gate`（Run `47659378305`）：4/4 子任务（AI Service / Backend / Frontend / Summary）全绿通过；
+  - `CD Production Deploy`（Run `47659378333`）：3/3 子任务（Check Secrets / Build Release Artifacts / SSH Deploy & Health Check）全绿通过。
 
 ---
 
 ## ⚠️ 已知问题 / 给下一个 Agent 的提醒
-1. **远端推送与生产发布**：本轮定稿 UI 改动已完成本地 Git 提交，待用户明确同意后再执行 `git push` 触发 GitHub Actions CD 同步至 `https://39.107.204.200/liangtouwu/`。
+1. **线上环境已同步**：本轮定稿 UI（`ccb78e9`）已通过 GitHub Actions 自动部署至 `https://39.107.204.200/liangtouwu/` 并通过探活校验。
 2. **本地开发端口避让**：当前开发机 `8080`/`8081` 被外部无关进程占用，本地联调建议使用空闲端口（如 Java `--server.port=18081 --spring.kafka.admin.auto-create=false --spring.kafka.listener.auto-startup=false`、Python AI `--port 18002`、Vite `VITE_JAVA_API_TARGET=http://127.0.0.1:18081 VITE_AI_API_TARGET=http://127.0.0.1:18002`）。
 3. **生产口令与 LLM 密钥**：服务器测试初始化账号（`admin`/`user`）正式对外开放前请更新为强生产口令；切勿提交任何密钥到仓库。
 4. **定稿视觉红线**：后续迭代前端页面时，严禁重新引入紫蓝渐变、彩色散景球、彩虹流光环或 `backdrop-filter: blur()` 糊毛玻璃，保持黑白双舞台与唯一冰蓝/钴蓝焦点。
