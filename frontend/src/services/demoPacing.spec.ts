@@ -19,7 +19,7 @@ describe('demoPacing utilities', () => {
     const sentenceDelay = computePacedDelayMs('。', { stallChance: 0, rand: fixedHalf });
     const newlineDelay = computePacedDelayMs('\n', { stallChance: 0, rand: fixedHalf });
 
-    expect(plainDelay).toBe(47);
+    expect(plainDelay).toBe(32);
     expect(commaDelay).toBeGreaterThan(plainDelay);
     expect(sentenceDelay).toBeGreaterThan(commaDelay);
     expect(newlineDelay).toBeGreaterThan(sentenceDelay);
@@ -30,8 +30,8 @@ describe('demoPacing utilities', () => {
     const noStall = computePacedDelayMs('字', { stallChance: 0, rand: fixedZero });
     const withStall = computePacedDelayMs('字', { stallChance: 1, rand: fixedZero });
 
-    expect(noStall).toBe(32);
-    expect(withStall).toBe(32 + 140);
+    expect(noStall).toBe(22);
+    expect(withStall).toBe(22 + 110);
     expect(randomBetween(100, 200, () => 0.25)).toBe(125);
   });
 });

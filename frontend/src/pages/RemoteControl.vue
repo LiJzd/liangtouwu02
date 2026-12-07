@@ -32,7 +32,6 @@ const STORAGE_KEY = 'liangtouwu_remote_control_state_v4';
 
 const feedingStatus = ref({
   active: false,
-  nextTime: '12:00',
   progress: 0,
   amount: 2.5,
   history: [
@@ -41,11 +40,19 @@ const feedingStatus = ref({
   ],
 });
 
+const nextFeedingTime = computed(() => {
+  const hour = new Date().getHours();
+  if (hour < 6) return '06:00';
+  if (hour < 12) return '12:00';
+  if (hour < 18) return '18:00';
+  return '次日 06:00';
+});
+
 const wateringStatus = ref({
   active: true,
   pressure: 0.35,
-  dailyUsage: 42.8,
-  flowRate: 1.2,
+  dailyUsage: 0.78,
+  flowRate: 1.8,
 });
 
 const effectiveWaterPressure = computed(() =>
@@ -405,7 +412,7 @@ onUnmounted(() => {
                   <Clock class="w-3.5 h-3.5" /> 下次自动投喂
                 </span>
                 <p class="font-mono text-2xl font-semibold text-[#0B0E14] mt-1 tabular-nums">
-                  {{ feedingStatus.nextTime }}
+                  {{ nextFeedingTime }}
                 </p>
               </div>
               <div class="rounded-2xl bg-[#F8F9FB] p-4 border border-black/[0.05]">

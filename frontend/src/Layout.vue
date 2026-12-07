@@ -120,7 +120,7 @@ onBeforeUnmount(() => {
     <!-- 顶部定稿光学悬浮导航舱（/anatomy 全息剧场使用其自带的五点式等宽顶栏） -->
     <header
       v-if="!currentPath.startsWith('/anatomy')"
-      class="sticky top-0 z-50 px-4 sm:px-6 pt-4 pb-2 pointer-events-none"
+      class="sticky top-0 z-50 px-4 sm:px-6 pt-4 pb-3 bg-gradient-to-b from-[#F8F9FB] via-[#F8F9FB]/95 to-transparent pointer-events-none"
     >
       <div class="max-w-[1520px] mx-auto flex items-center justify-between gap-3">
         <!-- 左岛：品牌圆章胶囊 -->
@@ -306,7 +306,7 @@ onBeforeUnmount(() => {
     </header>
 
     <!-- 主内容画卷 -->
-    <main class="flex-1 w-full max-w-[1520px] mx-auto px-4 sm:px-6 lg:px-8 pt-3 pb-12">
+    <main class="flex-1 w-full max-w-[1520px] mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-12">
       <router-view />
     </main>
   </div>

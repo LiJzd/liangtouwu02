@@ -28,7 +28,7 @@ import { apiService, type Alert, type Camera as CameraItem } from '../api';
 import { ALERT_RECEIVED_EVENT } from '../services/alertVoice';
 import DinggaoOpticalDial from '../components/DinggaoOpticalDial.vue';
 import { ensureMinDelay, isTestRuntime } from '../services/demoPacing';
-import http, { assetUrl, cn } from '../utils';
+import { assetUrl, cn } from '../utils';
 
 const router = useRouter();
 
@@ -42,7 +42,9 @@ interface RealPigRecord {
   breed?: string;
   area?: string;
   currentWeightKg?: number;
+  current_weight_kg?: number;
   currentMonth?: number;
+  current_month?: number;
 }
 
 function resolvePigId(pig: RealPigRecord): string {
@@ -78,7 +80,7 @@ const availableAreas = computed(() => {
 
 const avgWeightKg = computed(() => {
   const weights = pigsList.value
-    .map((p) => Number(p.currentWeightKg ?? 0))
+    .map((p) => Number(p.currentWeightKg ?? p.current_weight_kg ?? 0))
     .filter((w) => Number.isFinite(w) && w > 0);
   if (weights.length === 0) return null;
   const avg = weights.reduce((a, b) => a + b, 0) / weights.length;
@@ -267,7 +269,7 @@ onMounted(async () => {
   const startedAt = Date.now();
   const [dashRes, pigsRes, abnRes, alertsRes, camsRes, envRes] = await Promise.allSettled([
     apiService.getDashboardStats(),
-    http.get('/pigs/list'),
+    apiService.getPigsList(),
     apiService.getAbnormalPigs(),
     apiService.getAlerts(),
     apiService.getCameras(),
@@ -286,8 +288,8 @@ onMounted(async () => {
     };
   }
 
-  if (pigsRes.status === 'fulfilled' && Array.isArray(pigsRes.value?.data?.data)) {
-    pigsList.value = pigsRes.value.data.data;
+  if (pigsRes.status === 'fulfilled' && Array.isArray(pigsRes.value?.data)) {
+    pigsList.value = pigsRes.value.data;
   }
 
   if (abnRes.status === 'fulfilled' && Array.isArray(abnRes.value?.data)) {

@@ -25,6 +25,7 @@
 - [x] **M16: 按 `dinggao-motion-ui`（定稿）标准完成全站 UI 光学与机械阻尼重构**: 清零彩球散景、彩虹环与 `backdrop-filter` 磨砂塑料感，落地黑白双舞台 + 唯一冰蓝/钴蓝焦点、WebGL2 液态玻璃折射导航轨 (`DinggaoLiquidDock`)、精密磁力游标刻度尺 (`DinggaoVernierRuler`)、蓝宝石球面表镜体温盘 (`DinggaoOpticalDial`) 与帧率无关弹簧阻尼（61/61 单测全绿 + 两轮多视口真机浏览器验收通过）
 - [x] **M17: 网页演示加载缓冲、AI 推理卡顿节奏调优与纯网页三段实机演示稿编排**: 封装 `demoPacing.ts`（单测零延迟隔离），为 `Dashboard`/`Monitor`/`Alerts`/`GrowthCurve`/`DailyBriefing`/`PigBot` 接入数据同步缓冲、ReAct 思考停顿与流式微卡顿（64/64 单测全绿），并输出 `docs/智能体网页演示流程与口稿.md`
 - [x] **M18: 清除全站内置预设问题与“一眼假”破绽 + 对齐四人顺序彩排交互**: 删除 `PigBot` 快捷问题/自动填句、`GrowthCurve`/`DailyBriefing`「立即显示」按钮及 `示范源`/`演示栏位`/`健康标本` 等文案，加固 `PIG-099` ReAct 空值容错与远程猪场实况抓拍兜底，重写 `docs/智能体网页演示流程与口稿.md`（64/64 单测全绿）
+- [x] **M19: 全流程真机浏览器实操核验与跨页数据口径闭环**: 打通本地 Java (`:18081`) + Python AI (`:18002`) + Vite (`:5173`) 联调并完成 9 页真机走查，统一 `98 头`/`38.8 °C`/`0.78 m³`/`22.8–24.6 °C`/`测温保育舍`/`2026-12-07` 全站数据口径，修复 `Layout` 顶栏遮挡与 `PigBot` 断点，微调 `GrowthCurve`/`DailyBriefing` 流式出字节奏（`tsc`/`64/64 vitest`/`vite build`/`mvn test`/浏览器二次复测全绿）
 
 ### 中优先级 (P1)
 - [x] 配置前端 Vite `manualChunks` 拆分 Three.js 与 ECharts 独立异步 Chunk（主业务包由 2.15MB 降至 209KB）

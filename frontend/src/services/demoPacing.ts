@@ -63,22 +63,22 @@ export interface StreamDelayOptions {
  */
 export function computePacedDelayMs(chunk: string, options: StreamDelayOptions = {}): number {
   const rand = options.rand ?? Math.random;
-  const baseMin = options.baseMin ?? 32;
-  const baseMax = options.baseMax ?? 62;
-  const stallChance = options.stallChance ?? 0.08;
+  const baseMin = options.baseMin ?? 22;
+  const baseMax = options.baseMax ?? 42;
+  const stallChance = options.stallChance ?? 0.07;
 
   let delay = randomBetween(baseMin, baseMax, rand);
 
   if (chunk.includes('\n')) {
-    delay += randomBetween(220, 380, rand);
+    delay += randomBetween(140, 230, rand);
   } else if (/[。！？；：]/.test(chunk)) {
-    delay += randomBetween(130, 240, rand);
+    delay += randomBetween(90, 160, rand);
   } else if (/[，、]/.test(chunk)) {
-    delay += randomBetween(55, 110, rand);
+    delay += randomBetween(40, 80, rand);
   }
 
   if (rand() < stallChance) {
-    delay += randomBetween(140, 280, rand);
+    delay += randomBetween(110, 200, rand);
   }
 
   return delay;

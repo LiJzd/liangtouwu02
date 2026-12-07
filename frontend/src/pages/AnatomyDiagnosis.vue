@@ -83,9 +83,9 @@ const CASES: MinimalCaseSpec[] = [
     tag: '稽留高热',
     part: 'head',
     alertOrgans: ['organ_brain', 'skel_skull'],
-    issueTitle: '持续稽留高热 40.8°C',
+    issueTitle: '持续稽留高热 40.5°C',
     organMetrics: {
-      skel_skull: 'EAR TAG 40.8 °C · 一级高热锁定 [ALERT]',
+      skel_skull: 'EAR TAG 40.5 °C · 一级高热锁定 [ALERT]',
       organ_lungs: 'RESP 34/MIN · 热性喘息',
       organ_heart: 'HR 112 BPM · 颈动脉亢进',
       skel_axial: 'POSTURE · 嗜睡微弓背',
@@ -146,7 +146,7 @@ function triggerTextScramble(key: string, finalStr: string) {
   const prev = scrambleTimers.get(key);
   if (prev) clearInterval(prev);
   let step = 0;
-  const totalSteps = 10;
+  const totalSteps = 4;
   const timer = setInterval(() => {
     step++;
     if (step >= totalSteps) {
@@ -162,7 +162,7 @@ function triggerTextScramble(key: string, finalStr: string) {
       out += ch === ' ' ? ' ' : SCRAMBLE_CHARS[(step * 7 + i * 13) % SCRAMBLE_CHARS.length];
     }
     displayTexts[key] = out;
-  }, 28);
+  }, 20);
   scrambleTimers.set(key, timer);
 }
 

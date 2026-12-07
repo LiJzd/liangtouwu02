@@ -142,12 +142,12 @@ const startDisplayEngine = () => {
           status: trace.level === 'DEBUG' ? 'info' : 'success',
         });
         scrollTraceToBottom();
-        delay = randomBetween(820, 1320);
+        delay = randomBetween(520, 820);
       }
     } else if (contentQueue.value.length > 0) {
-      let step = Math.min(3, contentQueue.value.length);
+      let step = Math.min(9, contentQueue.value.length);
       const probe = contentQueue.value.slice(0, step).join('');
-      const breakMatch = probe.match(/[\n。！？；：，、]/);
+      const breakMatch = probe.match(/[\n。！？]/);
       if (breakMatch && typeof breakMatch.index === 'number') {
         step = breakMatch.index + 1;
       }
@@ -158,7 +158,7 @@ const startDisplayEngine = () => {
           streamingDraft.value.content = bufferedContent.value;
         }
       }
-      delay = computeStreamDelay(chunkStep, { baseMin: 26, baseMax: 52, stallChance: 0.08 });
+      delay = computeStreamDelay(chunkStep, { baseMin: 18, baseMax: 34, stallChance: 0.07 });
     } else {
       delay = 100;
     }
@@ -166,7 +166,7 @@ const startDisplayEngine = () => {
     displayTimeout = setTimeout(processNext, delay);
   };
 
-  const initialDelay = isTestRuntime() ? 0 : randomBetween(850, 1250);
+  const initialDelay = isTestRuntime() ? 0 : randomBetween(550, 850);
   if (initialDelay > 0) {
     displayTimeout = setTimeout(processNext, initialDelay);
   } else {
@@ -194,7 +194,7 @@ const triggerNew = async () => {
   const draft = {
     id: `today_${todayStr}`,
     briefingDate: todayStr,
-    summary: `${todayStr} 实时智能诊断研报：核心监测群 100 头多维评估与微环境协同建议。`,
+    summary: `${todayStr} 实时智能诊断研报：核心监测群 98 头多维评估与微环境协同建议。`,
     content: '',
   };
   streamingDraft.value = draft;

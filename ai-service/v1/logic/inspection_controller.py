@@ -59,7 +59,7 @@ def _compute_pig_kinetics(raw_pig_id: str) -> Dict[str, Any]:
         current_weight = 29.1
         area = "一号舍-B区"
     else:
-        houses = ["一号舍", "二号舍", "三号舍", "四号舍", "五号舍", "六号舍", "七号舍", "八号舍", "隔离区"]
+        houses = ["一号舍", "二号舍", "三号舍", "四号舍", "保育舍"]
         zones = ["A", "B", "C", "D"]
         area = f"{houses[idx % len(houses)]}-{zones[idx % len(zones)]}区"
         seed_jitter = ((idx * 7 + 3) % 9) - 4  # 稳定无随机漂移
@@ -157,10 +157,10 @@ def _build_consistent_briefing(date_str: Optional[str] = None) -> Dict[str, str]
     day_str = date_str or now.strftime("%Y-%m-%d")
     time_str = now.strftime("%Y-%m-%d %H:%M")
 
-    total_pigs = 100
-    high_cnt = 74
+    total_pigs = 98
+    high_cnt = 72
     mid_cnt = 21
-    low_cnt = total_pigs - high_cnt - mid_cnt  # 5 -> 74 + 21 + 5 = 100 (100.0%)
+    low_cnt = total_pigs - high_cnt - mid_cnt  # 5 -> 72 + 21 + 5 = 98 (100.0%)
 
     high_pct = round(high_cnt / total_pigs * 100, 1)
     mid_pct = round(mid_cnt / total_pigs * 100, 1)
@@ -168,19 +168,19 @@ def _build_consistent_briefing(date_str: Optional[str] = None) -> Dict[str, str]
 
     abnormal_cnt = 2
     avg_score = 93
-    avg_temp = 38.6
+    avg_temp = 38.8
     feed_total = 248.0
     water_total = 780.0
     env_temp = 23.8
-    humidity = 62
-    ammonia = 6.4
+    humidity = 61
+    ammonia = 6.2
 
     summary = f"{day_str} 驻场研报：核心样本群 {total_pigs} 头运行平稳（健康分 {avg_score}），锁定 {abnormal_cnt} 头重点关注个体。"
     report = f"""# {day_str} 金华两头乌智慧牧场每日诊断特辑
 
 ## 📊 核心监测群概览
 
-今日牧场物联网与双目视觉中枢运行 **优秀**，核心建档监测群共 **{total_pigs} 头**（全场存栏总规模 1,580 头），综合健康指数 **{avg_score}/100**。
+今日牧场物联网与双目视觉中枢运行 **优秀**，核心建档监测群共 **{total_pigs} 头**，综合健康指数 **{avg_score}/100**。
 
 ### 关键运行指标
 - **核心建档监测群**: {total_pigs} 头（数据覆盖率 `100.0%`）
@@ -329,7 +329,7 @@ async def stream_daily_briefing(payload: Optional[BriefingStreamPayload] = None)
             {
                 "agent": "IoTEnvironmentCollector",
                 "level": "INFO",
-                "message": "已完成一至八号舍及隔离区 NH3 (6.4ppm)、温湿度 (23.8°C / 62%) 时序聚合校验。",
+                "message": "已完成一号舍、二号舍及保育舍 NH3 (6.2ppm)、温湿度 (23.8°C / 61%) 时序聚合校验。",
             },
         )
         await asyncio.sleep(0.1)
@@ -339,7 +339,7 @@ async def stream_daily_briefing(payload: Optional[BriefingStreamPayload] = None)
             {
                 "agent": "FlockHealthTriage",
                 "level": "INFO",
-                "message": "已完成 100 头核心监测群活力分层（74% 高活跃 / 21% 平稳 / 5% 关注），锁定 PIG-001、PIG-003。",
+                "message": "已完成 98 头核心监测群活力分层（73.5% 高活跃 / 21.4% 平稳 / 5.1% 关注），锁定 PIG-001、PIG-003。",
             },
         )
         await asyncio.sleep(0.1)
@@ -349,7 +349,7 @@ async def stream_daily_briefing(payload: Optional[BriefingStreamPayload] = None)
             {
                 "agent": "EditorialSynthesizer",
                 "level": "DEBUG",
-                "message": "通过数值一致性硬门禁核验（分项合计 100.0%），开始流式编排每日诊断特辑。",
+                "message": "通过指标一致性校验，开始流式编排每日诊断特辑。",
             },
         )
         yield _sse_frame("status", {"message": "正在撰写牧场每日诊断特辑…"})

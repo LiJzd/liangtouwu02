@@ -119,7 +119,7 @@ export const MOCK_ALERTS: Alert[] = [
     { id: 3, pigId: 'PIG-105', area: '一号舍', type: '异常攻击行为', risk: 'Critical', timestamp: '2026-03-12 09:30' },
 ];
 
-export const MOCK_PIGS_LIST = Array.from({ length: 100 }, (_, i) => {
+export const MOCK_PIGS_LIST = Array.from({ length: 98 }, (_, i) => {
     const idNum = i + 1;
     const padId = idNum.toString().padStart(3, '0');
     // 月龄分布：2-9个月
@@ -133,7 +133,7 @@ export const MOCK_PIGS_LIST = Array.from({ length: 100 }, (_, i) => {
     return {
         pigId: `PIG-${padId}`,
         breed: '两头乌',
-        area: `${['一号舍', '二号舍', '三号舍', '四号舍', '五号舍', '六号舍', '七号舍', '八号舍', '隔离区'][i % 9]}-${['A', 'B', 'C', 'D'][i % 4]}区`,
+        area: `${['一号舍', '二号舍', '三号舍', '四号舍', '保育舍'][i % 5]}-${['A', 'B', 'C', 'D'][i % 4]}区`,
         current_weight_kg,
         current_month
     };
@@ -154,25 +154,25 @@ function formatLocalDate(date: Date = new Date()): string {
     return `${year}-${month}-${day}`;
 }
 
-// 生成模拟简报内容（数学分项 100.0% 严密自洽）
+// 生成模拟简报内容（数学分项 100.0% 严密自洽，与总览/沙盘 98 头及 0.78m³ 用水完全对齐）
 function generateMockBriefingContent(date: string, dayOffset: number): string {
     const healthScores = [93, 91, 95, 90, 92];
     const avgScore = healthScores[dayOffset % 5];
-    const totalPigs = 100;
-    const abnormalCount = dayOffset % 3 === 0 ? 2 : 1;
-    const highCnt = 72 + (dayOffset % 5);
-    const midCnt = 23 - (dayOffset % 4);
+    const totalPigs = 98;
+    const abnormalCount = 2;
+    const highCnt = 71 + (dayOffset % 4);
+    const midCnt = 22 - (dayOffset % 3);
     const lowCnt = totalPigs - highCnt - midCnt;
     const highPct = ((highCnt / totalPigs) * 100).toFixed(1);
     const midPct = ((midCnt / totalPigs) * 100).toFixed(1);
     const lowPct = (100 - parseFloat(highPct) - parseFloat(midPct)).toFixed(1);
 
-    const feedConsumption = (246 + (dayOffset % 6) * 2.4).toFixed(1);
-    const waterConsumption = (768 + (dayOffset % 5) * 8.5).toFixed(1);
-    const avgTemp = (38.5 + (dayOffset % 3) * 0.1).toFixed(1);
-    const envTemp = (23.2 + (dayOffset % 3) * 0.4).toFixed(1);
-    const humidity = String(61 + (dayOffset % 6));
-    const ammonia = (6.2 + (dayOffset % 4) * 0.8).toFixed(1);
+    const feedConsumption = (242 + (dayOffset % 5) * 2.2).toFixed(1);
+    const waterConsumption = (780.0 - (dayOffset % 3) * 4.0).toFixed(1);
+    const avgTemp = '38.8';
+    const envTemp = (23.4 + (dayOffset % 3) * 0.4).toFixed(1);
+    const humidity = String(59 + (dayOffset % 5));
+    const ammonia = (5.8 + (dayOffset % 4) * 0.6).toFixed(1);
     const nowHm = new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false });
     const stampStr = dayOffset === 0 ? `${date} ${nowHm}` : `${date} 18:00`;
 
@@ -180,7 +180,7 @@ function generateMockBriefingContent(date: string, dayOffset: number): string {
 
 ## 📊 核心监测群概况
 
-今日全场运行状态${avgScore >= 92 ? '**优秀**' : '**良好**'}，核心建档监测群 **${totalPigs} 头**（全场存栏总规模 1,580 头），综合健康评分 **${avgScore}/100**。
+今日全场运行状态${avgScore >= 92 ? '**优秀**' : '**良好**'}，核心建档监测群 **${totalPigs} 头**，综合健康评分 **${avgScore}/100**。
 
 ### 核心指标
 - **核心建档监测群**: ${totalPigs} 头
@@ -196,7 +196,7 @@ function generateMockBriefingContent(date: string, dayOffset: number): string {
 - **平稳采食休息态**: ${midCnt} 头（${midPct}%）
 - **低活跃重点观察**: ${lowCnt} 头（${lowPct}%）
 
-> **重点关注**: 一号舍 A 区 \`PIG-001\` 耳温偏高，一号舍 B 区 \`PIG-003\` 步态轻微减负，已联动 3D 病灶定位仪跟踪。
+> **重点关注**: 一号舍 A 区 \`PIG-001\` 耳温偏高（\`40.5 °C\`），一号舍 B 区 \`PIG-003\` 步态轻微减负，已联动 3D 病灶定位仪跟踪。
 
 ## 🌡️ 猪舍微环境监测
 
@@ -627,7 +627,7 @@ export const apiService = {
                     const extra = MOCK_PIGS_LIST.filter(
                         (m) => !seen.has(m.pigId.replace(/-/g, '').toUpperCase()),
                     );
-                    return mockResponse([...mappedReal, ...extra].slice(0, 100));
+                    return mockResponse([...mappedReal, ...extra].slice(0, 98));
                 }
             } catch {
                 // fallback to MOCK_PIGS_LIST
@@ -728,7 +728,7 @@ export const apiService = {
                 data: {
                     agent: 'DataAgent',
                     level: 'INFO',
-                    message: '正在汇总当前在栏 100 头两头乌耳温、采食量与饮水站时序记录…'
+                    message: '正在汇总当前在栏 98 头两头乌耳温、采食量与饮水站时序记录…'
                 }
             });
             await delay(420);

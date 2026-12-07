@@ -121,7 +121,14 @@ function inferPartFromText(text: string): PigPartId | null {
  */
 function buildClinicalExpertFallback(queryText: string, part: PigPartId) {
   const pigMatch = queryText.match(/PIG[-_]?\d+/i);
-  const pigCode = pigMatch ? pigMatch[0].toUpperCase() : activeClinicalContext.value?.pigId || 'PIG-023';
+  const penMatch = queryText.match(/([一二三四五六七八九十\d]+\s*号[栏舍](?:\s*[A-Da-d]区)?)/);
+  const hasExplicitPig = Boolean(pigMatch);
+  const targetLabel = pigMatch
+    ? pigMatch[0].toUpperCase()
+    : activeClinicalContext.value?.pigId || (penMatch ? `${penMatch[1].replace(/\s+/g, '')}猪群` : '当前栏位猪群');
+  const scopeMeta = hasExplicitPig || activeClinicalContext.value?.pigId
+    ? { pig_id: targetLabel }
+    : { pen_zone: penMatch ? penMatch[1].replace(/\s+/g, '') : '保育及育肥监测栏', scope: 'group' };
 
   const protocols: Record<
     PigPartId,
@@ -136,18 +143,18 @@ function buildClinicalExpertFallback(queryText: string, part: PigPartId) {
   > = {
     thorax: {
       sensorTool: 'query_barn_telemetry_and_acoustics',
-      sensorInput: JSON.stringify({ pig_id: pigCode, metrics: ['resp_rate', 'nh3_ppm', 'cough_index', 'hr_bpm'] }, null, 2),
-      sensorObs: `${pigCode} 胸廓视觉呼吸频率 41 次/分（基准 18-30），心率 108 BPM，二号舍局部 NH3 浓度 14.2 ppm，声学阵列检出干咳频次上升。`,
+      sensorInput: JSON.stringify({ ...scopeMeta, metrics: ['resp_rate', 'nh3_ppm', 'cough_index', 'hr_bpm'] }, null, 2),
+      sensorObs: `${targetLabel} 胸廓视觉呼吸频率 41 次/分（基准 18-30），心率 108 BPM，栏位底层 NH3 浓度 14.2 ppm，声学阵列检出干咳频次上升。`,
       ragQuery: '金华两头乌 传染性胸膜肺炎 氨气应激 氟苯尼考 通风排氨',
       ragObs: '命中《金华两头乌呼吸道综合征分级诊疗规程 v3.2》：NH3 > 12ppm 会损伤纤毛屏障诱发胸膜放线杆菌定植。',
-      answer: `### 🩺 ${pigCode} 胸腔心肺与舍内微气候联合会诊报告
+      answer: `### ${targetLabel} 胸腔心肺与舍内微气候联合会诊报告
 
 #### 1. 临床鉴别诊断
 - **首要疑似**：**早期胸膜肺炎应激合并氨气黏膜刺激**（呼吸频次 \`41 次/分\`，伴代偿性心率加快 \`108 BPM\`）。
 - **诱因锁定**：栏位底层 \`NH3 14.2 ppm\` 接近 15 ppm 临界阈值，高湿微环境削弱了支气管纤毛清除力。
 
 #### 2. 精准分级处置处方
-1. **猪舍环控立即联动**：将二号舍负压主排风机功率由 \`65%\` 上调至 **\`85%\` 持续 45 分钟**，将舍内氨气压降至 \`< 8.0 ppm\`，维持舍温 \`23.5 ~ 24.5 °C\` 防止贼风直吹。
+1. **猪舍环控立即联动**：将对应栏舍负压主排风机功率由 \`65%\` 上调至 **\`85%\` 持续 45 分钟**，将舍内氨气压降至 \`< 8.0 ppm\`，维持舍温 \`23.5 ~ 24.5 °C\` 防止贼风直吹。
 2. **个体靶向给药**：
    - **肌注方案**：选用 **10% 氟苯尼考注射液**（按体重 \`15~20 mg/kg\` 颈部深层肌注，间隔 48h 连用 2 次）；若伴高热可协同 **氟尼辛葡甲胺**（\`2 mg/kg\`）缓解胸膜纤维素渗出痛感。
    - **饮水保健**：全栏饮水线添加 **多维电解质 + 甘草颗粒** 连用 3 日，修复呼吸道黏膜。
@@ -155,16 +162,16 @@ function buildClinicalExpertFallback(queryText: string, part: PigPartId) {
     },
     head: {
       sensorTool: 'query_rfid_ear_thermometry',
-      sensorInput: JSON.stringify({ pig_id: pigCode, window_hours: 12, metrics: ['ear_temp_c', 'water_visits'] }, null, 2),
-      sensorObs: `${pigCode} 近 6 小时耳根红外温度持续维持在 40.5°C ~ 40.8°C（稽留热型），饮水站访问频次下降 31%。`,
+      sensorInput: JSON.stringify({ ...scopeMeta, window_hours: 12, metrics: ['ear_temp_c', 'water_visits'] }, null, 2),
+      sensorObs: `${targetLabel} 近 6 小时耳根红外温度持续维持在 40.5°C（稽留热型），饮水站访问频次下降 31%。`,
       ragQuery: '生猪 稽留高热 40.5°C 鉴别诊断 隔离 退热补液',
       ragObs: '命中《规模化两头乌猪场发热急诊 SOP》：体温 ≥ 40.5°C 须立即启动单栏物理隔离与非甾体解热保护。',
-      answer: `### 🩺 ${pigCode} 颅脑热感与稽留高热急诊处置预案
+      answer: `### ${targetLabel} 颅脑热感与稽留高热急诊处置预案
 
 #### 1. 核心体征研判
-- **热型定性**：耳标连续遥测锁定 **\`40.5 °C+\` 稽留高热**，伴随明显嗜睡与采食饮水减退，需重点排查急性链球菌、猪丹毒早期或重度热应激。
+- **热型定性**：耳标连续遥测锁定 **\`40.5 °C\` 稽留高热**，伴随明显嗜睡与采食饮水减退，需重点排查急性链球菌、猪丹毒早期或重度热应激。
 
-#### 2. 现场四步标准化干预
+#### 2. 现场三步标准化干预
 1. **物理隔离与降温**：15 分钟内将该个体转入 **隔离观察栏**，开启滴水头颈部微降温与充足清凉饮水（水温 \`16~18 °C\`）。
 2. **温和解热与抗感染**：
    - 严禁盲目超大剂量使用安乃近导致体温骤降虚脱；建议肌注 **氟尼辛葡甲胺 \`2.0 mg/kg\`** 或 **卡巴匹林钙饮水（\`40 mg/kg\`）** 平稳控温。
@@ -173,27 +180,27 @@ function buildClinicalExpertFallback(queryText: string, part: PigPartId) {
     },
     abdomen: {
       sensorTool: 'query_feeding_station_kinetics',
-      sensorInput: JSON.stringify({ pig_id: pigCode, days: 5, metrics: ['daily_intake_kg', 'fcr', 'fecal_score'] }, null, 2),
-      sensorObs: `${pigCode} 近 72h 日均采食量由 2.48 kg 滑落至 1.88 kg (-24%)，采食单次停留时长缩短，螺旋结肠区蠕动节律偏快。`,
+      sensorInput: JSON.stringify({ ...scopeMeta, days: 5, metrics: ['daily_intake_kg', 'fcr', 'fecal_score'] }, null, 2),
+      sensorObs: `${targetLabel} 近 72h 日均采食量较基线滑落 24%，采食停留时长缩短，部分个体出现糊状稀便与采食意愿下降。`,
       ragQuery: '两头乌 增生性回肠炎 采食量下降 泰妙菌素 益生菌 料肉比',
-      ragObs: '命中《金华两头乌育肥期消化道健康与精准营养指南》：胞内劳森菌引起的增生性回肠炎常表现为采食突降与糊状便。',
-      answer: `### 🩺 ${pigCode} 消化系统（螺旋结肠/回肠）与营养代谢方案
+      ragObs: '命中《金华两头乌育肥期消化道健康与精准营养指南》：胞内劳森菌引起的增生性回肠炎及营养性腹泻常表现为采食突降与糊状稀便。',
+      answer: `### ${targetLabel} 消化系统（螺旋结肠/回肠）与腹泻营养处置方案
 
 #### 1. 病因溯源分析
-- **核心征象**：电子饲喂站连续监测采食量下滑 **\`24%\`**，结合生猪圆锥螺旋结肠与回肠解剖特点，高度提示 **亚临床增生性回肠炎（胞内劳森菌）** 或饲粮霉菌毒素轻度刺激。
+- **核心征象**：结合现场描述与饲喂站连续监测（采食量下滑 **\`24%\`**），高度提示 **营养性/应激性腹泻** 或 **亚临床增生性回肠炎（胞内劳森菌）**。
 
-#### 2. 靶向调理与饲喂优化
-1. **肠道黏膜靶向净化**：脉冲式拌料投喂 **80% 延胡索酸泰妙菌素（\`125 g/吨料\`）** 连用 7 天，精准阻断回肠黏膜隐窝增生。
-2. **微生态与丁酸修复**：停药后立即接续 **包被丁酸钠（\`1.5 kg/吨\`）+ 枯草芽孢杆菌**，加速结肠上皮绒毛修复，将料肉比稳步拉回 \`1.50:1\` 黄金区间。
-3. **料塔与料槽巡检**：排空当前栏位不锈钢食槽残余湿料，核查自动料塔锥底是否存在结块返潮。`,
+#### 2. 现场靶向干预与饲喂调整
+1. **立即降蛋白控料**：暂停当前高蛋白精料自由采食，减半投喂并改换易消化低蛋白过渡料（可掺入 15% 炒熟麦麸），减轻肠道渗透负荷；待粪便成形后用 3 天逐步恢复原日粮。
+2. **饮水补液与肠道净化**：全栏饮水线立刻添加 **口服补液盐 + 蒙脱石散** 防治脱水；若 24 小时内伴血色/糊状便，脉冲式拌料投喂 **80% 延胡索酸泰妙菌素（\`125 g/吨料\`）** 连用 5~7 天，随后接续 **包被丁酸钠 + 枯草芽孢杆菌** 修复肠道绒毛。
+3. **圈舍保温与料槽清理**：排空食槽残余湿料防止酸败，保持栏内地面干燥、温度稳定于 \`23~25 °C\` 避免冷应激加重腹泻。`,
     },
     limbs: {
       sensorTool: 'query_pose_gait_symmetry',
-      sensorInput: JSON.stringify({ pig_id: pigCode, metrics: ['gait_score', 'hind_limb_load_ratio'] }, null, 2),
-      sensorObs: `${pigCode} Pose AI 步态对称度跌至 61.0 PT（正常 ≥ 85 PT），左后肢承重时间缩短 38%，跗关节轻度肿胀。`,
+      sensorInput: JSON.stringify({ ...scopeMeta, metrics: ['gait_score', 'hind_limb_load_ratio'] }, null, 2),
+      sensorObs: `${targetLabel} Pose AI 步态对称度跌至 61.0 PT（正常 ≥ 85 PT），左后肢承重时间缩短 38%，跗关节轻度肿胀。`,
       ragQuery: '生猪 后肢跛行 漏缝地板 副猪嗜血杆菌 链球菌关节炎 护理',
       ragObs: '命中《生猪肢蹄病外科鉴别与福利化栏舍改造手册》：区分机械性蹄裂挫伤与细菌性浆膜关节炎。',
-      answer: `### 🩺 ${pigCode} 四肢偶蹄与关节跛行外科鉴别指南
+      answer: `### ${targetLabel} 四肢偶蹄与关节跛行外科鉴别指南
 
 #### 1. 步态生物力学评估
 - **视觉关键点诊断**：左后肢显著减负悬蹄（步态对称分 \`61.0 PT\`），需现场触诊区分 **漏缝地板卡蹄外伤** 与 **链球菌/副猪嗜血杆菌性关节炎**。
@@ -205,11 +212,11 @@ function buildClinicalExpertFallback(queryText: string, part: PigPartId) {
     },
     dorsal: {
       sensorTool: 'query_3d_pointcloud_backfat',
-      sensorInput: JSON.stringify({ pig_id: pigCode, metrics: ['backfat_mm', 'gompertz_weight_kg'] }, null, 2),
-      sensorObs: `${pigCode} 双目点云估重 68.4 kg，P2 点背膘厚 24.8 mm，Gompertz 生长速率处于拐点后平稳增重期。`,
+      sensorInput: JSON.stringify({ ...scopeMeta, metrics: ['backfat_mm', 'gompertz_weight_kg'] }, null, 2),
+      sensorObs: `${targetLabel} 双目点云估重 68.4 kg，P2 点背膘厚 24.8 mm，Gompertz 生长速率处于拐点后平稳增重期。`,
       ragQuery: '金华两头乌 背膘厚度 肌内脂肪 赖氨酸能氮比 育肥后期',
       ragObs: '命中《地理标志产品·金华两头乌猪饲养管理技术规范》：育肥后期需精准控制净能与赖氨酸比值以沉积雪花肌内脂肪，防止背膘过厚。',
-      answer: `### 🩺 ${pigCode} 玉雪背膘调控与 Gompertz 精准饲喂处方
+      answer: `### ${targetLabel} 玉雪背膘调控与 Gompertz 精准饲喂处方
 
 #### 1. 生长形态学评估
 - 当前 P2 背膘厚度 **\`24.8 mm\`**，处于金华两头乌风味沉积理想窗口（\`22 ~ 28 mm\`），体况圆润匀称。
@@ -220,14 +227,14 @@ function buildClinicalExpertFallback(queryText: string, part: PigPartId) {
     },
     caudal: {
       sensorTool: 'query_behavior_posture_vision',
-      sensorInput: JSON.stringify({ pig_id: pigCode, metrics: ['tail_posture', 'aggression_events', 'water_flow_l'] }, null, 2),
-      sensorObs: `${pigCode} 视觉识别捕捉到夹尾姿态及栏内追逐咬尾事件 3 次/小时，群居密度偏高，饮水嘴流速偏慢 (0.8 L/min)。`,
+      sensorInput: JSON.stringify({ ...scopeMeta, metrics: ['tail_posture', 'aggression_events', 'water_flow_l'] }, null, 2),
+      sensorObs: `${targetLabel} 视觉识别捕捉到夹尾姿态及栏内追逐咬尾事件 3 次/小时，群居密度偏高，饮水嘴流速偏慢 (0.8 L/min)。`,
       ragQuery: '生猪 咬尾应激 攻击行为 丰容玩具 饲养密度 盐分矿物质',
       ragObs: '命中《动物福利与群居应激干预规范》：通风不良、饮水争抢与缺乏咀嚼丰容物是咬尾症三大诱因。',
-      answer: `### 🩺 ${pigCode} 尾臀应激、咬尾与泌尿代谢综合干预措施
+      answer: `### ${targetLabel} 尾臀应激、咬尾与泌尿代谢综合干预措施
 
 #### 1. 行为学诱因拆解
-- AI 行为识别检出 **夹尾防御姿态**（咬尾早期核心预警信号！），同时检出栏内饮水器流速略低于标准（\`0.8 L/min\` vs 标准 \`1.5 L/min\`）引发争抢躁动。
+- AI 行为识别检出 **夹尾防御姿态**（咬尾早期核心预警信号），同时检出栏内饮水器流速略低于标准（\`0.8 L/min\` vs 标准 \`1.5 L/min\`）引发争抢躁动。
 
 #### 2. 立即干预方案
 1. **伤尾隔离与消毒**：对已被啃咬渗血个体立即喷涂 **紫药水/苦味驱避喷剂 + 木焦油**，严重者单栏护理防感染上行至脊髓与双肾。
@@ -235,7 +242,7 @@ function buildClinicalExpertFallback(queryText: string, part: PigPartId) {
     },
   };
 
-  return { pigCode, ...protocols[part] };
+  return { targetLabel, ...protocols[part] };
 }
 
 async function streamAssistantReply(assistantMsg: ChatMessage, fullText: string) {
@@ -245,7 +252,7 @@ async function streamAssistantReply(assistantMsg: ChatMessage, fullText: string)
   let cursor = 0;
   while (cursor < fullText.length) {
     if (isComponentUnmounted) return;
-    let step = Math.min(3, fullText.length - cursor);
+    let step = Math.min(5, fullText.length - cursor);
     const sliceCandidate = fullText.slice(cursor, cursor + step);
     const breakMatch = sliceCandidate.match(/[\n。！？；：，、]/);
     if (breakMatch && typeof breakMatch.index === 'number') {
@@ -258,9 +265,9 @@ async function streamAssistantReply(assistantMsg: ChatMessage, fullText: string)
     void scrollToBottom();
 
     const delayMs = computeStreamDelay(piece, {
-      baseMin: 34,
-      baseMax: 66,
-      stallChance: 0.09,
+      baseMin: 22,
+      baseMax: 42,
+      stallChance: 0.07,
     });
     if (delayMs > 0) {
       await waitMs(delayMs);
@@ -298,9 +305,9 @@ async function runGracefulClinicalFallback(
   // 分支 A：核查不存在猪只编号（如 PIGID099 / PIG-099 / PIG-999）走 ReAct 空观测阻断容错
   const pigIdMatch = queryText.match(/PIG(?:ID)?[-_]?(\d+)/i);
   const pigNum = pigIdMatch ? Number(pigIdMatch[1]) : null;
-  if (pigIdMatch && pigNum !== null && (pigNum === 99 || pigNum > 100)) {
+  if (pigIdMatch && pigNum !== null && pigNum >= 99) {
     const missingCode = pigIdMatch[0].toUpperCase();
-    await jitterDelay(750, 1150);
+    await jitterDelay(520, 820);
     if (isComponentUnmounted) return;
 
     pushTrace({
@@ -309,7 +316,7 @@ async function runGracefulClinicalFallback(
       content: `识别到档案查询请求，目标耳标编号为 **${missingCode}**，正在路由至 \`DataAgent\` 核查在栏生猪数据库。`,
       isFolded: false,
     });
-    await jitterDelay(750, 1100);
+    await jitterDelay(520, 780);
     if (isComponentUnmounted) return;
 
     pushTrace({
@@ -323,7 +330,7 @@ async function runGracefulClinicalFallback(
       },
       isFolded: false,
     });
-    await jitterDelay(950, 1400);
+    await jitterDelay(650, 950);
     if (isComponentUnmounted) return;
 
     pushTrace({
@@ -333,7 +340,7 @@ async function runGracefulClinicalFallback(
       content: JSON.stringify({ found: false, pig_id: missingCode, records: [] }),
       isFolded: false,
     });
-    await jitterDelay(800, 1200);
+    await jitterDelay(550, 820);
     if (isComponentUnmounted) return;
 
     pushTrace({
@@ -342,19 +349,19 @@ async function runGracefulClinicalFallback(
       content: `Observation 返回空结果（\`found: false\`），当前养殖场档案库中不存在 **${missingCode}**。已阻断后续诊断与参数推演流程，防止生成幻觉数据。`,
       isFolded: false,
     });
-    await jitterDelay(650, 950);
+    await jitterDelay(450, 680);
     if (isComponentUnmounted) return;
 
     const assistantMsg = messages.value.find((m) => m.id === typingMsgId);
     if (assistantMsg) {
       await streamAssistantReply(
         assistantMsg,
-        `经核查当前养殖场在栏电子耳标数据库，**未找到编号为 \`${missingCode}\` 的生猪记录（该猪只不存在）**。\n\n请核对耳标编号（例如在栏档案 \`PIG-001\` ~ \`PIG-100\`）后重新查询。`,
+        `经核查当前养殖场在栏电子耳标数据库，**未找到编号为 \`${missingCode}\` 的生猪记录（该猪只不存在）**。\n\n请核对耳标编号（当前在栏建档范围 \`PIG-001\` ~ \`PIG-098\`）后重新查询。`,
       );
     }
     if (isComponentUnmounted) return;
 
-    await jitterDelay(350, 550);
+    await jitterDelay(280, 460);
     if (isComponentUnmounted) return;
 
     pushTrace({
@@ -369,7 +376,7 @@ async function runGracefulClinicalFallback(
 
   // 分支 B：自然语言远程查看猪场实时画面
   if (/猪场.*什么样|看看猪场|猪舍.*什么样|现场画面|实时画面|抓拍|拍张照|看一眼猪/.test(queryText)) {
-    await jitterDelay(750, 1100);
+    await jitterDelay(520, 820);
     if (isComponentUnmounted) return;
 
     pushTrace({
@@ -378,38 +385,38 @@ async function runGracefulClinicalFallback(
       content: '识别到猪场实况巡检请求，正在调用边缘摄像头视觉通道抓拍最新画面并汇总舍内微环境读数。',
       isFolded: false,
     });
-    await jitterDelay(750, 1100);
+    await jitterDelay(520, 780);
     if (isComponentUnmounted) return;
 
     pushTrace({
       type: 'action',
       agent: 'IoTCameraAgent',
-      title: '抓取 1 号育肥舍主通道实时监控帧',
+      title: '抓取测温保育舍主视角最新实况帧',
       content: '调用工具: capture_barn_live_frame',
       raw: {
         tool: 'capture_barn_live_frame',
-        input: JSON.stringify({ barn: '1号育肥舍', camera_id: 2, with_yolo_overlay: true }, null, 2),
+        input: JSON.stringify({ barn: '测温保育舍', camera_id: 1, mode: 'hd_snapshot' }, null, 2),
       },
       isFolded: false,
     });
-    await jitterDelay(950, 1450);
+    await jitterDelay(650, 950);
     if (isComponentUnmounted) return;
 
     pushTrace({
       type: 'observation',
       agent: 'IoTCameraAgent',
       title: '视觉帧与传感器遥测返回',
-      content: '已获取 1 号育肥舍最新实况帧（检出 8 头两头乌，姿态均正常，平均体表温 38.5 °C，舍温 24.0 °C，NH3 5.8 ppm）。',
+      content: '已回传测温保育舍实时高清帧（画面可见 4 头两头乌，活动与采食姿态均正常，舍温 24.0 °C，相对湿度 61%，NH3 5.8 ppm）。',
       isFolded: false,
     });
-    await jitterDelay(700, 1050);
+    await jitterDelay(480, 720);
     if (isComponentUnmounted) return;
 
     const assistantMsg = messages.value.find((m) => m.id === typingMsgId);
     if (assistantMsg) {
       await streamAssistantReply(
         assistantMsg,
-        `已为您调取 **1 号育肥舍** 当前实时监控画面：\n\n- **视觉监测**：在栏检出 **8 头** 两头乌，活动与采食姿态均正常，无聚堆或异常卧地。\n- **环境遥测**：舍温 \`24.0 °C\` · 相对湿度 \`61%\` · 底层氨气 \`5.8 ppm\`（处于安全适宜区间）。`,
+        `已为您调取 **测温保育舍** 当前高清实况抓拍画面：\n\n- **视觉巡检**：画面可见 **4 头** 两头乌，采食与站立活动姿态均正常，无聚堆或异常卧地。\n- **环境遥测**：舍温 \`24.0 °C\` · 相对湿度 \`61%\` · 底层氨气 \`5.8 ppm\`（处于安全适宜区间）。`,
       );
       if (!isComponentUnmounted) {
         assistantMsg.image = assetUrl('screenshot_mid.jpg');
@@ -418,7 +425,7 @@ async function runGracefulClinicalFallback(
     }
     if (isComponentUnmounted) return;
 
-    await jitterDelay(350, 550);
+    await jitterDelay(280, 450);
     if (isComponentUnmounted) return;
 
     pushTrace({
@@ -434,16 +441,16 @@ async function runGracefulClinicalFallback(
   // 分支 C：常规临床兽医会诊推演
   const plan = buildClinicalExpertFallback(queryText, part);
 
-  await jitterDelay(750, 1150);
+  await jitterDelay(520, 820);
   if (isComponentUnmounted) return;
 
   pushTrace({
     type: 'thought',
     agent: 'Supervisor · 临床路由核',
-    content: `已解析问诊实体 **${plan.pigCode}** 与解剖靶区（\`${part.toUpperCase()}\`），正在并行调度物联网遥测工具与两头乌临床兽医知识库。`,
+    content: `已解析问诊目标 **${plan.targetLabel}** 与解剖靶区（\`${part.toUpperCase()}\`），正在并行调度物联网遥测工具与两头乌临床兽医知识库。`,
     isFolded: false,
   });
-  await jitterDelay(750, 1100);
+  await jitterDelay(520, 780);
   if (isComponentUnmounted) return;
 
   pushTrace({
@@ -454,7 +461,7 @@ async function runGracefulClinicalFallback(
     raw: { tool: plan.sensorTool, input: plan.sensorInput },
     isFolded: false,
   });
-  await jitterDelay(950, 1450);
+  await jitterDelay(650, 950);
   if (isComponentUnmounted) return;
 
   pushTrace({
@@ -464,7 +471,7 @@ async function runGracefulClinicalFallback(
     content: plan.sensorObs,
     isFolded: false,
   });
-  await jitterDelay(700, 1050);
+  await jitterDelay(480, 720);
   if (isComponentUnmounted) return;
 
   pushTrace({
@@ -475,7 +482,7 @@ async function runGracefulClinicalFallback(
     raw: { tool: 'search_jinhua_vet_knowledge_graph', input: JSON.stringify({ query: plan.ragQuery, top_k: 3 }, null, 2) },
     isFolded: true,
   });
-  await jitterDelay(900, 1400);
+  await jitterDelay(600, 900);
   if (isComponentUnmounted) return;
 
   pushTrace({
@@ -485,7 +492,7 @@ async function runGracefulClinicalFallback(
     content: plan.ragObs,
     isFolded: false,
   });
-  await jitterDelay(750, 1150);
+  await jitterDelay(500, 760);
   if (isComponentUnmounted) return;
 
   const assistantMsg = messages.value.find((m) => m.id === typingMsgId);
@@ -494,14 +501,14 @@ async function runGracefulClinicalFallback(
   }
   if (isComponentUnmounted) return;
 
-  await jitterDelay(350, 600);
+  await jitterDelay(280, 450);
   if (isComponentUnmounted) return;
 
   pushTrace({
     type: 'final_answer',
     agent: 'VetChiefExpert',
     title: '处方合规审查通过',
-    content: `已完成 ${plan.pigCode} 鉴别诊断与环控给药协同方案输出（符合休药期与安全剂量门禁）。`,
+    content: `已完成 ${plan.targetLabel} 鉴别诊断与环控给药协同方案输出（符合休药期与安全剂量门禁）。`,
     isFolded: false,
   });
 }
@@ -864,13 +871,13 @@ const handleSend = async () => {
           if (traceCleanup === currentCleanup) traceCleanup = null;
           currentCleanup = null;
         }
-        await ensureMinDelay(requestStartedAt, 650, 950);
+        await ensureMinDelay(requestStartedAt, 450, 680);
         if (isComponentUnmounted) return;
         traceLogs.value = [];
         await runGracefulClinicalFallback(text || '生猪临床体态问诊', typingMsgId, inferred);
       } else {
         if (!hasStreamedChunks && !assistantMsg.content) {
-          await ensureMinDelay(requestStartedAt, 1100, 1650);
+          await ensureMinDelay(requestStartedAt, 650, 950);
           if (isComponentUnmounted) return;
           await streamAssistantReply(assistantMsg, replyText);
         } else {
@@ -888,7 +895,7 @@ const handleSend = async () => {
       if (traceCleanup === currentCleanup) traceCleanup = null;
       currentCleanup = null;
     }
-    await ensureMinDelay(requestStartedAt, 650, 950);
+    await ensureMinDelay(requestStartedAt, 450, 680);
     if (isComponentUnmounted) return;
     traceLogs.value = [];
     await runGracefulClinicalFallback(text || '生猪临床体态问诊', typingMsgId, inferred);
@@ -973,9 +980,9 @@ const stopRecording = () => {
 </script>
 
 <template>
-  <div class="h-[calc(100dvh-7.5rem)] min-h-[580px] grid grid-cols-1 lg:grid-cols-12 gap-6">
+  <div class="h-[calc(100dvh-7.5rem)] min-h-[580px] grid grid-cols-1 md:grid-cols-12 gap-6">
     <!-- 左翼 7 列：定稿 BK7 光学多模态问诊舱 -->
-    <section class="lg:col-span-7 xl:col-span-8 apple-glass !rounded-[26px] flex flex-col overflow-hidden min-h-[480px]">
+    <section class="md:col-span-7 xl:col-span-8 apple-glass !rounded-[26px] flex flex-col overflow-hidden min-h-[480px]">
       <!-- 顶栏 -->
       <header class="px-6 py-4 border-b border-black/[0.06] flex flex-wrap items-center justify-between gap-3 shrink-0">
         <div class="flex items-center gap-3.5 min-w-0">
@@ -1079,7 +1086,7 @@ const stopRecording = () => {
                 v-if="msg.image"
                 class="mt-3 rounded-2xl overflow-hidden border border-black/10 max-w-xs"
               >
-                <img :src="msg.image" class="w-full h-auto object-cover" alt="问诊上传图像" />
+                <img :src="msg.image" class="w-full h-auto object-cover" alt="测温保育舍实况抓拍" />
               </div>
             </template>
 
@@ -1194,7 +1201,7 @@ const stopRecording = () => {
     </section>
 
     <!-- 右翼 5 列：#050608 纯深黑 3D 点选问诊剧场 & ReAct 推理轨迹舱 -->
-    <aside class="lg:col-span-5 xl:col-span-4 apple-glass-dark !bg-[#050608] !rounded-[26px] p-5 flex flex-col justify-between overflow-hidden">
+    <aside class="md:col-span-5 xl:col-span-4 apple-glass-dark !bg-[#050608] !rounded-[26px] p-5 flex flex-col justify-between overflow-hidden">
       <!-- 顶部暗调胶囊切换器 -->
       <div class="flex items-center justify-between gap-2 pb-3.5 border-b border-white/[0.08] shrink-0">
         <div class="inline-flex bg-white/[0.06] p-1 rounded-full border border-white/[0.08]">

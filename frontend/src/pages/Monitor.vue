@@ -35,44 +35,44 @@ interface CameraData {
 const cameras = ref<CameraData[]>([
   {
     id: 2,
-    name: '1 号育肥舍 · 全景监控 #02',
+    name: '保育舍 · 全景通道 #01',
     status: 'online',
-    location: '一号育肥栏 · 全景',
+    location: '测温保育舍 · 东侧全景',
     videoFile: '4abdf5306f1a7165dc7eca7ed3f39f3e.mp4',
     type: 'mp4',
     codec: 'HEVC · 1080P',
     startOffset: 0,
     cropClass: 'object-contain',
     hudTitle: 'YOLOv10m · 双目姿态追踪在线',
-    hudStats: '栏内检出个体：8 头 · 姿态异常：0 · 平均体表温：38.5 °C',
+    hudStats: '栏内检出个体：4 头 · 姿态异常：0 · 平均体表温：38.6 °C',
     envBadge: 'NH3 5.8 PPM · RH 61% · 24.0 °C',
   },
   {
     id: 101,
-    name: '2 号猪舍 · AI 识别画面',
+    name: '保育舍 · AI 追踪主路 #02',
     status: 'online',
-    location: '2 号舍西北角',
+    location: '测温保育舍 · 中央栏位',
     videoFile: 'live',
     type: 'stream',
     codec: 'MJPEG · AI',
     startOffset: 2.5,
     hudTitle: 'YOLOv10m + 热成像 · 实时推理帧流',
-    hudStats: '活跃锁定：PIG-023 (39.4°C) / PIG-008 (38.6°C) · 置信度 98.4%',
-    envBadge: 'NH3 7.2 PPM · RH 59% · 23.8 °C',
+    hudStats: '活跃锁定：PIG-001 (40.5°C) / PIG-004 (38.5°C) · 置信度 98.4%',
+    envBadge: 'NH3 6.2 PPM · RH 60% · 23.8 °C',
   },
   {
     id: 1,
-    name: '保育区 · 核心监控 #01',
+    name: '保育舍 · 近景巡检 #03',
     status: 'online',
-    location: '保育舍 · 近景巡检',
+    location: '测温保育舍 · 西侧近景',
     videoFile: '4abdf5306f1a7165dc7eca7ed3f39f3e.mp4',
     type: 'mp4',
     codec: 'H.264 · 60FPS',
     startOffset: 7.2,
     cropClass: 'object-cover scale-[1.12] origin-bottom-left',
     hudTitle: 'Pose-Keypoint · 仔猪聚群热舒适度评估',
-    hudStats: '保育栏检出：11 头 · 挤压预警：0 · 平均耳根温：38.8 °C',
-    envBadge: 'NH3 4.1 PPM · RH 64% · 26.5 °C',
+    hudStats: '保育栏检出：5 头 · 挤压预警：0 · 平均耳根温：38.7 °C',
+    envBadge: 'NH3 4.8 PPM · RH 63% · 24.4 °C',
   },
 ]);
 
@@ -635,7 +635,7 @@ onUnmounted(() => {
                   @click="selectCamera(cameras[0])"
                 >
                   <Video class="w-3.5 h-3.5" />
-                  <span>切换至 1 号育肥舍通道</span>
+                  <span>切换至保育舍全景通道</span>
                 </button>
               </div>
             </div>
