@@ -223,25 +223,33 @@ jobs:
 
           if os.path.isfile(unit_path):
               with open(unit_path, "r", encoding="utf-8", errors="replace") as f:
-                  for raw in f:
-                      line = raw.strip()
-                      if not line or line.startswith("#") or "=" not in line:
-                          continue
-                      k, v = line.split("=", 1)
-                      k = k.strip()
-                      v = v.strip()
-                      if k == "WorkingDirectory":
-                          work_dir = v
-                      elif k == "EnvironmentFile":
-                          ef = v.lstrip("-")
-                          parse_env_file(ef)
-                      elif k == "Environment":
-                          for tok in shlex.split(v):
-                              if "=" in tok:
-                                  ek, ev = tok.split("=", 1)
-                                  env_vars[ek] = ev
-                      elif k == "ExecStart":
+                  unit_text = re.sub(r"\\\r?\n", " ", f.read())
+              for raw in unit_text.splitlines():
+                  line = raw.strip()
+                  if not line or line.startswith("#") or "=" not in line:
+                      continue
+                  k, v = line.split("=", 1)
+                  k = k.strip()
+                  v = v.strip()
+                  if k == "WorkingDirectory":
+                      work_dir = v
+                  elif k == "EnvironmentFile":
+                      for ef in v.split():
+                          parse_env_file(ef.lstrip("-"))
+                  elif k == "Environment":
+                      try:
+                          tokens = shlex.split(v)
+                      except ValueError:
+                          tokens = v.split()
+                      for tok in tokens:
+                          if "=" in tok:
+                              ek, ev = tok.split("=", 1)
+                              env_vars[ek] = ev
+                  elif k == "ExecStart":
+                      try:
                           exec_args.extend(shlex.split(v))
+                      except ValueError:
+                          exec_args.extend(v.split())
 
           cli_props = {}
           for arg in exec_args:
