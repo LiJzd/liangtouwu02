@@ -18,6 +18,7 @@ import {
   Camera,
   CheckCircle2,
   Layers,
+  Loader2,
   Scale,
   Sliders,
   TrendingUp,
@@ -26,6 +27,7 @@ import {
 import { apiService, type Alert, type Camera as CameraItem } from '../api';
 import { ALERT_RECEIVED_EVENT } from '../services/alertVoice';
 import DinggaoOpticalDial from '../components/DinggaoOpticalDial.vue';
+import { ensureMinDelay, isTestRuntime } from '../services/demoPacing';
 import http, { assetUrl, cn } from '../utils';
 
 const router = useRouter();
@@ -134,6 +136,8 @@ function handleRealtimeAlert(e: Event) {
 
 const envChartRef = ref<HTMLElement | null>(null);
 let envChart: echarts.ECharts | null = null;
+let chartDelayTimer: ReturnType<typeof setTimeout> | null = null;
+let isComponentUnmounted = false;
 
 function renderEnvChart() {
   if (!envChartRef.value) return;
@@ -165,6 +169,8 @@ function renderEnvChart() {
   });
 
   envChart.setOption({
+    animation: true,
+    animationDuration: 1200,
     tooltip: {
       trigger: 'axis',
       backgroundColor: 'rgba(255, 255, 255, 0.98)',
@@ -258,6 +264,7 @@ onMounted(async () => {
   window.addEventListener('resize', handleResize);
   window.addEventListener(ALERT_RECEIVED_EVENT, handleRealtimeAlert as EventListener);
 
+  const startedAt = Date.now();
   const [dashRes, pigsRes, abnRes, alertsRes, camsRes, envRes] = await Promise.allSettled([
     apiService.getDashboardStats(),
     http.get('/pigs/list'),
@@ -266,6 +273,9 @@ onMounted(async () => {
     apiService.getCameras(),
     apiService.getEnvironmentTrends(),
   ]);
+
+  await ensureMinDelay(startedAt, 650, 980);
+  if (isComponentUnmounted) return;
 
   if (dashRes.status === 'fulfilled' && dashRes.value?.data) {
     const d = dashRes.value.data;
@@ -298,10 +308,23 @@ onMounted(async () => {
 
   loading.value = false;
   await nextTick();
-  renderEnvChart();
+  if (isComponentUnmounted) return;
+  if (isTestRuntime()) {
+    renderEnvChart();
+  } else {
+    chartDelayTimer = setTimeout(() => {
+      chartDelayTimer = null;
+      if (!isComponentUnmounted) renderEnvChart();
+    }, 180);
+  }
 });
 
 onUnmounted(() => {
+  isComponentUnmounted = true;
+  if (chartDelayTimer) {
+    clearTimeout(chartDelayTimer);
+    chartDelayTimer = null;
+  }
   window.removeEventListener('resize', handleResize);
   window.removeEventListener(ALERT_RECEIVED_EVENT, handleRealtimeAlert as EventListener);
   envChart?.dispose();
@@ -315,7 +338,11 @@ onUnmounted(() => {
     <section class="page-header pt-1">
       <div>
         <h1 class="page-title">牧场运行总览</h1>
-        <p class="page-subtitle">
+        <p v-if="loading" class="page-subtitle inline-flex items-center gap-2">
+          <Loader2 class="w-3.5 h-3.5 animate-spin text-[#2563EB]" />
+          <span>正在同步牧场实时遥测与体征数据…</span>
+        </p>
+        <p v-else class="page-subtitle">
           当前建档在栏 <span class="font-mono tabular-nums font-semibold text-[#0B0E14]">{{ pigsList.length }}</span> 头，耳均体温 <span class="font-mono tabular-nums font-semibold text-[#0B0E14]">{{ avgTempDisplay }}</span>，今日告警 <span class="font-mono tabular-nums font-semibold text-[#0B0E14]">{{ dashboardStats.alertCount }}</span> 条，<span class="font-mono tabular-nums font-semibold text-[#0B0E14]">{{ abnormalList.length }}</span> 头个体需重点复核。
         </p>
       </div>
@@ -442,7 +469,16 @@ onUnmounted(() => {
             </button>
           </div>
         </div>
-        <div ref="envChartRef" class="flex-1 w-full min-h-[260px]"></div>
+        <div class="relative flex-1 w-full min-h-[260px]">
+          <div
+            v-if="loading"
+            class="absolute inset-0 z-10 rounded-2xl bg-white/95 flex flex-col items-center justify-center gap-2"
+          >
+            <Loader2 class="w-6 h-6 animate-spin text-[#2563EB]" />
+            <p class="text-xs font-semibold text-[#525B6A]">正在聚合传感器时序曲线…</p>
+          </div>
+          <div ref="envChartRef" class="w-full h-full min-h-[260px]"></div>
+        </div>
       </div>
 
       <!-- 右 5 列：真实异常个体待诊队列 -->
@@ -464,7 +500,19 @@ onUnmounted(() => {
             </button>
           </div>
 
-          <div v-if="abnormalList.length > 0" class="space-y-3">
+          <div v-if="loading" class="space-y-3">
+            <div
+              v-for="n in 3"
+              :key="`abn-skeleton-${n}`"
+              class="p-4 rounded-2xl bg-[#F8F9FB] border border-black/[0.05] space-y-2.5 animate-pulse"
+            >
+              <div class="h-4 w-1/2 rounded bg-black/[0.06]"></div>
+              <div class="h-3 w-3/4 rounded bg-black/[0.05]"></div>
+              <div class="h-7 w-40 rounded-xl bg-black/[0.05]"></div>
+            </div>
+          </div>
+
+          <div v-else-if="abnormalList.length > 0" class="space-y-3">
             <div
               v-for="pig in abnormalList"
               :key="resolvePigId(pig)"
@@ -592,7 +640,15 @@ onUnmounted(() => {
             </button>
           </div>
 
-          <ul v-if="alertsList.length > 0" class="divide-y divide-black/[0.06]">
+          <div v-if="loading" class="space-y-3 py-2">
+            <div
+              v-for="n in 3"
+              :key="`alert-skeleton-${n}`"
+              class="h-14 rounded-2xl bg-[#F8F9FB] border border-black/[0.05] animate-pulse"
+            ></div>
+          </div>
+
+          <ul v-else-if="alertsList.length > 0" class="divide-y divide-black/[0.06]">
             <li v-for="alert in alertsList.slice(0, 4)" :key="alert.id">
               <button
                 type="button"

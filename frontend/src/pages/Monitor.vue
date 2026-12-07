@@ -4,6 +4,7 @@ import {
   Camera,
   CheckCircle2,
   Grid,
+  Loader2,
   MapPin,
   Maximize2,
   Minimize2,
@@ -13,6 +14,7 @@ import {
   VideoOff,
 } from 'lucide-vue-next';
 import { apiService } from '../api';
+import { isTestRuntime, randomBetween } from '../services/demoPacing';
 import { AI_API_BASE_URL, AUTH_TOKEN_KEY, assetUrl, cn } from '../utils';
 
 interface CameraData {
@@ -85,6 +87,7 @@ const showGrid = ref(true);
 const showAiHud = ref(true);
 const isFullscreen = ref(false);
 const snapshotNotice = ref('');
+const isConnectingStream = ref(false);
 
 const playerContainerRef = ref<HTMLElement | null>(null);
 const videoElementRef = ref<HTMLVideoElement | null>(null);
@@ -94,10 +97,16 @@ const syntheticCanvasRef = ref<HTMLCanvasElement | null>(null);
 
 let clockTimer: ReturnType<typeof setInterval> | null = null;
 let noticeTimer: ReturnType<typeof setTimeout> | null = null;
+let connectTimer: ReturnType<typeof setTimeout> | null = null;
 let streamAbortController: AbortController | null = null;
 let syntheticRafId: number | null = null;
 
 function cleanupLiveStream() {
+  if (connectTimer) {
+    clearTimeout(connectTimer);
+    connectTimer = null;
+  }
+  isConnectingStream.value = false;
   if (streamAbortController) {
     streamAbortController.abort();
     streamAbortController = null;
@@ -238,6 +247,16 @@ const selectCamera = (cam: CameraData) => {
   selectedCamera.value = cam;
   streamError.value = false;
   if (cam.status === 'online' && cam.videoFile) {
+    isConnectingStream.value = true;
+    const handshakeMs = isTestRuntime() ? 0 : randomBetween(580, 920);
+    if (handshakeMs === 0) {
+      isConnectingStream.value = false;
+    } else {
+      connectTimer = setTimeout(() => {
+        isConnectingStream.value = false;
+        connectTimer = null;
+      }, handshakeMs);
+    }
     if (cam.type === 'stream') {
       const customBase = (import.meta.env.VITE_AI_SERVICE_URL || '').replace(/\/$/, '');
       const streamEndpoint = customBase
@@ -535,6 +554,18 @@ onUnmounted(() => {
               v-if="videoUrl && !streamError"
               class="relative w-full h-full flex items-center justify-center z-0 overflow-hidden"
             >
+              <div
+                v-if="isConnectingStream"
+                class="absolute inset-0 z-30 bg-[#050608]/95 flex flex-col items-center justify-center gap-2.5 text-center px-6"
+              >
+                <Loader2 class="w-7 h-7 animate-spin text-[#7DD3FC]" />
+                <p class="text-xs font-mono tracking-wider text-white/90">
+                  正在握手边缘视频流…
+                </p>
+                <p class="text-[11px] font-mono text-white/50">
+                  {{ selectedCamera.name }} · 解码帧缓冲中
+                </p>
+              </div>
               <template v-if="selectedCamera.type === 'stream'">
                 <img
                   v-if="liveFrameBlobUrl && !useSyntheticLiveCanvas"

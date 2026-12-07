@@ -17,6 +17,12 @@ import {
   Sparkles,
 } from 'lucide-vue-next';
 import { apiService, type BriefingStreamEvent } from '../api';
+import {
+  computeStreamDelay,
+  ensureMinDelay,
+  isTestRuntime,
+  randomBetween,
+} from '../services/demoPacing';
 import { cn } from '../utils';
 
 interface TraceLog {
@@ -80,8 +86,10 @@ const scrollTraceToBottom = () => {
 
 const loadHistory = async () => {
   loading.value = true;
+  const startedAt = Date.now();
   try {
     const res = await apiService.getBriefingHistory(15);
+    await ensureMinDelay(startedAt, 480, 720);
     const fetched = Array.isArray(res) ? res : [];
     if (streamingDraft.value && streamingDraft.value.content) {
       const rest = fetched.filter((x) => x.briefingDate !== streamingDraft.value.briefingDate);
@@ -93,6 +101,7 @@ const loadHistory = async () => {
       selectedBriefing.value = history.value[0];
     }
   } catch (e) {
+    await ensureMinDelay(startedAt, 420, 650);
     console.error('加载简报历史失败', e);
   } finally {
     loading.value = false;
@@ -156,25 +165,37 @@ const startDisplayEngine = () => {
           status: trace.level === 'DEBUG' ? 'info' : 'success',
         });
         scrollTraceToBottom();
-        delay = 320;
+        delay = randomBetween(820, 1320);
       }
     } else if (contentQueue.value.length > 0) {
-      const chunkStep = contentQueue.value.splice(0, 2).join('');
+      let step = 1;
+      if (contentQueue.value.length > 1) {
+        const first = contentQueue.value[0];
+        if (!/[\n。！？；：，、]/.test(first)) {
+          step = 2;
+        }
+      }
+      const chunkStep = contentQueue.value.splice(0, step).join('');
       if (chunkStep) {
         bufferedContent.value += chunkStep;
         if (streamingDraft.value) {
           streamingDraft.value.content = bufferedContent.value;
         }
       }
-      delay = 14;
+      delay = computeStreamDelay(chunkStep, { baseMin: 28, baseMax: 54, stallChance: 0.08 });
     } else {
-      delay = 80;
+      delay = 100;
     }
 
     displayTimeout = setTimeout(processNext, delay);
   };
 
-  processNext();
+  const initialDelay = isSkipping.value || isTestRuntime() ? 0 : randomBetween(850, 1250);
+  if (initialDelay > 0) {
+    displayTimeout = setTimeout(processNext, initialDelay);
+  } else {
+    processNext();
+  }
 };
 
 const skipAnimation = () => {

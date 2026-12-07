@@ -23,6 +23,7 @@
 - [x] **M14-C: 服务间认证与前端稳定性（P1/P2）**: 定时简报、生长曲线、告警仿真补齐 JWT 透传与服务令牌签发；修复 `AnatomyPig3D` 异步卸载全量 WebGL 销毁与初始角度居中、`SmartBarn3DStage` 离屏暂停、IoT 布尔契约、本地时区日期及登出取消语音合成
 - [x] **M15: GitHub Actions CI/CD 流水线与页间服务器 HTTPS 隔离部署**: 搭建 `.github/workflows/ci.yml` + `deploy.yml` 并推至 GitHub `LiJzd/liangtouwu02`；前后端及 AI 服务独立部署至 `https://39.107.204.200/liangtouwu/` 并完成真机浏览器全链路验收
 - [x] **M16: 按 `dinggao-motion-ui`（定稿）标准完成全站 UI 光学与机械阻尼重构**: 清零彩球散景、彩虹环与 `backdrop-filter` 磨砂塑料感，落地黑白双舞台 + 唯一冰蓝/钴蓝焦点、WebGL2 液态玻璃折射导航轨 (`DinggaoLiquidDock`)、精密磁力游标刻度尺 (`DinggaoVernierRuler`)、蓝宝石球面表镜体温盘 (`DinggaoOpticalDial`) 与帧率无关弹簧阻尼（61/61 单测全绿 + 两轮多视口真机浏览器验收通过）
+- [x] **M17: 网页演示加载缓冲、AI 推理卡顿节奏调优与纯网页三段实机演示稿编排**: 封装 `demoPacing.ts`（单测零延迟隔离），为 `Dashboard`/`Monitor`/`Alerts`/`GrowthCurve`/`DailyBriefing`/`PigBot` 接入数据同步缓冲、ReAct 思考停顿与流式微卡顿（64/64 单测全绿），并输出 `docs/智能体网页演示流程与口稿.md`
 
 ### 中优先级 (P1)
 - [x] 配置前端 Vite `manualChunks` 拆分 Three.js 与 ECharts 独立异步 Chunk（主业务包由 2.15MB 降至 209KB）

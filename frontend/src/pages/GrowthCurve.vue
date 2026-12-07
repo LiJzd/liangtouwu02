@@ -24,6 +24,12 @@ import {
   Zap,
 } from 'lucide-vue-next';
 import { apiService, type InspectionStreamEvent } from '../api';
+import {
+  computeStreamDelay,
+  ensureMinDelay,
+  isTestRuntime,
+  randomBetween,
+} from '../services/demoPacing';
 import AnatomyPig3D, { type PigPartId } from '../components/AnatomyPig3D.vue';
 import { cn } from '../utils';
 
@@ -120,6 +126,8 @@ const isChartPending = ref(false);
 
 const directHistoricalPoints = ref<HistoricalPoint[]>([]);
 const directCurvePoints = ref<CurvePoint[]>([]);
+const pendingHistoricalPoints = ref<HistoricalPoint[]>([]);
+const pendingCurvePoints = ref<CurvePoint[]>([]);
 
 const traceQueue = ref<TraceLog[]>([]);
 const contentQueue = ref<string[]>([]);
@@ -128,6 +136,7 @@ const isSkipping = ref(false);
 let displayTimeout: ReturnType<typeof setTimeout> | null = null;
 let chartPendingTimer: ReturnType<typeof setTimeout> | null = null;
 let traceCleanupTimer: ReturnType<typeof setTimeout> | null = null;
+let curveFlushTimer: ReturnType<typeof setTimeout> | null = null;
 
 const traceLogs = ref<TraceLog[]>([]);
 const displayTraceLogs = ref<TraceLog[]>([]);
@@ -325,21 +334,40 @@ const loadPigs = async () => {
   isLoadingPigs.value = true;
   pigsError.value = '';
   pigsList.value = [];
+  const startedAt = Date.now();
   try {
     const res = await apiService.getPigsList();
     if (!res || res.code !== 200 || !Array.isArray(res.data)) {
       throw new Error(res?.message || '获取猪只列表失败');
     }
+    await ensureMinDelay(startedAt, 550, 850);
     pigsList.value = res.data;
   } catch (error: any) {
+    await ensureMinDelay(startedAt, 450, 700);
     pigsError.value = error?.message || '获取猪只列表失败';
   } finally {
     isLoadingPigs.value = false;
   }
 };
 
+const flushPendingCurveData = () => {
+  if (curveFlushTimer) {
+    clearTimeout(curveFlushTimer);
+    curveFlushTimer = null;
+  }
+  if (pendingHistoricalPoints.value.length > 0) {
+    directHistoricalPoints.value = pendingHistoricalPoints.value;
+    pendingHistoricalPoints.value = [];
+  }
+  if (pendingCurvePoints.value.length > 0) {
+    directCurvePoints.value = pendingCurvePoints.value;
+    pendingCurvePoints.value = [];
+  }
+};
+
 const skipAnimation = () => {
   isSkipping.value = true;
+  flushPendingCurveData();
   while (traceQueue.value.length > 0) {
     const t = traceQueue.value.shift();
     if (t) displayTraceLogs.value.push(t);
@@ -359,6 +387,10 @@ const skipAnimation = () => {
 
 const startDisplayEngine = () => {
   if (displayTimeout) clearTimeout(displayTimeout);
+  if (curveFlushTimer) {
+    clearTimeout(curveFlushTimer);
+    curveFlushTimer = null;
+  }
   isTraceDone.value = false;
   isSkipping.value = false;
 
@@ -377,7 +409,7 @@ const startDisplayEngine = () => {
           if (panel) panel.scrollTop = panel.scrollHeight;
         });
       }
-      const delay = nextDelay !== null ? nextDelay : Math.floor(Math.random() * 180) + 280;
+      const delay = nextDelay !== null ? nextDelay : randomBetween(780, 1280);
       displayTimeout = setTimeout(processNext, delay);
       return;
     }
@@ -389,15 +421,26 @@ const startDisplayEngine = () => {
     const canStartContent =
       isTraceDone.value || (traceQueue.value.length === 0 && contentQueue.value.length > 5);
     if (canStartContent) {
+      flushPendingCurveData();
       if (contentQueue.value.length > 0) {
         isTraceDone.value = true;
         if (bufferedReportContent.value.length === 0) {
           rightPanelView.value = 'report';
         }
-        const chunk = contentQueue.value.shift() || '';
+        let step = 1;
+        if (contentQueue.value.length > 1) {
+          const first = contentQueue.value[0];
+          if (!/[\n。！？；：，、]/.test(first)) {
+            step = 2;
+          }
+        }
+        const chunk = contentQueue.value.splice(0, step).join('');
         bufferedReportContent.value += chunk;
 
-        const charDelay = nextDelay !== null ? nextDelay : Math.floor(Math.random() * 10) + 14;
+        const charDelay =
+          nextDelay !== null
+            ? nextDelay
+            : computeStreamDelay(chunk, { baseMin: 26, baseMax: 52, stallChance: 0.08 });
         displayTimeout = setTimeout(processNext, charDelay);
       } else if (!isGeneratingReport.value) {
         displayTimeout = null;
@@ -411,14 +454,19 @@ const startDisplayEngine = () => {
           }, 350);
         });
       } else {
-        displayTimeout = setTimeout(processNext, 100);
+        displayTimeout = setTimeout(processNext, 120);
       }
     } else {
-      displayTimeout = setTimeout(processNext, 100);
+      displayTimeout = setTimeout(processNext, 120);
     }
   };
 
-  processNext();
+  const initialDelay = isTestRuntime() ? 0 : randomBetween(850, 1250);
+  if (initialDelay > 0) {
+    displayTimeout = setTimeout(processNext, initialDelay);
+  } else {
+    processNext();
+  }
 };
 
 const handleStreamEvent = (pigId: string, event: InspectionStreamEvent) => {
@@ -467,8 +515,23 @@ const handleStreamEvent = (pigId: string, event: InspectionStreamEvent) => {
 
   if (event.event === 'curve_data') {
     const data = event.data as { historical: HistoricalPoint[]; forecast: CurvePoint[] };
-    if (data.historical) directHistoricalPoints.value = data.historical;
-    if (data.forecast) directCurvePoints.value = data.forecast;
+    if (isSkipping.value) {
+      if (data.historical) directHistoricalPoints.value = data.historical;
+      if (data.forecast) directCurvePoints.value = data.forecast;
+    } else {
+      if (data.historical) pendingHistoricalPoints.value = data.historical;
+      if (data.forecast) pendingCurvePoints.value = data.forecast;
+      if (!curveFlushTimer && !isTestRuntime()) {
+        curveFlushTimer = setTimeout(() => {
+          if (displayTraceLogs.value.length === 0 && traceQueue.value.length === 0) {
+            flushPendingCurveData();
+          }
+          curveFlushTimer = null;
+        }, 1250);
+      } else if (isTestRuntime()) {
+        flushPendingCurveData();
+      }
+    }
     return;
   }
 
@@ -505,6 +568,8 @@ const loadReport = async (pigId: string) => {
   reportError.value = '';
   directHistoricalPoints.value = [];
   directCurvePoints.value = [];
+  pendingHistoricalPoints.value = [];
+  pendingCurvePoints.value = [];
   traceLogs.value = [];
   displayTraceLogs.value = [];
   traceQueue.value = [];
@@ -575,6 +640,12 @@ const backToList = () => {
     clearTimeout(displayTimeout);
     displayTimeout = null;
   }
+  if (curveFlushTimer) {
+    clearTimeout(curveFlushTimer);
+    curveFlushTimer = null;
+  }
+  pendingHistoricalPoints.value = [];
+  pendingCurvePoints.value = [];
   if (chartPendingTimer) {
     clearTimeout(chartPendingTimer);
     chartPendingTimer = null;
@@ -731,7 +802,7 @@ const renderGrowthChart = () => {
   growthChart.setOption(
     {
       animation: true,
-      animationDuration: 1100,
+      animationDuration: 1400,
       grid: { top: 44, right: 20, bottom: 30, left: 48 },
       legend: {
         data: ['历史实测', 'Gompertz 预测'],
@@ -938,6 +1009,7 @@ onMounted(async () => {
 
 onUnmounted(() => {
   if (displayTimeout) clearTimeout(displayTimeout);
+  if (curveFlushTimer) clearTimeout(curveFlushTimer);
   if (chartPendingTimer) clearTimeout(chartPendingTimer);
   if (traceCleanupTimer) clearTimeout(traceCleanupTimer);
   if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
@@ -990,7 +1062,7 @@ onUnmounted(() => {
         </button>
 
         <button
-          v-if="selectedPig && isGeneratingReport && !isSkipping"
+          v-if="selectedPig && (isGeneratingReport || traceQueue.length > 0 || contentQueue.length > 0) && !isSkipping"
           type="button"
           class="apple-btn-emerald !py-2 !px-4 !text-sm"
           @click="skipAnimation"

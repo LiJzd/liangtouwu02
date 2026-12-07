@@ -16,6 +16,7 @@ import {
 } from 'lucide-vue-next';
 import { apiService, type Alert } from '../api';
 import { ALERT_RECEIVED_EVENT, removeCachedAlertsByIds } from '../services/alertVoice';
+import { ensureMinDelay } from '../services/demoPacing';
 import AnatomyPig3D, { PIG_ANATOMY_PARTS, type PigPartId } from '../components/AnatomyPig3D.vue';
 import { cn } from '../utils';
 
@@ -205,8 +206,10 @@ const riskCards = computed(() => [
 
 async function loadAlerts() {
   loading.value = true;
+  const startedAt = Date.now();
   try {
     const response = await apiService.getAlerts();
+    await ensureMinDelay(startedAt, 550, 880);
     const payload = Array.isArray(response?.data) ? response.data : [];
 
     const rawCache = window.sessionStorage.getItem('liangtouwu-pigbot-alert-cache');
@@ -241,6 +244,7 @@ async function loadAlerts() {
       focusedAlert.value = allAlerts.value[0];
     }
   } catch (error) {
+    await ensureMinDelay(startedAt, 450, 700);
     console.error('Failed to load alerts:', error);
   } finally {
     loading.value = false;

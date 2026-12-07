@@ -27,6 +27,12 @@ import {
 } from 'lucide-vue-next';
 import { apiService, type Alert } from '../api';
 import {
+  computeStreamDelay,
+  ensureMinDelay,
+  jitterDelay,
+  waitMs,
+} from '../services/demoPacing';
+import {
   ALERT_RECEIVED_EVENT,
   buildPigBotAlertCacheKey,
   consumePendingPigBotAlerts,
@@ -96,6 +102,7 @@ let activeMediaStream: MediaStream | null = null;
 let routeQuerySendTimer: ReturnType<typeof setTimeout> | null = null;
 let traceDelayCleanupTimer: ReturnType<typeof setTimeout> | null = null;
 let audioChunks: Blob[] = [];
+let isComponentUnmounted = false;
 const handledAlertKeys = new Set<string>();
 
 function syncTextareaHeight() {
@@ -111,7 +118,7 @@ function inferPartFromText(text: string): PigPartId | null {
   if (/高热|发热|体温|耳|颅|脑/.test(text)) return 'head';
   if (/呼吸|咳嗽|氨气|喘|胸|肺|心/.test(text)) return 'thorax';
   if (/跛|腿|蹄|步态|伤|关节/.test(text)) return 'limbs';
-  if (/采食|进食|饮水|料肉比|腹|消化|肠|胃|肝/.test(text)) return 'abdomen';
+  if (/采食|进食|饮水|料肉比|腹|消化|肠|胃|肝|拉稀|腹泻|吃东西|食欲|排泄|呕吐/.test(text)) return 'abdomen';
   if (/攻击|咬尾|臀|火腿|肾/.test(text)) return 'caudal';
   if (/背膘|体重|出栏|生长|脊/.test(text)) return 'dorsal';
   return null;
@@ -239,13 +246,42 @@ function buildClinicalExpertFallback(queryText: string, part: PigPartId) {
   return { pigCode, ...protocols[part] };
 }
 
+async function streamAssistantReply(assistantMsg: ChatMessage, fullText: string) {
+  assistantMsg.isTyping = false;
+  assistantMsg.content = '';
+
+  let cursor = 0;
+  while (cursor < fullText.length) {
+    if (isComponentUnmounted) return;
+    let step = Math.min(3, fullText.length - cursor);
+    const sliceCandidate = fullText.slice(cursor, cursor + step);
+    const breakMatch = sliceCandidate.match(/[\n。！？；：，、]/);
+    if (breakMatch && typeof breakMatch.index === 'number') {
+      step = breakMatch.index + 1;
+    }
+
+    const piece = fullText.slice(cursor, cursor + step);
+    assistantMsg.content += piece;
+    cursor += step;
+    void scrollToBottom();
+
+    const delayMs = computeStreamDelay(piece, {
+      baseMin: 34,
+      baseMax: 66,
+      stallChance: 0.09,
+    });
+    if (delayMs > 0) {
+      await waitMs(delayMs);
+    }
+  }
+}
+
 async function runGracefulClinicalFallback(
   queryText: string,
   typingMsgId: string,
   part: PigPartId,
 ) {
   const plan = buildClinicalExpertFallback(queryText, part);
-  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
   const nowStr = () =>
     new Date().toLocaleTimeString('zh-CN', {
       hour: '2-digit',
@@ -255,6 +291,7 @@ async function runGracefulClinicalFallback(
     });
 
   const pushTrace = (entry: Omit<TraceLog, 'id' | 'timestamp'>) => {
+    if (isComponentUnmounted) return;
     traceLogs.value.push({
       ...entry,
       id: `local_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -267,13 +304,17 @@ async function runGracefulClinicalFallback(
     });
   };
 
+  await jitterDelay(750, 1150);
+  if (isComponentUnmounted) return;
+
   pushTrace({
     type: 'thought',
     agent: 'Supervisor · 临床路由核',
     content: `已解析问诊实体 **${plan.pigCode}** 与解剖靶区（\`${part.toUpperCase()}\`），正在并行调度物联网遥测工具与两头乌临床兽医知识库。`,
     isFolded: false,
   });
-  await sleep(240);
+  await jitterDelay(750, 1100);
+  if (isComponentUnmounted) return;
 
   pushTrace({
     type: 'action',
@@ -283,7 +324,8 @@ async function runGracefulClinicalFallback(
     raw: { tool: plan.sensorTool, input: plan.sensorInput },
     isFolded: false,
   });
-  await sleep(260);
+  await jitterDelay(950, 1450);
+  if (isComponentUnmounted) return;
 
   pushTrace({
     type: 'observation',
@@ -292,7 +334,8 @@ async function runGracefulClinicalFallback(
     content: plan.sensorObs,
     isFolded: false,
   });
-  await sleep(220);
+  await jitterDelay(700, 1050);
+  if (isComponentUnmounted) return;
 
   pushTrace({
     type: 'action',
@@ -302,7 +345,8 @@ async function runGracefulClinicalFallback(
     raw: { tool: 'search_jinhua_vet_knowledge_graph', input: JSON.stringify({ query: plan.ragQuery, top_k: 3 }, null, 2) },
     isFolded: true,
   });
-  await sleep(220);
+  await jitterDelay(900, 1400);
+  if (isComponentUnmounted) return;
 
   pushTrace({
     type: 'observation',
@@ -311,18 +355,17 @@ async function runGracefulClinicalFallback(
     content: plan.ragObs,
     isFolded: false,
   });
+  await jitterDelay(750, 1150);
+  if (isComponentUnmounted) return;
 
   const assistantMsg = messages.value.find((m) => m.id === typingMsgId);
   if (assistantMsg) {
-    assistantMsg.isTyping = false;
-    assistantMsg.content = '';
-    const step = 14;
-    for (let i = 0; i < plan.answer.length; i += step) {
-      assistantMsg.content += plan.answer.slice(i, i + step);
-      await sleep(16);
-      void scrollToBottom();
-    }
+    await streamAssistantReply(assistantMsg, plan.answer);
   }
+  if (isComponentUnmounted) return;
+
+  await jitterDelay(350, 600);
+  if (isComponentUnmounted) return;
 
   pushTrace({
     type: 'final_answer',
@@ -495,6 +538,7 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  isComponentUnmounted = true;
   window.removeEventListener(ALERT_RECEIVED_EVENT, handleRealtimeAlert as EventListener);
   if (routeQuerySendTimer) clearTimeout(routeQuerySendTimer);
   if (traceDelayCleanupTimer) clearTimeout(traceDelayCleanupTimer);
@@ -603,6 +647,8 @@ const handleSend = async () => {
   await scrollToBottom();
 
   const traceId = `tr_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  const requestStartedAt = Date.now();
+  let hasStreamedChunks = false;
   traceLogs.value = [];
   sideMode.value = 'trace';
 
@@ -633,13 +679,8 @@ const handleSend = async () => {
       } else if (rawEvent.type === 'final_answer') {
         content = rawEvent.data?.answer || '';
         title = '得出专家结论';
-
-        const assistantMsg = messages.value.find((m) => m.id === typingMsgId);
-        if (assistantMsg && content) {
-          assistantMsg.isTyping = false;
-          assistantMsg.content = content;
-        }
       } else if (rawEvent.type === 'final_answer_chunk') {
+        hasStreamedChunks = true;
         const assistantMsg = messages.value.find((m) => m.id === typingMsgId);
         if (assistantMsg) {
           assistantMsg.isTyping = false;
@@ -724,12 +765,17 @@ const handleSend = async () => {
           if (traceCleanup === currentCleanup) traceCleanup = null;
           currentCleanup = null;
         }
+        await ensureMinDelay(requestStartedAt, 650, 950);
+        if (isComponentUnmounted) return;
         traceLogs.value = [];
         await runGracefulClinicalFallback(text || '生猪临床体态问诊', typingMsgId, inferred);
       } else {
-        assistantMsg.isTyping = false;
-        if (!assistantMsg.content) {
-          assistantMsg.content = replyText;
+        if (!hasStreamedChunks && !assistantMsg.content) {
+          await ensureMinDelay(requestStartedAt, 1100, 1650);
+          if (isComponentUnmounted) return;
+          await streamAssistantReply(assistantMsg, replyText);
+        } else {
+          assistantMsg.isTyping = false;
         }
         if (response.image) {
           assistantMsg.image = `data:image/png;base64,${response.image}`;
@@ -743,6 +789,8 @@ const handleSend = async () => {
       if (traceCleanup === currentCleanup) traceCleanup = null;
       currentCleanup = null;
     }
+    await ensureMinDelay(requestStartedAt, 650, 950);
+    if (isComponentUnmounted) return;
     traceLogs.value = [];
     await runGracefulClinicalFallback(text || '生猪临床体态问诊', typingMsgId, inferred);
   } finally {

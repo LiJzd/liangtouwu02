@@ -70,6 +70,7 @@ export type InspectionStreamEvent =
 // 每日简报流事件类型（对接 /inspection/briefing/stream）
 export type BriefingStreamEvent =
     | { event: 'status'; data: { message?: string } }
+    | { event: 'trace'; data: { message?: string; level?: string; agent?: string } }
     | { event: 'chunk'; data: { text?: string } }
     | { event: 'done'; data: { code?: number; message?: string; timestamp?: string } }
     | { event: 'error'; data: { code?: number; message?: string; detail?: string } };
@@ -720,8 +721,44 @@ export const apiService = {
     streamBriefing: async (onEvent: (event: import('./api').BriefingStreamEvent) => void, traceId?: string) => {
         // Mock 流式输出（公共函数）
         const runMockStream = async () => {
-            onEvent({ event: 'status', data: { message: '正在激活模拟简报链路...' } });
-            await delay(600);
+            onEvent({ event: 'status', data: { message: '正在唤醒多智能体诊断引擎...' } });
+            await delay(550);
+            onEvent({
+                event: 'trace',
+                data: {
+                    agent: 'DataAgent',
+                    level: 'INFO',
+                    message: '正在汇总当前在栏 100 头两头乌耳温、采食量与饮水站时序记录…'
+                }
+            });
+            await delay(420);
+            onEvent({
+                event: 'trace',
+                data: {
+                    agent: 'EnvTelemetry',
+                    level: 'DEBUG',
+                    message: '已完成各猪舍温湿度与底层氨气 (NH3) 周期采样校验（均处于适宜窗口）'
+                }
+            });
+            await delay(420);
+            onEvent({
+                event: 'trace',
+                data: {
+                    agent: 'AlertCorrelator',
+                    level: 'INFO',
+                    message: '已关联 3D 病灶定位仪异常个体记录（PIG-001 / PIG-003 纳入重点跟踪）'
+                }
+            });
+            await delay(420);
+            onEvent({
+                event: 'trace',
+                data: {
+                    agent: 'BriefingSynthesizer',
+                    level: 'INFO',
+                    message: '交叉核验各项指标分项求和一致，开始撰写结构化每日健康特辑'
+                }
+            });
+            await delay(300);
             const today = formatLocalDate();
             const mockContent = generateMockBriefingContent(today, 0);
             onEvent({ event: 'status', data: { message: '正在构建简报内容帧...' } });
@@ -827,12 +864,48 @@ export const apiService = {
     ) => {
         // Mock 流（公共函数）
         const runMockStream = async () => {
-            onEvent({ event: 'status', data: { message: '正在激活模拟认知链路...' } });
+            onEvent({ event: 'status', data: { message: '正在唤醒双轨生长动力学引擎...' } });
             await delay(500);
+            onEvent({
+                event: 'trace',
+                data: {
+                    agent: 'Supervisor · 数据路由',
+                    level: 'INFO',
+                    message: `已从电子耳标数据库读取 ${pigId} 历史月龄称重序列与采食节律。`
+                }
+            });
+            await delay(420);
+            onEvent({
+                event: 'trace',
+                data: {
+                    agent: 'GompertzEngine · 数值轨',
+                    level: 'DEBUG',
+                    message: '正在基于 Gompertz 生长方程与舍内微气候残差拟合出栏体重轨迹…'
+                }
+            });
+            await delay(420);
+            const lifecycle = buildMockLifecycle(pigId);
+            const forecast = buildMockGrowthCurve(pigId);
+            onEvent({
+                event: 'curve_data',
+                data: {
+                    historical: lifecycle.map((d) => ({ month: d.month, weight: d.weight_kg })),
+                    forecast
+                }
+            });
+            onEvent({
+                event: 'trace',
+                data: {
+                    agent: 'VetNutritionAgent · 认知轨',
+                    level: 'INFO',
+                    message: '生长拐点与净能/赖氨酸配比核验完成，正在生成个性化养殖建议。'
+                }
+            });
+            await delay(320);
             const mockReport = buildMockPigInspectionReport(pigId);
             const mockMarkdown = mockReport.report;
             onEvent({ event: 'status', data: { message: '正在构建 Markdown 响应帧...' } });
-            const chunkSize = 15;
+            const chunkSize = 18;
             for (let i = 0; i < mockMarkdown.length; i += chunkSize) {
                 onEvent({ event: 'chunk', data: { text: mockMarkdown.slice(i, i + chunkSize) } });
                 await delay(40);
