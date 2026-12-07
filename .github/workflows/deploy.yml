@@ -181,7 +181,7 @@ jobs:
           if [ ! -f "$BASE/backend/.migration_008_applied" ] && [ -f "$BASE/backend/migrations/008_sync_demo_farm_data.sql" ]; then
             echo "Applying one-time idempotent migration 008..."
             sudo systemctl stop liangtouwu-backend.service || true
-            sudo python3 - "$BASE" <<'PYEOF'
+            if ! sudo python3 - "$BASE" <<'PYEOF'
           import os
           import re
           import shlex
@@ -203,7 +203,7 @@ jobs:
           exec_args = []
 
           def parse_env_file(path):
-              if not os.path.isfile(path):
+              if not path or not os.path.isfile(path):
                   return
               with open(path, "r", encoding="utf-8", errors="replace") as f:
                   for raw in f:
@@ -218,6 +218,17 @@ jobs:
                       if len(v) >= 2 and v[0] == v[-1] and v[0] in ("'", '"'):
                           v = v[1:-1]
                       env_vars[k] = v
+
+          def expand_env(val):
+              if val is None:
+                  return ""
+              def _repl(m):
+                  key = m.group(1)
+                  default = m.group(2)
+                  if key in env_vars:
+                      return env_vars[key]
+                  return default if default is not None else ""
+              return re.sub(r"\$\{([A-Za-z0-9_]+)(?::([^}]*))?\}", _repl, str(val))
 
           parse_env_file(os.path.join(base, "liangtouwu.env"))
 
@@ -257,9 +268,54 @@ jobs:
                   pk, pv = arg[2:].split("=", 1)
                   cli_props[pk] = pv
 
-          db_url = cli_props.get("spring.datasource.url") or env_vars.get("SPRING_DATASOURCE_URL") or env_vars.get("MYSQL_URL") or ""
-          db_user = cli_props.get("spring.datasource.username") or env_vars.get("SPRING_DATASOURCE_USERNAME") or env_vars.get("MYSQL_USERNAME") or ""
-          db_pass = cli_props.get("spring.datasource.password") or env_vars.get("SPRING_DATASOURCE_PASSWORD") or env_vars.get("MYSQL_PASSWORD") or ""
+          yml_candidates = []
+          yml_paths = [
+              os.path.join(work_dir, "application-prod.yml"),
+              os.path.join(work_dir, "application.yml"),
+              os.path.join(base, "backend", "application-prod.yml"),
+              os.path.join(base, "backend", "application.yml"),
+              os.path.join(base, "application-prod.yml"),
+              os.path.join(base, "application.yml"),
+          ]
+          for loc_key in ("spring.config.additional-location", "spring.config.location"):
+              if loc_key in cli_props:
+                  for item in cli_props[loc_key].split(","):
+                      p = expand_env(item.strip().replace("file:", ""))
+                      if os.path.isdir(p):
+                          yml_paths.insert(0, os.path.join(p, "application-prod.yml"))
+                          yml_paths.insert(1, os.path.join(p, "application.yml"))
+                      elif p:
+                          yml_paths.insert(0, p)
+
+          yml_url = ""
+          seen_yml = set()
+          for yp in yml_paths:
+              if not yp or yp in seen_yml or not os.path.isfile(yp):
+                  continue
+              seen_yml.add(yp)
+              with open(yp, "r", encoding="utf-8", errors="replace") as yf:
+                  txt = yf.read()
+              m_u = re.search(r"^\s*username:\s*(.+)$", txt, re.M)
+              m_p = re.search(r"^\s*password:\s*(.*)$", txt, re.M)
+              m_url = re.search(r"^\s*url:\s*(.+)$", txt, re.M)
+              if m_url and not yml_url:
+                  yml_url = expand_env(m_url.group(1).strip().strip("'\""))
+              if m_u or m_p:
+                  yu = expand_env(m_u.group(1).strip().strip("'\"")) if m_u else ""
+                  ypw = expand_env(m_p.group(1).strip().strip("'\"")) if m_p else ""
+                  yml_candidates.append((f"yml:{os.path.basename(yp)}", yu, ypw))
+
+          db_url = ""
+          for cand_url in (
+              cli_props.get("spring.datasource.url"),
+              env_vars.get("SPRING_DATASOURCE_URL"),
+              env_vars.get("MYSQL_URL"),
+              yml_url,
+          ):
+              expanded = expand_env(cand_url).strip() if cand_url is not None else ""
+              if expanded:
+                  db_url = expanded
+                  break
 
           if not db_url:
               raise RuntimeError("Could not resolve datasource URL from liangtouwu.env or systemd unit")
@@ -281,6 +337,27 @@ jobs:
           trace_db = f"{db_base}.trace.db"
           if not os.path.isfile(mv_db):
               raise RuntimeError(f"H2 database file not found: {mv_db}")
+
+          candidates = []
+          seen_creds = set()
+          def add_cand(source, user_val, pass_val):
+              u = expand_env(user_val)
+              p = expand_env(pass_val)
+              key = (u, p)
+              if key not in seen_creds:
+                  seen_creds.add(key)
+                  candidates.append((source, u, p))
+
+          if "spring.datasource.username" in cli_props or "spring.datasource.password" in cli_props:
+              add_cand("cli_props", cli_props.get("spring.datasource.username", ""), cli_props.get("spring.datasource.password", ""))
+          if "SPRING_DATASOURCE_USERNAME" in env_vars or "SPRING_DATASOURCE_PASSWORD" in env_vars:
+              add_cand("SPRING_DATASOURCE", env_vars.get("SPRING_DATASOURCE_USERNAME", ""), env_vars.get("SPRING_DATASOURCE_PASSWORD", ""))
+          if "MYSQL_USERNAME" in env_vars or "MYSQL_PASSWORD" in env_vars:
+              add_cand("MYSQL", env_vars.get("MYSQL_USERNAME", ""), env_vars.get("MYSQL_PASSWORD", ""))
+          for src, yu, ypw in yml_candidates:
+              add_cand(src, yu, ypw)
+          add_cand("h2_default", "sa", "")
+          add_cand("h2_empty", "", "")
 
           st = os.stat(mv_db)
           os.makedirs(backup_dir, exist_ok=True)
@@ -304,9 +381,26 @@ jobs:
                   if not h2_jar:
                       raise RuntimeError("H2 jar not found inside backend jar")
 
+                  matched = None
+                  for source, u, p in candidates:
+                      probe_cmd = ["java", "-Dfile.encoding=UTF-8", "-cp", h2_jar, "org.h2.tools.Shell", "-url", db_url]
+                      if u or p:
+                          probe_cmd.extend(["-user", u, "-password", p])
+                      probe_cmd.extend(["-sql", "SELECT 1;"])
+                      probe = subprocess.run(probe_cmd, capture_output=True, text=True)
+                      if probe.returncode == 0:
+                          matched = (source, u, p)
+                          print(f"Matched credential source: {source}")
+                          break
+
+                  if not matched:
+                      tried = ", ".join(s for s, _, _ in candidates)
+                      raise RuntimeError(f"All credential candidates failed H2 SELECT 1 probe: [{tried}]")
+
+                  source, mu, mp = matched
                   cmd = ["java", "-Dfile.encoding=UTF-8", "-cp", h2_jar, "org.h2.tools.RunScript", "-url", db_url]
-                  if db_user:
-                      cmd.extend(["-user", db_user, "-password", db_pass])
+                  if mu or mp:
+                      cmd.extend(["-user", mu, "-password", mp])
                   cmd.extend(["-script", sql_path])
 
                   res = subprocess.run(cmd, capture_output=True, text=True)
@@ -327,6 +421,11 @@ jobs:
                   os.chown(trace_db, st.st_uid, st.st_gid)
               raise
           PYEOF
+            then
+              echo "Migration 008 failed! Restoring backend service..."
+              sudo systemctl start liangtouwu-backend.service || true
+              exit 1
+            fi
           fi
 
           sudo systemctl restart liangtouwu-ai.service
