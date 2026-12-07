@@ -142,12 +142,12 @@ const startDisplayEngine = () => {
           status: trace.level === 'DEBUG' ? 'info' : 'success',
         });
         scrollTraceToBottom();
-        delay = randomBetween(520, 820);
+        delay = randomBetween(1250, 1900);
       }
     } else if (contentQueue.value.length > 0) {
-      let step = Math.min(9, contentQueue.value.length);
+      let step = Math.min(5, contentQueue.value.length);
       const probe = contentQueue.value.slice(0, step).join('');
-      const breakMatch = probe.match(/[\n。！？]/);
+      const breakMatch = probe.match(/[\n。！？；：，、]/);
       if (breakMatch && typeof breakMatch.index === 'number') {
         step = breakMatch.index + 1;
       }
@@ -158,7 +158,7 @@ const startDisplayEngine = () => {
           streamingDraft.value.content = bufferedContent.value;
         }
       }
-      delay = computeStreamDelay(chunkStep, { baseMin: 18, baseMax: 34, stallChance: 0.07 });
+      delay = computeStreamDelay(chunkStep, { baseMin: 36, baseMax: 68, stallChance: 0.12 });
     } else {
       delay = 100;
     }
@@ -166,7 +166,7 @@ const startDisplayEngine = () => {
     displayTimeout = setTimeout(processNext, delay);
   };
 
-  const initialDelay = isTestRuntime() ? 0 : randomBetween(550, 850);
+  const initialDelay = isTestRuntime() ? 0 : randomBetween(1300, 1900);
   if (initialDelay > 0) {
     displayTimeout = setTimeout(processNext, initialDelay);
   } else {
@@ -378,7 +378,7 @@ onUnmounted(() => {
       </aside>
 
       <!-- 阅读器与深黑推理舱 -->
-      <div class="lg:col-span-9 flex flex-col xl:flex-row gap-6 min-h-0 overflow-hidden">
+      <div class="lg:col-span-9 flex flex-col lg:flex-row gap-6 min-h-0 overflow-hidden">
         <section class="flex-1 apple-glass !rounded-[26px] flex flex-col min-h-[420px] overflow-hidden">
           <div class="px-6 py-4 border-b border-black/[0.06] flex items-center justify-between shrink-0">
             <div class="flex items-center gap-2.5 min-w-0">
@@ -421,7 +421,7 @@ onUnmounted(() => {
               >
                 <PanelRightClose v-if="showTraceDrawer" class="w-4 h-4" />
                 <PanelRightOpen v-else class="w-4 h-4" />
-                <span class="hidden sm:inline">推理过程</span>
+                <span class="hidden sm:inline">{{ showTraceDrawer ? '收起推理' : '推理过程' }}</span>
               </button>
             </div>
           </div>
@@ -461,7 +461,7 @@ onUnmounted(() => {
         <aside
           v-if="showTraceDrawer || isStreaming || displayTraceLogs.length > 0"
           v-show="showTraceDrawer || isStreaming"
-          class="w-full xl:w-72 apple-glass-dark !bg-[#050608] p-4 flex flex-col overflow-hidden shrink-0 max-h-72 xl:max-h-none"
+          class="w-full lg:w-72 apple-glass-dark !bg-[#050608] p-4 flex flex-col overflow-hidden shrink-0 max-h-72 lg:max-h-none"
         >
           <div class="pb-3 border-b border-white/10 flex items-center gap-2 shrink-0">
             <BrainCircuit :class="['w-4 h-4', isStreaming ? 'text-[#7DD3FC] animate-pulse' : 'text-white/60']" />

@@ -384,7 +384,7 @@ const startDisplayEngine = () => {
           if (panel) panel.scrollTop = panel.scrollHeight;
         });
       }
-      displayTimeout = setTimeout(processNext, randomBetween(520, 820));
+      displayTimeout = setTimeout(processNext, randomBetween(1150, 1750));
       return;
     }
 
@@ -401,9 +401,9 @@ const startDisplayEngine = () => {
         if (bufferedReportContent.value.length === 0) {
           rightPanelView.value = 'report';
         }
-        let step = Math.min(8, contentQueue.value.length);
+        let step = Math.min(4, contentQueue.value.length);
         const probe = contentQueue.value.slice(0, step).join('');
-        const breakMatch = probe.match(/[\n。！？]/);
+        const breakMatch = probe.match(/[\n。！？；：，、]/);
         if (breakMatch && typeof breakMatch.index === 'number') {
           step = breakMatch.index + 1;
         }
@@ -411,9 +411,9 @@ const startDisplayEngine = () => {
         bufferedReportContent.value += chunk;
 
         const charDelay = computeStreamDelay(chunk, {
-          baseMin: 18,
-          baseMax: 34,
-          stallChance: 0.07,
+          baseMin: 40,
+          baseMax: 74,
+          stallChance: 0.12,
         });
         displayTimeout = setTimeout(processNext, charDelay);
       } else if (!isGeneratingReport.value) {
@@ -435,7 +435,7 @@ const startDisplayEngine = () => {
     }
   };
 
-  const initialDelay = isTestRuntime() ? 0 : randomBetween(550, 850);
+  const initialDelay = isTestRuntime() ? 0 : randomBetween(1300, 1900);
   if (initialDelay > 0) {
     displayTimeout = setTimeout(processNext, initialDelay);
   } else {

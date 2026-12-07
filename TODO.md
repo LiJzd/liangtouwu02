@@ -27,6 +27,7 @@
 - [x] **M18: 清除全站内置预设问题与“一眼假”破绽 + 对齐四人顺序彩排交互**: 删除 `PigBot` 快捷问题/自动填句、`GrowthCurve`/`DailyBriefing`「立即显示」按钮及 `示范源`/`演示栏位`/`健康标本` 等文案，加固 `PIG-099` ReAct 空值容错与远程猪场实况抓拍兜底，重写 `docs/智能体网页演示流程与口稿.md`（64/64 单测全绿）
 - [x] **M19: 全流程真机浏览器实操核验与跨页数据口径闭环**: 打通本地 Java (`:18081`) + Python AI (`:18002`) + Vite (`:5173`) 联调并完成 9 页真机走查，统一 `98 头`/`38.8 °C`/`0.78 m³`/`22.8–24.6 °C`/`测温保育舍`/`2026-12-07` 全站数据口径，修复 `Layout` 顶栏遮挡与 `PigBot` 断点，微调 `GrowthCurve`/`DailyBriefing` 流式出字节奏（`tsc`/`64/64 vitest`/`vite build`/`mvn test`/浏览器二次复测全绿）
 - [x] **M20: 线上三项差异闭环与自动化迁移 008**: 移除 `data.sql` 离线通道统一 `3/3 在线`，补充前端通配路由兜底消除 `/smart-barn` 白屏（`66/66 vitest`），编写 `backend/migrations/008_sync_demo_farm_data.sql` 与 `008_rollback.sql` 并接入 `.github/workflows/deploy.yml` 远端备份与幂等执行（`mvn test` 53/53、H2 双次执行及 AI `8 + 441` pytest 全绿）
+- [x] **M21: PigBOT 6 分支真实意图分流 + 慢推理节拍对齐口稿**: 根治圈舍/正常猪只误套高热预案与 `/anatomy` 上下文串台，放慢 PigBOT/生长曲线/每日简报思考停顿与流式吐字至拟真慢推理体感（`~13–33s`），修复每日简报「保育舍」与「收起推理」按钮状态（`tsc`/66/66 单测/`vite build` + AI `8/8` pytest 全绿）
 
 ### 中优先级 (P1)
 - [x] 配置前端 Vite `manualChunks` 拆分 Three.js 与 ECharts 独立异步 Chunk（主业务包由 2.15MB 降至 209KB）

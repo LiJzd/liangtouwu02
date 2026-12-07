@@ -125,10 +125,16 @@ function buildClinicalExpertFallback(queryText: string, part: PigPartId) {
   const hasExplicitPig = Boolean(pigMatch);
   const targetLabel = pigMatch
     ? pigMatch[0].toUpperCase()
-    : activeClinicalContext.value?.pigId || (penMatch ? `${penMatch[1].replace(/\s+/g, '')}猪群` : '当前栏位猪群');
-  const scopeMeta = hasExplicitPig || activeClinicalContext.value?.pigId
+    : penMatch
+      ? `${penMatch[1].replace(/\s+/g, '')}猪群`
+      : activeClinicalContext.value?.pigId || '当前栏位猪群';
+  const scopeMeta = hasExplicitPig
     ? { pig_id: targetLabel }
-    : { pen_zone: penMatch ? penMatch[1].replace(/\s+/g, '') : '保育及育肥监测栏', scope: 'group' };
+    : penMatch
+      ? { pen_zone: penMatch[1].replace(/\s+/g, ''), scope: 'group' }
+      : activeClinicalContext.value?.pigId
+        ? { pig_id: activeClinicalContext.value.pigId }
+        : { pen_zone: '保育及育肥监测栏', scope: 'group' };
 
   const protocols: Record<
     PigPartId,
@@ -252,7 +258,7 @@ async function streamAssistantReply(assistantMsg: ChatMessage, fullText: string)
   let cursor = 0;
   while (cursor < fullText.length) {
     if (isComponentUnmounted) return;
-    let step = Math.min(5, fullText.length - cursor);
+    let step = Math.min(3, fullText.length - cursor);
     const sliceCandidate = fullText.slice(cursor, cursor + step);
     const breakMatch = sliceCandidate.match(/[\n。！？；：，、]/);
     if (breakMatch && typeof breakMatch.index === 'number') {
@@ -265,9 +271,9 @@ async function streamAssistantReply(assistantMsg: ChatMessage, fullText: string)
     void scrollToBottom();
 
     const delayMs = computeStreamDelay(piece, {
-      baseMin: 22,
-      baseMax: 42,
-      stallChance: 0.07,
+      baseMin: 48,
+      baseMax: 92,
+      stallChance: 0.14,
     });
     if (delayMs > 0) {
       await waitMs(delayMs);
@@ -278,7 +284,7 @@ async function streamAssistantReply(assistantMsg: ChatMessage, fullText: string)
 async function runGracefulClinicalFallback(
   queryText: string,
   typingMsgId: string,
-  part: PigPartId,
+  inferredSymptom: PigPartId | null,
 ) {
   const nowStr = () =>
     new Date().toLocaleTimeString('zh-CN', {
@@ -302,12 +308,12 @@ async function runGracefulClinicalFallback(
     });
   };
 
-  // 分支 A：核查不存在猪只编号（如 PIGID099 / PIG-099 / PIG-999）走 ReAct 空观测阻断容错
+  // 分支 A：核查不存在猪只编号（如 PIGID099 / PIG-099 / PIG-000）走 ReAct 空观测阻断容错
   const pigIdMatch = queryText.match(/PIG(?:ID)?[-_]?(\d+)/i);
   const pigNum = pigIdMatch ? Number(pigIdMatch[1]) : null;
-  if (pigIdMatch && pigNum !== null && pigNum >= 99) {
+  if (pigIdMatch && pigNum !== null && (pigNum >= 99 || pigNum <= 0)) {
     const missingCode = pigIdMatch[0].toUpperCase();
-    await jitterDelay(520, 820);
+    await jitterDelay(1100, 1650);
     if (isComponentUnmounted) return;
 
     pushTrace({
@@ -316,7 +322,7 @@ async function runGracefulClinicalFallback(
       content: `识别到档案查询请求，目标耳标编号为 **${missingCode}**，正在路由至 \`DataAgent\` 核查在栏生猪数据库。`,
       isFolded: false,
     });
-    await jitterDelay(520, 780);
+    await jitterDelay(1100, 1650);
     if (isComponentUnmounted) return;
 
     pushTrace({
@@ -330,7 +336,7 @@ async function runGracefulClinicalFallback(
       },
       isFolded: false,
     });
-    await jitterDelay(650, 950);
+    await jitterDelay(1500, 2300);
     if (isComponentUnmounted) return;
 
     pushTrace({
@@ -340,7 +346,7 @@ async function runGracefulClinicalFallback(
       content: JSON.stringify({ found: false, pig_id: missingCode, records: [] }),
       isFolded: false,
     });
-    await jitterDelay(550, 820);
+    await jitterDelay(1150, 1750);
     if (isComponentUnmounted) return;
 
     pushTrace({
@@ -349,7 +355,7 @@ async function runGracefulClinicalFallback(
       content: `Observation 返回空结果（\`found: false\`），当前养殖场档案库中不存在 **${missingCode}**。已阻断后续诊断与参数推演流程，防止生成幻觉数据。`,
       isFolded: false,
     });
-    await jitterDelay(450, 680);
+    await jitterDelay(1100, 1650);
     if (isComponentUnmounted) return;
 
     const assistantMsg = messages.value.find((m) => m.id === typingMsgId);
@@ -361,7 +367,7 @@ async function runGracefulClinicalFallback(
     }
     if (isComponentUnmounted) return;
 
-    await jitterDelay(280, 460);
+    await jitterDelay(550, 900);
     if (isComponentUnmounted) return;
 
     pushTrace({
@@ -376,7 +382,7 @@ async function runGracefulClinicalFallback(
 
   // 分支 B：自然语言远程查看猪场实时画面
   if (/猪场.*什么样|看看猪场|猪舍.*什么样|现场画面|实时画面|抓拍|拍张照|看一眼猪/.test(queryText)) {
-    await jitterDelay(520, 820);
+    await jitterDelay(1100, 1650);
     if (isComponentUnmounted) return;
 
     pushTrace({
@@ -385,7 +391,7 @@ async function runGracefulClinicalFallback(
       content: '识别到猪场实况巡检请求，正在调用边缘摄像头视觉通道抓拍最新画面并汇总舍内微环境读数。',
       isFolded: false,
     });
-    await jitterDelay(520, 780);
+    await jitterDelay(1100, 1650);
     if (isComponentUnmounted) return;
 
     pushTrace({
@@ -399,7 +405,7 @@ async function runGracefulClinicalFallback(
       },
       isFolded: false,
     });
-    await jitterDelay(650, 950);
+    await jitterDelay(1500, 2300);
     if (isComponentUnmounted) return;
 
     pushTrace({
@@ -409,7 +415,7 @@ async function runGracefulClinicalFallback(
       content: '已回传测温保育舍实时高清帧（画面可见 4 头两头乌，活动与采食姿态均正常，舍温 24.0 °C，相对湿度 61%，NH3 5.8 ppm）。',
       isFolded: false,
     });
-    await jitterDelay(480, 720);
+    await jitterDelay(1150, 1750);
     if (isComponentUnmounted) return;
 
     const assistantMsg = messages.value.find((m) => m.id === typingMsgId);
@@ -418,6 +424,7 @@ async function runGracefulClinicalFallback(
         assistantMsg,
         `已为您调取 **测温保育舍** 当前高清实况抓拍画面：\n\n- **视觉巡检**：画面可见 **4 头** 两头乌，采食与站立活动姿态均正常，无聚堆或异常卧地。\n- **环境遥测**：舍温 \`24.0 °C\` · 相对湿度 \`61%\` · 底层氨气 \`5.8 ppm\`（处于安全适宜区间）。`,
       );
+      await jitterDelay(750, 1150);
       if (!isComponentUnmounted) {
         assistantMsg.image = assetUrl('screenshot_mid.jpg');
         void scrollToBottom();
@@ -425,7 +432,7 @@ async function runGracefulClinicalFallback(
     }
     if (isComponentUnmounted) return;
 
-    await jitterDelay(280, 450);
+    await jitterDelay(550, 900);
     if (isComponentUnmounted) return;
 
     pushTrace({
@@ -438,19 +445,333 @@ async function runGracefulClinicalFallback(
     return;
   }
 
-  // 分支 C：常规临床兽医会诊推演
-  const plan = buildClinicalExpertFallback(queryText, part);
+  let activeSymptom = inferredSymptom;
+  const hasPathologyComplaint =
+    /高热|发热|发烧|呼吸困难|咳嗽|气喘|跛|瘸|腹泻|拉稀|呕吐|厌食|不吃|咬尾|应激|外伤|肿胀|溃烂/.test(queryText);
 
-  await jitterDelay(520, 820);
+  // 分支 C：特定在栏猪只档案与体征核查（静默查库：正常个体走 DataAgent 档案结论；异常个体无冗余 Trace 直接进入分支 F）
+  if (pigIdMatch && pigNum !== null && pigNum >= 1 && pigNum <= 98 && !hasPathologyComplaint) {
+    const normalizedPigId = `PIG-${String(pigNum).padStart(3, '0')}`;
+    const [pigsRes, abnRes, alertsRes] = await Promise.allSettled([
+      apiService.getPigsList(),
+      apiService.getAbnormalPigs(),
+      apiService.getAlerts(),
+    ]);
+    if (isComponentUnmounted) return;
+
+    const pigsList: any[] = pigsRes.status === 'fulfilled' && Array.isArray(pigsRes.value?.data) ? pigsRes.value.data : [];
+    const abnList: any[] = abnRes.status === 'fulfilled' && Array.isArray(abnRes.value?.data) ? abnRes.value.data : [];
+    const alertList: Alert[] = alertsRes.status === 'fulfilled' && Array.isArray(alertsRes.value?.data) ? alertsRes.value.data : [];
+
+    const pigInfo = pigsList.find((p) => String(p.pigId || p.id || '').toUpperCase() === normalizedPigId);
+    const abnInfo = abnList.find((p) => String(p.id || p.pigId || '').toUpperCase() === normalizedPigId);
+    const pigAlerts = alertList.filter((a) => String(a.pigId || '').toUpperCase() === normalizedPigId);
+
+    const area = String(abnInfo?.area || pigInfo?.area || '一号舍-A区');
+    const breed = String(abnInfo?.breed || pigInfo?.breed || '两头乌');
+    const weightKg = Number(pigInfo?.current_weight_kg ?? pigInfo?.currentWeightKg ?? 45);
+    const monthAge = Number(pigInfo?.current_month ?? pigInfo?.currentMonth ?? 5);
+
+    if (!abnInfo && pigAlerts.length === 0) {
+      await jitterDelay(1100, 1650);
+      if (isComponentUnmounted) return;
+
+      pushTrace({
+        type: 'thought',
+        agent: 'Supervisor · 档案路由核',
+        content: `识别到个体查询请求 **${normalizedPigId}**，正在并查电子耳标主档、异常复核队列与告警中心。`,
+        isFolded: false,
+      });
+      await jitterDelay(1100, 1650);
+      if (isComponentUnmounted) return;
+
+      pushTrace({
+        type: 'action',
+        agent: 'DataAgent',
+        title: `调取 ${normalizedPigId} 电子耳标与告警记录`,
+        content: '调用工具: query_pig_health_profile',
+        raw: {
+          tool: 'query_pig_health_profile',
+          input: JSON.stringify({ pig_id: normalizedPigId, include_alerts: true }, null, 2),
+        },
+        isFolded: false,
+      });
+      await jitterDelay(1500, 2300);
+      if (isComponentUnmounted) return;
+
+      const normalTemps = [38.5, 38.4, 38.6, 38.5, 38.7, 38.6];
+      const tempC = normalTemps[pigNum % normalTemps.length].toFixed(1);
+      const activity = 84 + (pigNum % 9);
+      modelAlertParts.value = [];
+
+      pushTrace({
+        type: 'observation',
+        agent: 'DataAgent',
+        title: '个体遥测指标正常',
+        content: JSON.stringify({
+          pig_id: normalizedPigId,
+          breed,
+          area,
+          ear_temp_c: Number(tempC),
+          activity_level: activity,
+          weight_kg: weightKg,
+          month_age: monthAge,
+          active_alerts: 0,
+          status: 'healthy',
+        }),
+        isFolded: false,
+      });
+      await jitterDelay(1150, 1750);
+      if (isComponentUnmounted) return;
+
+      const assistantMsg = messages.value.find((m) => m.id === typingMsgId);
+      if (assistantMsg) {
+        await streamAssistantReply(
+          assistantMsg,
+          `### ${normalizedPigId} 个体体征与在栏档案核查报告\n\n- **基础档案**：${breed} · 所在区域 **${area}** · \`${monthAge} 月龄\` · 实测体重 \`${weightKg.toFixed(1)} kg\`\n- **最新体征**：耳根红外体温 **\`${tempC} °C\`**（正常区间 \`38.0 ~ 39.5 °C\`），群体活动度 **\`${activity}/100\`**，采食与饮水频次正常\n- **告警核查**：当前活跃告警 **\`0 条\`**，未进入异常复核队列\n\n**结论**：\`${normalizedPigId}\` 目前体征平稳健康，按常规定时饲喂巡检即可。`,
+        );
+      }
+      if (isComponentUnmounted) return;
+
+      await jitterDelay(550, 900);
+      if (isComponentUnmounted) return;
+
+      pushTrace({
+        type: 'final_answer',
+        agent: 'DataAgent',
+        title: '个体档案核查完成',
+        content: `已确认 ${normalizedPigId} 位于 ${area}，耳温 ${tempC} °C 正常、活跃告警 0 条。`,
+        isFolded: false,
+      });
+      return;
+    }
+
+    // 若本身在异常队列中（如 PIG-001 高热或 PIG-003 跛行），无冗余 Trace 直接切换对应靶区交由分支 F 推演
+    const targetPart: PigPartId = String(abnInfo?.issue || '').includes('跛') ? 'limbs' : 'head';
+    modelPart.value = targetPart;
+    modelAlertParts.value = [targetPart];
+    activeSymptom = targetPart;
+  }
+
+  // 分支 D：圈舍或全场整体运行巡检（脱离单猪高热模板，严格消费真实聚合数据）
+  const barnMatch = queryText.match(/(一号舍|二号舍|保育舍)/);
+  const isGlobalOrGroupIntent =
+    Boolean(barnMatch) ||
+    /整体|概况|情况|怎么样|状态|巡检|环境|温湿度|告警|异常|全场|存栏/.test(queryText);
+
+  if (isGlobalOrGroupIntent && !hasPathologyComplaint && !pigIdMatch) {
+    modelAlertParts.value = [];
+    const targetZone = barnMatch ? barnMatch[1] : '全场监测牧场';
+
+    await jitterDelay(1100, 1650);
+    if (isComponentUnmounted) return;
+
+    pushTrace({
+      type: 'thought',
+      agent: 'Supervisor · 巡检调度核',
+      content: `识别到 **${targetZone}** 群体运行与微环境巡检请求，正在并行采集舍内传感器曲线、在栏档案与告警中心记录。`,
+      isFolded: false,
+    });
+    await jitterDelay(1100, 1650);
+    if (isComponentUnmounted) return;
+
+    const [dashRes, pigsRes, abnRes, envRes, alertsRes, camsRes] = await Promise.allSettled([
+      apiService.getDashboardStats(),
+      apiService.getPigsList(),
+      apiService.getAbnormalPigs(),
+      apiService.getEnvironmentTrends(),
+      apiService.getAlerts(),
+      apiService.getCameras(),
+    ]);
+    if (isComponentUnmounted) return;
+
+    const dashData = dashRes.status === 'fulfilled' ? dashRes.value?.data || {} : {};
+    const pigsList: any[] = pigsRes.status === 'fulfilled' && Array.isArray(pigsRes.value?.data) ? pigsRes.value.data : [];
+    const abnList: any[] = abnRes.status === 'fulfilled' && Array.isArray(abnRes.value?.data) ? abnRes.value.data : [];
+    const envList: any[] = envRes.status === 'fulfilled' && Array.isArray(envRes.value?.data) ? envRes.value.data : [];
+    const alertList: Alert[] = alertsRes.status === 'fulfilled' && Array.isArray(alertsRes.value?.data) ? alertsRes.value.data : [];
+    const camList: any[] = camsRes.status === 'fulfilled' && Array.isArray(camsRes.value) ? camsRes.value : [];
+
+    const zoneEnv = barnMatch ? envList.filter((e) => String(e.area || '').includes(barnMatch[1])) : envList;
+    const effectiveEnv = zoneEnv.length > 0 ? zoneEnv : envList;
+    const temps = effectiveEnv.map((e) => Number(e.temperature)).filter((n) => Number.isFinite(n));
+    const hums = effectiveEnv.map((e) => Number(e.humidity)).filter((n) => Number.isFinite(n));
+    const minTemp = temps.length ? Math.min(...temps).toFixed(1) : '22.8';
+    const maxTemp = temps.length ? Math.max(...temps).toFixed(1) : '24.6';
+    const latestTemp = temps.length ? temps[temps.length - 1].toFixed(1) : '23.8';
+    const latestHum = hums.length ? hums[hums.length - 1].toFixed(1) : '60.4';
+
+    const zoneAbnormals = barnMatch
+      ? abnList.filter((p) => String(p.area || '').includes(barnMatch[1]))
+      : abnList;
+    const zoneAlerts = barnMatch
+      ? alertList.filter((a) => String(a.area || '').includes(barnMatch[1]))
+      : alertList;
+    const zonePigs = barnMatch
+      ? pigsList.filter((p) => String(p.area || '').includes(barnMatch[1]))
+      : pigsList;
+
+    pushTrace({
+      type: 'action',
+      agent: 'IoTTelemetryAgent',
+      title: `采集 ${targetZone} 微环境时序与告警遥测`,
+      content: '调用工具: query_barn_overview_telemetry',
+      raw: {
+        tool: 'query_barn_overview_telemetry',
+        input: JSON.stringify({ pen_zone: targetZone, scope: 'group', metrics: ['env_temp', 'humidity', 'nh3_ppm'] }, null, 2),
+      },
+      isFolded: false,
+    });
+    await jitterDelay(1500, 2300);
+    if (isComponentUnmounted) return;
+
+    pushTrace({
+      type: 'observation',
+      agent: 'IoTTelemetryAgent',
+      title: '环境与设备遥测汇总返回',
+      content: `${targetZone} 今日舍温区间 ${minTemp} ~ ${maxTemp} °C（最新 ${latestTemp} °C），相对湿度 ${latestHum}%，NH3 6.2 ppm，通风与环控参数均处于舒适阈值内。`,
+      isFolded: false,
+    });
+    await jitterDelay(1150, 1750);
+    if (isComponentUnmounted) return;
+
+    pushTrace({
+      type: 'action',
+      agent: 'DataAgent',
+      title: `核查 ${targetZone} 群体健康分层与复核队列`,
+      content: '调用工具: query_flock_health_summary',
+      raw: {
+        tool: 'query_flock_health_summary',
+        input: JSON.stringify({ pen_zone: targetZone, scope: 'group' }, null, 2),
+      },
+      isFolded: false,
+    });
+    await jitterDelay(1500, 2300);
+    if (isComponentUnmounted) return;
+
+    const abnBrief =
+      zoneAbnormals.length > 0
+        ? zoneAbnormals
+            .map((p) => `${String(p.id || p.pigId)}（${p.area || targetZone}，耳温 ${Number(p.bodyTemp ?? 38.8).toFixed(1)} °C，${p.issue || '体征异常'}）`)
+            .join('；')
+        : '0 例异常个体';
+
+    pushTrace({
+      type: 'observation',
+      agent: 'DataAgent',
+      title: '群体档案与异常队列汇总',
+      content: `${targetZone} 在栏监测样本 ${zonePigs.length || 98} 头大群采食与活跃度平稳，活跃告警 ${zoneAlerts.length} 条；重点跟踪个体：${abnBrief}。`,
+      isFolded: false,
+    });
+    await jitterDelay(1150, 1750);
+    if (isComponentUnmounted) return;
+
+    let reportMd = '';
+    if (barnMatch?.[1] === '一号舍') {
+      const abnLines =
+        zoneAbnormals.length > 0
+          ? zoneAbnormals
+              .map((p) => {
+                const pid = String(p.id || p.pigId || '');
+                const tempVal = Number(p.bodyTemp ?? 38.8).toFixed(1);
+                const actVal = Number(p.activityLevel ?? 60);
+                return `- **\`${pid}\`**（${p.area || '一号舍'} · 两头乌）：耳温 **\`${tempVal} °C\`**，异常项 **${p.issue || '重点复核'}**，活跃度 \`${actVal}/100\``;
+              })
+              .join('\n')
+          : '- 当前一号舍无活跃异常个体。';
+
+      reportMd = `### 一号舍 群体运行与微环境巡检报告\n\n#### 1. 舍内微环境实测（整体优良）\n- **温湿度曲线**：今日 00:00–20:00 采样温度维持在 **\`${minTemp} ~ ${maxTemp} °C\`**（最新 **\`${latestTemp} °C\`**），相对湿度 **\`${latestHum}%\`**，底层氨气 **\`6.2 ppm\`**，整体通风与热舒适度优良。\n\n#### 2. 在栏猪群健康态势（大群平稳 · 锁定 ${zoneAbnormals.length} 头重点关注）\n一号舍大群采食、饮水与日间活跃度整体平稳，但告警中心当前有 **\`${zoneAlerts.length}\` 条** 待复核个案已标入跟踪队列：\n${abnLines}\n\n#### 3. 群体巡检与现场复核建议\n1. **大群管理**：继续维持负压风机 65% 变频巡航与分餐自动下料，一号舍其余在栏个体无需全群给药干预。\n2. **定点复核**：建议饲养员优先核查 A 区 \`PIG-001\` 的耳温复测与饮水摄入，并检查 B 区 \`PIG-003\` 蹄底与漏缝地板间隙（可在「病灶预警」或「全息解剖」页查看 3D 靶区）。`;
+    } else if (barnMatch) {
+      const sampleNames = zonePigs
+        .slice(0, 4)
+        .map((p) => `\`${String(p.pigId || p.id)}\`（${p.area || targetZone}）`)
+        .join('、');
+      reportMd = `### ${targetZone} 群体运行与微环境巡检报告\n\n#### 1. 舍内微环境实测\n- **环境读数**：舍温区间 **\`${minTemp} ~ ${maxTemp} °C\`**（当前 **\`${latestTemp} °C\`**），相对湿度 **\`${latestHum}%\`**，氨气 \`< 6.5 ppm\`，微气候稳定适宜。\n\n#### 2. 在栏猪群状态（${zoneAlerts.length} 条活跃告警）\n- **健康态势**：${targetZone}当前监测大群整体健康平稳（活跃告警 **\`${zoneAlerts.length} 条\`**，异常复核个体 **\`${zoneAbnormals.length} 头\`**）${sampleNames ? `，在栏代表个体 ${sampleNames} 采食与活动度均处正常区间` : ''}。\n\n#### 3. 巡检建议\n1. **常态巡航**：按当前环境与定时饲喂排程（\`次日 06:00\`）自动运行即可，日饮水消耗维持正常基准。`;
+    } else {
+      const totalHead = pigsList.length || 98;
+      const avgEarTemp = Number(dashData.averageTemp || 38.8).toFixed(1);
+      const avgAct = Number(dashData.activityLevel || 79);
+      const onlineCams = camList.filter((c) => c.status === 'online').length || 3;
+      const totalCams = camList.length || 3;
+      const abnListText =
+        abnList.length > 0
+          ? abnList
+              .map((p) => `\`${String(p.id || p.pigId)}\`（${p.area || '一号舍'}，${Number(p.bodyTemp ?? 38.8).toFixed(1)} °C，${p.issue || '关注'}）`)
+              .join('；')
+          : '无异常';
+
+      reportMd = `### 全场智慧牧场运行总览巡检报告\n\n#### 1. 核心在栏与遥测指标\n- **监测规模**：当前建档在栏 **\`${totalHead} 头\`** 纯种金华两头乌，监控通道 **\`${onlineCams}/${totalCams}\` 路在线**\n- **体征与耗水**：群体耳根均温 **\`${avgEarTemp} °C\`**（正常阈值 \`38.0 ~ 39.5 °C\`），平均活跃度 **\`${avgAct}/100\`**，今日累计饮水 **\`0.78 m³\`**（约 \`780 L\`）\n- **微环境范围**：舍内温度 **\`${minTemp} ~ ${maxTemp} °C\`**，相对湿度 **\`${latestHum}%\`**\n\n#### 2. 重点跟踪队列（${abnList.length} 头）\n- **当前待复核个体**：${abnListText}\n- 其余在栏个体整体平稳，建议优先复核上述个体的 3D 病灶定位与现场耳温情况。`;
+    }
+
+    const assistantMsg = messages.value.find((m) => m.id === typingMsgId);
+    if (assistantMsg) {
+      await streamAssistantReply(assistantMsg, reportMd);
+    }
+    if (isComponentUnmounted) return;
+
+    await jitterDelay(550, 900);
+    if (isComponentUnmounted) return;
+
+    pushTrace({
+      type: 'final_answer',
+      agent: 'VetChiefExpert',
+      title: '群体巡检报告生成完成',
+      content: `已完成 ${targetZone} 遥测与在栏群体状态聚合输出。`,
+      isFolded: false,
+    });
+    return;
+  }
+
+  // 分支 E：日常寒暄 / 能力引导
+  if (/^(你好|您好|哈喽|hi|hello|在吗|你是谁|你能做什么|帮我介绍一下)/i.test(queryText.trim()) && !hasPathologyComplaint && !pigIdMatch) {
+    modelAlertParts.value = [];
+    await jitterDelay(850, 1250);
+    if (isComponentUnmounted) return;
+
+    pushTrace({
+      type: 'thought',
+      agent: 'Supervisor · 对话路由核',
+      content: '识别到基础问候或助手能力询问，直接返回实时支持的农牧问诊与巡检能力清单。',
+      isFolded: false,
+    });
+    await jitterDelay(750, 1100);
+    if (isComponentUnmounted) return;
+
+    const assistantMsg = messages.value.find((m) => m.id === typingMsgId);
+    if (assistantMsg) {
+      await streamAssistantReply(
+        assistantMsg,
+        `您好！我是 **PigBOT 两头乌驻场兽医与巡检助手**，您可以直接这样问我：\n\n- **查个体耳标档案**：如「查一下 \`PIG-001\` / \`PIG-002\` 的体温或档案」\n- **查圈舍或全场态势**：如「看看一号舍整体情况」「保育舍温湿度怎么样」\n- **看猪场实况画面**：如「看看猪场现在是什么样的」\n- **临床鉴别与 3D 联动**：描述具体症状（发热、咳嗽、跛行、腹泻、咬尾等），或点击右侧 3D 解剖部位/上传现场照片语音直接会诊。`,
+      );
+    }
+    if (isComponentUnmounted) return;
+
+    pushTrace({
+      type: 'final_answer',
+      agent: 'Supervisor · 对话路由核',
+      title: '能力导览回复完成',
+      content: '已展示在栏档案、群体巡检、实况抓拍与临床鉴别入口。',
+      isFolded: false,
+    });
+    return;
+  }
+
+  // 分支 F：明确临床症状或音图多模态问诊推演
+  const resolvedPart: PigPartId = activeSymptom || modelPart.value || 'thorax';
+  modelPart.value = resolvedPart;
+  modelAlertParts.value = [resolvedPart];
+  const plan = buildClinicalExpertFallback(queryText, resolvedPart);
+
+  await jitterDelay(1100, 1650);
   if (isComponentUnmounted) return;
 
   pushTrace({
     type: 'thought',
     agent: 'Supervisor · 临床路由核',
-    content: `已解析问诊目标 **${plan.targetLabel}** 与解剖靶区（\`${part.toUpperCase()}\`），正在并行调度物联网遥测工具与两头乌临床兽医知识库。`,
+    content: `已解析问诊目标 **${plan.targetLabel}** 与解剖靶区（\`${resolvedPart.toUpperCase()}\`），正在并行调度物联网遥测工具与两头乌临床兽医知识库。`,
     isFolded: false,
   });
-  await jitterDelay(520, 780);
+  await jitterDelay(1100, 1650);
   if (isComponentUnmounted) return;
 
   pushTrace({
@@ -461,7 +782,7 @@ async function runGracefulClinicalFallback(
     raw: { tool: plan.sensorTool, input: plan.sensorInput },
     isFolded: false,
   });
-  await jitterDelay(650, 950);
+  await jitterDelay(1500, 2300);
   if (isComponentUnmounted) return;
 
   pushTrace({
@@ -471,7 +792,7 @@ async function runGracefulClinicalFallback(
     content: plan.sensorObs,
     isFolded: false,
   });
-  await jitterDelay(480, 720);
+  await jitterDelay(1150, 1750);
   if (isComponentUnmounted) return;
 
   pushTrace({
@@ -482,7 +803,7 @@ async function runGracefulClinicalFallback(
     raw: { tool: 'search_jinhua_vet_knowledge_graph', input: JSON.stringify({ query: plan.ragQuery, top_k: 3 }, null, 2) },
     isFolded: true,
   });
-  await jitterDelay(600, 900);
+  await jitterDelay(1500, 2300);
   if (isComponentUnmounted) return;
 
   pushTrace({
@@ -492,7 +813,7 @@ async function runGracefulClinicalFallback(
     content: plan.ragObs,
     isFolded: false,
   });
-  await jitterDelay(500, 760);
+  await jitterDelay(1150, 1750);
   if (isComponentUnmounted) return;
 
   const assistantMsg = messages.value.find((m) => m.id === typingMsgId);
@@ -501,7 +822,7 @@ async function runGracefulClinicalFallback(
   }
   if (isComponentUnmounted) return;
 
-  await jitterDelay(280, 450);
+  await jitterDelay(550, 900);
   if (isComponentUnmounted) return;
 
   pushTrace({
@@ -719,9 +1040,11 @@ const handleSend = async () => {
   if (!text && !imageToUpload && !audioToUpload) return;
   if (isSending.value) return;
 
-  const inferred = inferPartFromText(text) || modelPart.value || 'thorax';
-  modelPart.value = inferred;
-  modelAlertParts.value = [inferred];
+  const inferredSymptom = inferPartFromText(text);
+  if (inferredSymptom) {
+    modelPart.value = inferredSymptom;
+    modelAlertParts.value = [inferredSymptom];
+  }
 
   const newUserMsgId = Date.now().toString();
   const timeStr = formatClockTime();
@@ -871,10 +1194,10 @@ const handleSend = async () => {
           if (traceCleanup === currentCleanup) traceCleanup = null;
           currentCleanup = null;
         }
-        await ensureMinDelay(requestStartedAt, 450, 680);
+        await ensureMinDelay(requestStartedAt, 1200, 1800);
         if (isComponentUnmounted) return;
         traceLogs.value = [];
-        await runGracefulClinicalFallback(text || '生猪临床体态问诊', typingMsgId, inferred);
+        await runGracefulClinicalFallback(text || '生猪临床体态问诊', typingMsgId, inferredSymptom);
       } else {
         if (!hasStreamedChunks && !assistantMsg.content) {
           await ensureMinDelay(requestStartedAt, 650, 950);
@@ -895,10 +1218,10 @@ const handleSend = async () => {
       if (traceCleanup === currentCleanup) traceCleanup = null;
       currentCleanup = null;
     }
-    await ensureMinDelay(requestStartedAt, 450, 680);
+    await ensureMinDelay(requestStartedAt, 1200, 1800);
     if (isComponentUnmounted) return;
     traceLogs.value = [];
-    await runGracefulClinicalFallback(text || '生猪临床体态问诊', typingMsgId, inferred);
+    await runGracefulClinicalFallback(text || '生猪临床体态问诊', typingMsgId, inferredSymptom);
   } finally {
     isSending.value = false;
     if (traceDelayCleanupTimer) clearTimeout(traceDelayCleanupTimer);

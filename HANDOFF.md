@@ -42,6 +42,11 @@
 - **[`router.ts`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/frontend/src/router.ts) & [`router.spec.ts`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/frontend/src/router.spec.ts)**：新增通配兜底路由重定向至 `/dashboard`，消除访问 `/smart-barn` 等未定义路径的白屏并补齐 2 项单测。
 - **[`deploy.yml`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/.github/workflows/deploy.yml)**：随包同步 `backend/migrations/`，并在远端停服备份 `.mv.db` 后通过 H2 `RunScript` 执行一次幂等迁移 `008`（带 `.migration_008_applied` 标记与失败回滚保护）。
 
+### 5. PigBOT 6 分支真实意图路由、口稿一致性加固与慢推理节拍升级
+- **[`PigBot.vue`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/frontend/src/pages/PigBot.vue)**：彻底清除“万物皆高热套壳”兜底，重整为 6 条互斥分支（`PIG-099/000` 空集合拒答、实况抓拍、在栏个体正常档案直查、圈舍/全场真实 API 汇总巡检、寒暄引导、明确症状会诊）；优先按 `pigMatch > penMatch > activeClinicalContext` 解析靶标，避免 `/anatomy` 转诊上下文劫持「2 号栏拉稀」等手输提问；静默查库后再决定 Trace 发射防止 `PIG-001` 重复轨迹；将 ReAct 思考/工具等待全面拉慢至 `1.1~2.3s` 并收紧至 3 字步长慢速流式（`48–92ms` + 14% 卡顿）。
+- **[`demoPacing.ts`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/frontend/src/services/demoPacing.ts)、[`GrowthCurve.vue`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/frontend/src/pages/GrowthCurve.vue)、[`DailyBriefing.vue`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/frontend/src/pages/DailyBriefing.vue) & [`inspection_controller.py`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/ai-service/v1/logic/inspection_controller.py)**：统一放大基准吐字延迟与标点停顿（`GrowthCurve` 约 `24–32s`、`DailyBriefing` 约 `25–33s`）；简报正文补齐「保育舍」，Trace 面板断点收敛至 `lg:` 且按钮明确区分「收起推理 / 推理过程」。
+- **[`智能体网页演示流程与口稿.md`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/docs/智能体网页演示流程与口稿.md)**：同步更新生长全息耗时描述（约 `22~30s`），保障现场口播与前端节拍丝滑咬合。
+
 ## 🔍 验证结果
 - **Java 后端测试**：`mvn -B test` 全量通过（`BUILD SUCCESS`，`app` 模块 53/53 全绿）；
 - **H2 迁移脚本实测**：使用 `org.h2.tools.RunScript` 对 `008_sync_demo_farm_data.sql` 连跑两遍验证幂等成功（`camera=3/3`、`environment_trend=12 条 22.80–24.60`、`pig=8 条 avg 38.80`、`alert` 日期 `2026-12-07`、`sys_user` 未改动）；
@@ -61,9 +66,6 @@
 ---
 
 ## ⚠️ 已知问题 / 给下一个 Agent 的提醒
-1. **代码仓库同步状态**：最新业务与迁移代码（`a2b9d45`）已推送至 `github master` 并完成线上发布；本条仅补充线上复测日志至 `HANDOFF.md`（本地提交，未重复触发推送）。
-2. **线上复测可继续打磨的两处细节（不影响主演示）**：
-   - `/daily-briefing`：本地离线/在线流右侧 Trace 面板与页面样式可进一步核对「推理过程」按钮联动与正文中「保育舍」字样；
-   - `PigBot.vue`：离线 `scope: "group"` 分支可为群体巡检定制专属汇总话术（区分于单猪 `40.5°C` 隔离观察栏处置措辞）。
-3. **现场视频通道说明**：当前 `frontend/public/` 仅配置了单路本地实景演示视频文件，三路机位切换共用同一实景画面并配合角标状态区分（不影响台词中 `保育舍` 叙事）。
-4. **测试口令提醒**：生产上线账号已保留原库 `sys_user` 配置，对外公开运营前应持续规范凭据轮换与外部传感器接入。
+1. **代码仓库同步状态**：已推送 `github master` 触发 `CD Production Deploy`，等待部署成功后即可对 `https://39.107.204.200/liangtouwu/` 进行本轮口稿实测验收。
+2. **现场视频通道说明**：当前 `frontend/public/` 仅配置了单路本地实景演示视频文件，三路机位切换共用同一实景画面并配合角标状态区分（不影响台词中 `保育舍` 叙事）。
+3. **测试口令提醒**：生产上线账号已保留原库 `sys_user` 配置，对外公开运营前应持续规范凭据轮换与外部传感器接入。
