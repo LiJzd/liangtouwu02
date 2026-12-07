@@ -1,50 +1,45 @@
 # 🤝 交接文档 (HANDOFF.md)
 
-## 📌 当前状态（2026-12-07 全站演示节奏卡顿调优 & 纯网页三段实机演示流程定稿）
+## 📌 当前状态（2026-12-07 去内置问题/去假破绽优化 & 对齐四人顺序彩排全流程定稿）
 - **当前分支**: `master`
 - **线上正式访问地址**: `https://39.107.204.200/liangtouwu/`
 - **本地可交互预览地址**: `http://127.0.0.1:5173`（Java H2 测试服务 `:18081` + Python AI 服务 `:18002`）
 - **本轮目标**:
-  1. 针对演示过程中页面数据加载与 AI 回答速度过快的问题，注入真实的“数据同步缓冲 + 推理思考停顿 + 流式吐字微卡顿”节奏；
-  2. 彻底取消源码查看、思维导图静态讲解、虚拟对照组与外部 QQ 界面桥段，100% 围绕现有网页重构三段实机演示流程与逐字口稿。
+  1. 彻底清除前端页面中的“内置预设问题”与各类“一眼假”破绽（快进按钮、示范源、演示栏位、自动填句/抢跑发送等）；
+  2. 加固 PigBOT 离线临床核，补齐不存在猪只（如 `PIG-099`）的 ReAct 空观测容错与“看看猪场现在是什么样的”边缘画面抓拍回传；
+  3. 严格对齐《掌上明猪原版四人顺序彩排台词》（01–10 顺序及团队交互接点），重写纯网页演播流程与口稿。
 
 ---
 
 ## 🚀 本轮完成内容
 
-### 1. 演示节奏与拟真流式调度工具
-- **新增 [`demoPacing.ts`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/frontend/src/services/demoPacing.ts) 与单测 [`demoPacing.spec.ts`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/frontend/src/services/demoPacing.spec.ts)**:
-  - 提供 `ensureMinDelay`、`jitterDelay`、`waitMs`、`computePacedDelayMs` 与 `computeStreamDelay`；
-  - 对换行（`\n`）、句末（`。！？；：`）、逗号（`，、`）分层停顿，并按 `8%~9%` 概率叠加 `140~280ms` 推理微卡顿；
-  - 在 Vitest / `jsdom` 测试运行时自动零延迟返回，确保自动化测试快速执行且不干扰单测契约。
-
-### 2. 核心业务页面加载缓冲与智能体推理停顿改造
+### 1. 彻底去除内置问题与脚本感自动填句
 - **[`PigBot.vue`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/frontend/src/pages/PigBot.vue)**:
-  - 优化 `runGracefulClinicalFallback` 各 ReAct 节点（Supervisor 路由 → IoTTelemetryAgent 工具/观测 → VetKnowledgeRAG 工具/观测 → VetChiefExpert 审查）停顿至 `700~1450ms` 区间；
-  - 新增 `streamAssistantReply`，以拟真卡顿节奏逐字输出处方；同步优化真实非流式 HTTP 返回后的最小等待窗口与逐字输出，扩展 `abdomen` 部位关键词匹配（支持“拉稀/腹泻/吃东西”等口语问诊）。
-- **[`GrowthCurve.vue`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/frontend/src/pages/GrowthCurve.vue) & [`api.ts`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/frontend/src/api.ts)**:
-  - 列表加载增加 `550~850ms` 同步缓冲；暂存 `curve_data` 至推理步骤或拟合期结束后再释放并配 `1400ms` ECharts 绘制动画，避免图表抢跑弹出；
-  - `traceQueue` 间隔调优为 `780~1280ms`，正文改为标点停顿+微卡顿流式输出（保留顶部「立即显示结果」一键快进）；降级 Mock 流补齐 `trace` 与 `curve_data` 事件。
-- **[`DailyBriefing.vue`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/frontend/src/pages/DailyBriefing.vue) & [`api.ts`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/frontend/src/api.ts)**:
-  - 往期列表增加 `480~720ms` 缓冲；生成今日简报时增加引擎唤醒停顿（`850~1250ms`）、`820~1320ms` 推理链路逐条亮起与拟真卡顿吐字（保留「立即显示全文」）；降级 Mock 流补齐 4 条 `trace` 事件。
-- **[`Dashboard.vue`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/frontend/src/pages/Dashboard.vue)、[`Alerts.vue`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/frontend/src/pages/Alerts.vue) & [`Monitor.vue`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/frontend/src/pages/Monitor.vue)**:
-  - `Dashboard` 增加 `650~980ms` 并发同步态与克制冷灰骨架占位，`Alerts` 增加 `550~880ms` 同步缓冲，`Monitor` 切换摄像头增加 `580~920ms` 纯深黑 `#050608` 边缘流握手过渡（零 `backdrop-filter`）。
+  - 删除 `QUICK_PROMPTS` 常量、`applyQuickPrompt` 及对话区「常见问题，点击即可提问」卡片网格；
+  - 将 `handle3DPartAsk` 改为 `handle3DPartSelect`，点击 3D 解剖部位或底部 6 大部位按钮仅高亮靶区，不再往聊天框自动填句；
+  - 改造 `syncRouteClinicalQuery`，由 `/anatomy` 或 `/dashboard` 带参数跳转过来时仅挂上顶栏临床专案徽章与 3D 部位高亮，不再自动填句或抢跑发送；
+  - 加固 `runGracefulClinicalFallback`：支持识别 `PIG-099`/`PIGID099`/编号 `> 100` 触发 `DataAgent` 空检索阻断容错（输出“该猪只不存在”），支持自然语言查询猪场实况时调用 `capture_barn_live_frame` 回传现场抓拍图片与微环境数据。
 
-### 3. 纯网页实机演示流程与口稿文档
-- **新增 [`智能体网页演示流程与口稿.md`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/docs/智能体网页演示流程与口稿.md)**:
-  - 完整编排 `23:15-29:45`、`38:45-43:15`、`43:15-47:45` 三段纯网页演示动线、鼠标操作指令、卡顿期演讲填空提示与逐字口稿。
+### 2. 清除全站界面“一眼假”按钮与文案
+- **[`GrowthCurve.vue`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/frontend/src/pages/GrowthCurve.vue) & [`DailyBriefing.vue`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/frontend/src/pages/DailyBriefing.vue)**:
+  - 删除顶部「立即显示结果」「立即显示全文」按钮及 `skipAnimation`/`isSkipping` 逻辑；微调流式吐字步长为 `2~4` 字（遇标点/换行自然停顿 + 微卡顿），兼顾真实感与演示节奏。
+- **[`Monitor.vue`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/frontend/src/pages/Monitor.vue)、[`RemoteControl.vue`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/frontend/src/pages/RemoteControl.vue)、[`AnatomyDiagnosis.vue`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/frontend/src/pages/AnatomyDiagnosis.vue) & [`api.ts`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/frontend/src/api.ts)**:
+  - 将 `示范源 · 育肥舍全景实况` 改为 `1 号育肥舍 · 全景监控 #02`，`演示栏位异常` 改为 `异常栏位高亮：关闭`，`健康标本` 改为 `体征正常`，并清理 `模拟结果生成`、`分项数据核验 100% 正常`、`智能简报 (Mock)` 等文案。
+
+### 3. 对齐四人顺序彩排交互的纯网页演示指南
+- **[`智能体网页演示流程与口稿.md`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/docs/智能体网页演示流程与口稿.md)**:
+  - 梳理 01–10 出场顺序与项目经理、训练师 1 号、工程师 2 号之间的工位协同和交接台词（含 `06 → 07` 交接前端开发、`07 → 08` 拉仓联调并呼应 1/2 号模型、`09 → 10` 交接创新点与结尾）。
 
 ---
 
 ## 🔍 验证结果
-- **静态规范扫描**：`frontend/src/pages/*.vue` 与 `frontend/src/components/*.vue` 下实际生效的 `backdrop-filter`、`backdrop-blur`、`apple-intelligence-ring` 数量为 **0**；
+- **静态关键词扫描**：`frontend/src/pages/*.vue` 与 `frontend/src/components/*.vue` 下 `QUICK_PROMPTS`、`立即显示`、`示范源`、`演示栏位`、`健康标本`、`常见问题`、`自动填好` 以及实际生效的 `backdrop-filter`/`backdrop-blur`/`apple-intelligence-ring` 均已清零；
 - **前端类型检查**：`npx tsc --noEmit` **0 错误**；
-- **前端单元测试**：`npm test` **9 套件 64/64 全绿通过**（含新增 `demoPacing.spec.ts` 3 项用例）；
+- **前端单元测试**：`npm test` **9 套件 64/64 全绿通过**；
 - **前端生产构建**：`npm run build` **0 错误通过**。
 
 ---
 
 ## ⚠️ 已知问题 / 给下一个 Agent 的提醒
-1. **远程仓库未推送**：本轮改动仅提交至本地 Git，如需上线至 `https://39.107.204.200/liangtouwu/` 触发 GitHub Actions CD，请先征得用户同意后再执行 `git push`。
-2. **现场演示快进控制**：若评审现场时间偏紧，可在【生长全息】点击「立即显示结果」或在【诊断特辑】点击「立即显示全文」跳过流式慢速渲染。
-3. **本地开发端口避让**：本机 `8080`/`8081` 如被占用，建议使用空闲端口（Java `:18081`、Python AI `:18002`、Vite `:5173`）。
+1. **远程仓库未推送**：本轮与上轮本地提交均尚未 `git push` 至 GitHub，如需上线至 `https://39.107.204.200/liangtouwu/` 请先确认用户同意再推送。
+2. **现场演播提醒**：因已去除「立即显示」和内置快捷问题按钮，现场演播需按 [智能体网页演示流程与口稿.md](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/docs/智能体网页演示流程与口稿.md) 手动输入/语音/传图提问，可利用 `~10~13s` 的推理与吐字停顿从容讲解。

@@ -8,7 +8,6 @@ import {
   Check,
   Copy,
   Download,
-  FastForward,
   FileText,
   History,
   Loader2,
@@ -46,7 +45,6 @@ const displayTraceLogs = ref<TraceLog[]>([]);
 const streamError = ref('');
 const isStreaming = ref(false);
 const isGenerating = ref(false);
-const isSkipping = ref(false);
 const showTraceDrawer = ref(false);
 const copied = ref(false);
 const traceContainerRef = ref<HTMLElement | null>(null);
@@ -133,28 +131,7 @@ const startDisplayEngine = () => {
 
     let delay = 20;
 
-    if (isSkipping.value) {
-      if (traceQueue.value.length > 0) {
-        displayTraceLogs.value.push(
-          ...traceQueue.value.map((t) => ({
-            id: Math.random().toString(36).slice(2, 11),
-            message: t.message,
-            timestamp: new Date().toLocaleTimeString('zh-CN', { hour12: false }),
-            status: (t.level === 'DEBUG' ? 'info' : 'success') as 'info' | 'success',
-          })),
-        );
-        traceQueue.value = [];
-        scrollTraceToBottom();
-      }
-      if (contentQueue.value.length > 0) {
-        bufferedContent.value += contentQueue.value.join('');
-        if (streamingDraft.value) {
-          streamingDraft.value.content = bufferedContent.value;
-        }
-        contentQueue.value = [];
-      }
-      delay = 0;
-    } else if (traceQueue.value.length > 0) {
+    if (traceQueue.value.length > 0) {
       const trace = traceQueue.value.shift();
       if (trace) {
         showTraceDrawer.value = true;
@@ -168,12 +145,11 @@ const startDisplayEngine = () => {
         delay = randomBetween(820, 1320);
       }
     } else if (contentQueue.value.length > 0) {
-      let step = 1;
-      if (contentQueue.value.length > 1) {
-        const first = contentQueue.value[0];
-        if (!/[\n。！？；：，、]/.test(first)) {
-          step = 2;
-        }
+      let step = Math.min(3, contentQueue.value.length);
+      const probe = contentQueue.value.slice(0, step).join('');
+      const breakMatch = probe.match(/[\n。！？；：，、]/);
+      if (breakMatch && typeof breakMatch.index === 'number') {
+        step = breakMatch.index + 1;
       }
       const chunkStep = contentQueue.value.splice(0, step).join('');
       if (chunkStep) {
@@ -182,7 +158,7 @@ const startDisplayEngine = () => {
           streamingDraft.value.content = bufferedContent.value;
         }
       }
-      delay = computeStreamDelay(chunkStep, { baseMin: 28, baseMax: 54, stallChance: 0.08 });
+      delay = computeStreamDelay(chunkStep, { baseMin: 26, baseMax: 52, stallChance: 0.08 });
     } else {
       delay = 100;
     }
@@ -190,22 +166,12 @@ const startDisplayEngine = () => {
     displayTimeout = setTimeout(processNext, delay);
   };
 
-  const initialDelay = isSkipping.value || isTestRuntime() ? 0 : randomBetween(850, 1250);
+  const initialDelay = isTestRuntime() ? 0 : randomBetween(850, 1250);
   if (initialDelay > 0) {
     displayTimeout = setTimeout(processNext, initialDelay);
   } else {
     processNext();
   }
-};
-
-const skipAnimation = () => {
-  isSkipping.value = true;
-  streamStatus.value = '快速渲染中…';
-  if (displayTimeout) {
-    clearTimeout(displayTimeout);
-    displayTimeout = null;
-  }
-  startDisplayEngine();
 };
 
 const triggerNew = async () => {
@@ -217,7 +183,6 @@ const triggerNew = async () => {
   triggering.value = true;
   isStreaming.value = true;
   isGenerating.value = true;
-  isSkipping.value = false;
   bufferedContent.value = '';
   contentQueue.value = [];
   traceQueue.value = [];
@@ -246,17 +211,9 @@ const triggerNew = async () => {
         traceQueue.value.push((event as any).data);
       } else if (event.event === 'chunk') {
         const text = event.data?.text || '';
-        if (isSkipping.value) {
-          bufferedContent.value += text;
-          draft.content = bufferedContent.value;
-        } else {
-          contentQueue.value.push(...text.split(''));
-        }
+        contentQueue.value.push(...text.split(''));
       } else if (event.event === 'done') {
         isGenerating.value = false;
-        if (isSkipping.value) {
-          draft.content = bufferedContent.value;
-        }
       } else if (event.event === 'error') {
         streamError.value = event.data?.detail || event.data?.message || '生成异常';
         isGenerating.value = false;
@@ -361,16 +318,6 @@ onUnmounted(() => {
           <AlertCircle class="w-4 h-4" />
           <span>{{ streamError }}</span>
         </p>
-
-        <button
-          v-if="isStreaming && !isSkipping"
-          type="button"
-          class="apple-pill"
-          @click="skipAnimation"
-        >
-          <FastForward class="w-4 h-4" />
-          <span>立即显示全文</span>
-        </button>
 
         <button
           v-magnetic="5"
@@ -483,7 +430,7 @@ onUnmounted(() => {
             <div v-if="isViewingStreamingDraft || selectedBriefing?.content" class="max-w-3xl mx-auto">
               <article class="editorial-markdown prose prose-slate prose-sm max-w-none" v-html="sanitizedHtml"></article>
               <span
-                v-if="isViewingStreamingDraft && !isSkipping"
+                v-if="isViewingStreamingDraft"
                 class="inline-block w-1.5 h-4 bg-[#2563EB] animate-pulse ml-1 align-middle rounded-sm"
               ></span>
             </div>

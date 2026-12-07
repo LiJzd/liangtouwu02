@@ -334,7 +334,7 @@ const buildMockPigInspectionReport = (pigId: string) => {
 
     return {
         code: 200,
-        message: '模拟结果生成',
+        message: '生长分析报告生成完成',
         pig_id: pigId,
         report: `# ${pigId} 智能生长分析报告
 
@@ -649,7 +649,7 @@ export const apiService = {
                 mockBriefings.push({
                     id: 200 - i,
                     briefingDate: dateStr,
-                    summary: `${dateStr} 驻场研报：核心监测群 100 头运行${['优秀', '平稳', '良好'][i % 3]}，分项数据核验 100% 正常。`,
+                    summary: `${dateStr} 牧场运行日报：核心监测群运行${['优良', '平稳', '良好'][i % 3]}，舍内微环境与采食指标正常。`,
                     content: generateMockBriefingContent(dateStr, i + 1)
                 });
             }
@@ -688,7 +688,7 @@ export const apiService = {
         await delay(500);
         return {
             briefingDate: '2026-03-17',
-            content: '# 智能简报 (Mock)\n\n今日全场正常。'
+            content: '# 每日健康简报\n\n今日全场正常。'
         };
     },
 

@@ -341,7 +341,7 @@ onUnmounted(() => {
             "
             @click="alertPenIndex = alertPenIndex === null ? 0 : null"
           >
-            {{ alertPenIndex !== null ? '01 栏热应激：已标出' : '演示栏位异常' }}
+            {{ alertPenIndex !== null ? '异常栏位高亮：开启' : '异常栏位高亮：关闭' }}
           </button>
         </div>
 

@@ -112,7 +112,7 @@ const CASES: MinimalCaseSpec[] = [
   },
   {
     pigId: 'PIG-008',
-    tag: '健康标本',
+    tag: '体征正常',
     part: 'dorsal',
     alertOrgans: [],
     issueTitle: '金华两头乌标准生理基线',

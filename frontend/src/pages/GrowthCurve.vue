@@ -9,7 +9,6 @@ import {
   BrainCircuit,
   Calendar,
   ChevronRight,
-  FastForward,
   FileText,
   Filter,
   History,
@@ -132,7 +131,6 @@ const pendingCurvePoints = ref<CurvePoint[]>([]);
 const traceQueue = ref<TraceLog[]>([]);
 const contentQueue = ref<string[]>([]);
 const isTraceDone = ref(false);
-const isSkipping = ref(false);
 let displayTimeout: ReturnType<typeof setTimeout> | null = null;
 let chartPendingTimer: ReturnType<typeof setTimeout> | null = null;
 let traceCleanupTimer: ReturnType<typeof setTimeout> | null = null;
@@ -365,26 +363,6 @@ const flushPendingCurveData = () => {
   }
 };
 
-const skipAnimation = () => {
-  isSkipping.value = true;
-  flushPendingCurveData();
-  while (traceQueue.value.length > 0) {
-    const t = traceQueue.value.shift();
-    if (t) displayTraceLogs.value.push(t);
-  }
-  if (contentQueue.value.length > 0) {
-    bufferedReportContent.value += contentQueue.value.join('');
-    contentQueue.value = [];
-  }
-  isTraceDone.value = true;
-  rightPanelView.value = 'report';
-  if (displayTimeout) {
-    clearTimeout(displayTimeout);
-    displayTimeout = null;
-  }
-  void renderActiveChart();
-};
-
 const startDisplayEngine = () => {
   if (displayTimeout) clearTimeout(displayTimeout);
   if (curveFlushTimer) {
@@ -392,11 +370,8 @@ const startDisplayEngine = () => {
     curveFlushTimer = null;
   }
   isTraceDone.value = false;
-  isSkipping.value = false;
 
   const processNext = () => {
-    const nextDelay = isSkipping.value ? 0 : null;
-
     if (traceQueue.value.length > 0) {
       const nextTrace = traceQueue.value.shift();
       if (nextTrace) {
@@ -409,8 +384,7 @@ const startDisplayEngine = () => {
           if (panel) panel.scrollTop = panel.scrollHeight;
         });
       }
-      const delay = nextDelay !== null ? nextDelay : randomBetween(780, 1280);
-      displayTimeout = setTimeout(processNext, delay);
+      displayTimeout = setTimeout(processNext, randomBetween(780, 1280));
       return;
     }
 
@@ -427,20 +401,20 @@ const startDisplayEngine = () => {
         if (bufferedReportContent.value.length === 0) {
           rightPanelView.value = 'report';
         }
-        let step = 1;
-        if (contentQueue.value.length > 1) {
-          const first = contentQueue.value[0];
-          if (!/[\n。！？；：，、]/.test(first)) {
-            step = 2;
-          }
+        let step = Math.min(3, contentQueue.value.length);
+        const probe = contentQueue.value.slice(0, step).join('');
+        const breakMatch = probe.match(/[\n。！？；：，、]/);
+        if (breakMatch && typeof breakMatch.index === 'number') {
+          step = breakMatch.index + 1;
         }
         const chunk = contentQueue.value.splice(0, step).join('');
         bufferedReportContent.value += chunk;
 
-        const charDelay =
-          nextDelay !== null
-            ? nextDelay
-            : computeStreamDelay(chunk, { baseMin: 26, baseMax: 52, stallChance: 0.08 });
+        const charDelay = computeStreamDelay(chunk, {
+          baseMin: 26,
+          baseMax: 50,
+          stallChance: 0.08,
+        });
         displayTimeout = setTimeout(processNext, charDelay);
       } else if (!isGeneratingReport.value) {
         displayTimeout = null;
@@ -480,12 +454,6 @@ const handleStreamEvent = (pigId: string, event: InspectionStreamEvent) => {
     const text = event.data?.text || '';
     reportContent.value += text;
 
-    if (isSkipping.value) {
-      bufferedReportContent.value += text;
-      rightPanelView.value = 'report';
-      return;
-    }
-
     for (const char of text) {
       contentQueue.value.push(char);
     }
@@ -515,22 +483,17 @@ const handleStreamEvent = (pigId: string, event: InspectionStreamEvent) => {
 
   if (event.event === 'curve_data') {
     const data = event.data as { historical: HistoricalPoint[]; forecast: CurvePoint[] };
-    if (isSkipping.value) {
-      if (data.historical) directHistoricalPoints.value = data.historical;
-      if (data.forecast) directCurvePoints.value = data.forecast;
-    } else {
-      if (data.historical) pendingHistoricalPoints.value = data.historical;
-      if (data.forecast) pendingCurvePoints.value = data.forecast;
-      if (!curveFlushTimer && !isTestRuntime()) {
-        curveFlushTimer = setTimeout(() => {
-          if (displayTraceLogs.value.length === 0 && traceQueue.value.length === 0) {
-            flushPendingCurveData();
-          }
-          curveFlushTimer = null;
-        }, 1250);
-      } else if (isTestRuntime()) {
-        flushPendingCurveData();
-      }
+    if (data.historical) pendingHistoricalPoints.value = data.historical;
+    if (data.forecast) pendingCurvePoints.value = data.forecast;
+    if (!curveFlushTimer && !isTestRuntime()) {
+      curveFlushTimer = setTimeout(() => {
+        if (displayTraceLogs.value.length === 0 && traceQueue.value.length === 0) {
+          flushPendingCurveData();
+        }
+        curveFlushTimer = null;
+      }, 1250);
+    } else if (isTestRuntime()) {
+      flushPendingCurveData();
     }
     return;
   }
@@ -1059,16 +1022,6 @@ onUnmounted(() => {
         >
           <RefreshCw :class="['w-3.5 h-3.5', isLoadingPigs && 'animate-spin']" />
           <span>刷新列表</span>
-        </button>
-
-        <button
-          v-if="selectedPig && (isGeneratingReport || traceQueue.length > 0 || contentQueue.length > 0) && !isSkipping"
-          type="button"
-          class="apple-btn-emerald !py-2 !px-4 !text-sm"
-          @click="skipAnimation"
-        >
-          <FastForward class="w-4 h-4" />
-          <span>立即显示结果</span>
         </button>
       </div>
     </div>

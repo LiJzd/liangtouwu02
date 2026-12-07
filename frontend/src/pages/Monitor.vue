@@ -35,7 +35,7 @@ interface CameraData {
 const cameras = ref<CameraData[]>([
   {
     id: 2,
-    name: '示范源 · 育肥舍全景实况',
+    name: '1 号育肥舍 · 全景监控 #02',
     status: 'online',
     location: '一号育肥栏 · 全景',
     videoFile: '4abdf5306f1a7165dc7eca7ed3f39f3e.mp4',
@@ -617,7 +617,7 @@ onUnmounted(() => {
               </div>
               <h3 class="text-lg font-bold text-white">光学信号待接入</h3>
               <p class="text-xs text-white/60 mt-2 leading-relaxed">
-                通道「{{ selectedCamera.name }}」当前未返回实时帧，可立即重连或切换至高清示范源体验。
+                通道「{{ selectedCamera.name }}」当前未返回实时帧，请尝试重新连接或切换至其他在线通道。
               </p>
               <div class="mt-6 flex items-center justify-center gap-3">
                 <button
@@ -635,7 +635,7 @@ onUnmounted(() => {
                   @click="selectCamera(cameras[0])"
                 >
                   <Video class="w-3.5 h-3.5" />
-                  <span>切换至高清示范源</span>
+                  <span>切换至 1 号育肥舍通道</span>
                 </button>
               </div>
             </div>

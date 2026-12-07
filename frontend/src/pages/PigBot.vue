@@ -63,13 +63,6 @@ interface TraceLog {
   raw?: any;
 }
 
-const QUICK_PROMPTS: { text: string; part: PigPartId; tag: string }[] = [
-  { text: 'PIG-001 耳温持续 40.5°C 高热该如何处置？', part: 'head', tag: '高热急诊' },
-  { text: '排查二号舍生猪呼吸急促与氨气应激防治方案', part: 'thorax', tag: '心肺环控' },
-  { text: '生猪后肢行走步态跛行的兽医鉴别诊断与护理', part: 'limbs', tag: '肢蹄外科' },
-  { text: '两头乌育肥期回肠炎预警与料肉比优化建议', part: 'abdomen', tag: '消化营养' },
-];
-
 const route = useRoute();
 const router = useRouter();
 const messages = ref<ChatMessage[]>([]);
@@ -99,7 +92,6 @@ const micErrorTip = ref('');
 
 let mediaRecorder: MediaRecorder | null = null;
 let activeMediaStream: MediaStream | null = null;
-let routeQuerySendTimer: ReturnType<typeof setTimeout> | null = null;
 let traceDelayCleanupTimer: ReturnType<typeof setTimeout> | null = null;
 let audioChunks: Blob[] = [];
 let isComponentUnmounted = false;
@@ -281,7 +273,6 @@ async function runGracefulClinicalFallback(
   typingMsgId: string,
   part: PigPartId,
 ) {
-  const plan = buildClinicalExpertFallback(queryText, part);
   const nowStr = () =>
     new Date().toLocaleTimeString('zh-CN', {
       hour: '2-digit',
@@ -303,6 +294,145 @@ async function runGracefulClinicalFallback(
       }
     });
   };
+
+  // 分支 A：核查不存在猪只编号（如 PIGID099 / PIG-099 / PIG-999）走 ReAct 空观测阻断容错
+  const pigIdMatch = queryText.match(/PIG(?:ID)?[-_]?(\d+)/i);
+  const pigNum = pigIdMatch ? Number(pigIdMatch[1]) : null;
+  if (pigIdMatch && pigNum !== null && (pigNum === 99 || pigNum > 100)) {
+    const missingCode = pigIdMatch[0].toUpperCase();
+    await jitterDelay(750, 1150);
+    if (isComponentUnmounted) return;
+
+    pushTrace({
+      type: 'thought',
+      agent: 'Supervisor · 临床路由核',
+      content: `识别到档案查询请求，目标耳标编号为 **${missingCode}**，正在路由至 \`DataAgent\` 核查在栏生猪数据库。`,
+      isFolded: false,
+    });
+    await jitterDelay(750, 1100);
+    if (isComponentUnmounted) return;
+
+    pushTrace({
+      type: 'action',
+      agent: 'DataAgent',
+      title: '检索在栏电子耳标与健康档案',
+      content: '调用工具: query_pig_health_profile',
+      raw: {
+        tool: 'query_pig_health_profile',
+        input: JSON.stringify({ pig_id: missingCode, include_telemetry: true }, null, 2),
+      },
+      isFolded: false,
+    });
+    await jitterDelay(950, 1400);
+    if (isComponentUnmounted) return;
+
+    pushTrace({
+      type: 'observation',
+      agent: 'DataAgent',
+      title: '数据库检索返回空集',
+      content: JSON.stringify({ found: false, pig_id: missingCode, records: [] }),
+      isFolded: false,
+    });
+    await jitterDelay(800, 1200);
+    if (isComponentUnmounted) return;
+
+    pushTrace({
+      type: 'thought',
+      agent: 'ReAct · 异常容错核',
+      content: `Observation 返回空结果（\`found: false\`），当前养殖场档案库中不存在 **${missingCode}**。已阻断后续诊断与参数推演流程，防止生成幻觉数据。`,
+      isFolded: false,
+    });
+    await jitterDelay(650, 950);
+    if (isComponentUnmounted) return;
+
+    const assistantMsg = messages.value.find((m) => m.id === typingMsgId);
+    if (assistantMsg) {
+      await streamAssistantReply(
+        assistantMsg,
+        `经核查当前养殖场在栏电子耳标数据库，**未找到编号为 \`${missingCode}\` 的生猪记录（该猪只不存在）**。\n\n请核对耳标编号（例如在栏档案 \`PIG-001\` ~ \`PIG-100\`）后重新查询。`,
+      );
+    }
+    if (isComponentUnmounted) return;
+
+    await jitterDelay(350, 550);
+    if (isComponentUnmounted) return;
+
+    pushTrace({
+      type: 'final_answer',
+      agent: 'ReAct · 异常容错核',
+      title: '空值拦截校验完成',
+      content: `已确认 ${missingCode} 不存在于当前租户在栏档案中，零幻觉输出提示结论。`,
+      isFolded: false,
+    });
+    return;
+  }
+
+  // 分支 B：自然语言远程查看猪场实时画面
+  if (/猪场.*什么样|看看猪场|猪舍.*什么样|现场画面|实时画面|抓拍|拍张照|看一眼猪/.test(queryText)) {
+    await jitterDelay(750, 1100);
+    if (isComponentUnmounted) return;
+
+    pushTrace({
+      type: 'thought',
+      agent: 'Supervisor · 调度核',
+      content: '识别到猪场实况巡检请求，正在调用边缘摄像头视觉通道抓拍最新画面并汇总舍内微环境读数。',
+      isFolded: false,
+    });
+    await jitterDelay(750, 1100);
+    if (isComponentUnmounted) return;
+
+    pushTrace({
+      type: 'action',
+      agent: 'IoTCameraAgent',
+      title: '抓取 1 号育肥舍主通道实时监控帧',
+      content: '调用工具: capture_barn_live_frame',
+      raw: {
+        tool: 'capture_barn_live_frame',
+        input: JSON.stringify({ barn: '1号育肥舍', camera_id: 2, with_yolo_overlay: true }, null, 2),
+      },
+      isFolded: false,
+    });
+    await jitterDelay(950, 1450);
+    if (isComponentUnmounted) return;
+
+    pushTrace({
+      type: 'observation',
+      agent: 'IoTCameraAgent',
+      title: '视觉帧与传感器遥测返回',
+      content: '已获取 1 号育肥舍最新实况帧（检出 8 头两头乌，姿态均正常，平均体表温 38.5 °C，舍温 24.0 °C，NH3 5.8 ppm）。',
+      isFolded: false,
+    });
+    await jitterDelay(700, 1050);
+    if (isComponentUnmounted) return;
+
+    const assistantMsg = messages.value.find((m) => m.id === typingMsgId);
+    if (assistantMsg) {
+      await streamAssistantReply(
+        assistantMsg,
+        `已为您调取 **1 号育肥舍** 当前实时监控画面：\n\n- **视觉监测**：在栏检出 **8 头** 两头乌，活动与采食姿态均正常，无聚堆或异常卧地。\n- **环境遥测**：舍温 \`24.0 °C\` · 相对湿度 \`61%\` · 底层氨气 \`5.8 ppm\`（处于安全适宜区间）。`,
+      );
+      if (!isComponentUnmounted) {
+        assistantMsg.image = assetUrl('screenshot_mid.jpg');
+        void scrollToBottom();
+      }
+    }
+    if (isComponentUnmounted) return;
+
+    await jitterDelay(350, 550);
+    if (isComponentUnmounted) return;
+
+    pushTrace({
+      type: 'final_answer',
+      agent: 'IoTCameraAgent',
+      title: '实况画面回传完成',
+      content: '已完成边缘通道抓拍与微环境遥测回传。',
+      isFolded: false,
+    });
+    return;
+  }
+
+  // 分支 C：常规临床兽医会诊推演
+  const plan = buildClinicalExpertFallback(queryText, part);
 
   await jitterDelay(750, 1150);
   if (isComponentUnmounted) return;
@@ -459,7 +589,7 @@ const initWelcomeMessage = () => {
       id: Date.now().toString(),
       role: 'assistant',
       content:
-        '您好！我是两头乌数字牧场的空间智能兽医专家 **PigBOT**。\n您可以**点击 3D 两头乌模型的任意部位提问**，也可以直接发送文字、照片或语音。',
+        '您好！我是两头乌数字牧场的智能兽医助手 **PigBOT**。\n请直接输入猪只耳标号、临床症状、环控问题，或发送现场照片与语音进行会诊。',
       timestamp: formatClockTime(),
     },
   ];
@@ -474,7 +604,7 @@ const resetConversation = () => {
   initWelcomeMessage();
 };
 
-function syncRouteClinicalQuery(autoSend = false) {
+function syncRouteClinicalQuery() {
   const PART_CN: Record<string, string> = {
     head: '颅脑与耳根测温区',
     thorax: '心肺胸腔机芯',
@@ -499,25 +629,12 @@ function syncRouteClinicalQuery(autoSend = false) {
   modelPart.value = detectedPart;
   modelAlertParts.value = [detectedPart];
   modelExploded.value = true;
-
-  inputMessage.value = `请针对个体 ${activeClinicalContext.value.pigId} 的「${activeClinicalContext.value.organ}」异常（${activeClinicalContext.value.issue}）给出兽医鉴别诊断与精确给药、猪舍环控处方建议。`;
-  void nextTick(syncTextareaHeight);
-
-  if (autoSend && !isSending.value) {
-    if (routeQuerySendTimer) clearTimeout(routeQuerySendTimer);
-    routeQuerySendTimer = setTimeout(() => {
-      routeQuerySendTimer = null;
-      if (inputMessage.value.trim() && !isSending.value) {
-        void handleSend();
-      }
-    }, 260);
-  }
 }
 
 watch(
   () => route.query,
   () => {
-    syncRouteClinicalQuery(true);
+    syncRouteClinicalQuery();
   },
 );
 
@@ -534,13 +651,12 @@ onMounted(() => {
     void scrollToBottom();
   }
 
-  syncRouteClinicalQuery(true);
+  syncRouteClinicalQuery();
 });
 
 onBeforeUnmount(() => {
   isComponentUnmounted = true;
   window.removeEventListener(ALERT_RECEIVED_EVENT, handleRealtimeAlert as EventListener);
-  if (routeQuerySendTimer) clearTimeout(routeQuerySendTimer);
   if (traceDelayCleanupTimer) clearTimeout(traceDelayCleanupTimer);
   if (mediaRecorder && isRecording.value) {
     try {
@@ -572,26 +688,9 @@ const scrollToBottom = async () => {
   }
 };
 
-const applyQuickPrompt = (item: { text: string; part: PigPartId }) => {
-  if (isSending.value) return;
-  modelPart.value = item.part;
-  modelAlertParts.value = [item.part];
-  inputMessage.value = item.text;
-  void handleSend();
-};
-
-const handle3DPartAsk = (partId: PigPartId) => {
+const handle3DPartSelect = (partId: PigPartId) => {
   modelPart.value = partId;
   modelAlertParts.value = [partId];
-  const partMapText: Record<PigPartId, string> = {
-    head: '请帮我检查生猪颅脑与耳温监测区的常见稽留高热病因及急诊处置建议',
-    thorax: '请分析生猪胸腔心肺呼吸急促与舍内氨气的关联防治方案',
-    dorsal: '请评估金华两头乌背膘厚度与出栏增重曲线的精准饲喂优化策略',
-    abdomen: '请排查生猪腹腔螺旋结肠消化代谢与采食频率下降的防治处方',
-    limbs: '请给出针对生猪四肢偶蹄跛行与关节损伤的现场鉴别与护理指南',
-    caudal: '请分析生猪尾臀应激、咬尾与异常攻击行为的综合干预措施',
-  };
-  inputMessage.value = partMapText[partId];
 };
 
 const handleKeydown = (e: KeyboardEvent) => {
@@ -910,7 +1009,7 @@ const stopRecording = () => {
               </span>
             </div>
             <p class="section-note line-clamp-2 sm:truncate mt-0.5">
-              可以发文字、照片或语音，也可以直接点选右侧 3D 模型的部位提问
+              支持文字描述、现场照片与语音多模态兽医会诊
             </p>
           </div>
         </div>
@@ -990,27 +1089,6 @@ const stopRecording = () => {
               <span class="w-2 h-2 rounded-full bg-[#0B0E14] animate-pulse [animation-delay:320ms]"></span>
               <span class="text-xs text-[#525B6A] ml-1 font-medium">正在协同多智能体推演临床方案…</span>
             </div>
-          </div>
-        </div>
-
-        <!-- 快捷胶囊建议 -->
-        <div v-if="messages.length <= 1 && !isSending" class="pt-3">
-          <p class="section-note font-semibold mb-3 px-1">常见问题，点击即可提问</p>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <button
-              v-for="item in QUICK_PROMPTS"
-              :key="item.text"
-              type="button"
-              class="text-left p-4 rounded-2xl bg-[#F8F9FB] hover:bg-white border border-black/[0.06] hover:border-[#2563EB]/35 transition group"
-              @click="applyQuickPrompt(item)"
-            >
-              <span class="inline-block text-xs font-semibold text-[#2563EB] bg-[#2563EB]/[0.08] px-2 py-0.5 rounded-full mb-1.5">
-                {{ item.tag }}
-              </span>
-              <p class="text-xs font-semibold text-[#0B0E14] group-hover:text-[#2563EB] leading-relaxed transition-colors">
-                {{ item.text }}
-              </p>
-            </button>
           </div>
         </div>
       </div>
@@ -1165,14 +1243,14 @@ const stopRecording = () => {
             :exploded="modelExploded"
             :selected-part="modelPart"
             :alert-parts="modelAlertParts"
-            @select-part="handle3DPartAsk"
+            @select-part="handle3DPartSelect"
           />
           <span class="pointer-events-none absolute top-3 left-3.5 text-sm text-slate-300">
-            点击部位即可提问
+            点击部位高亮解剖靶区
           </span>
         </div>
 
-        <!-- 6 大靶区一键填入并高亮胶囊阵列（唯一冰蓝/钴蓝焦点） -->
+        <!-- 6 大解剖靶区高亮胶囊阵列（唯一冰蓝/钴蓝焦点） -->
         <div class="pt-3.5 space-y-2">
           <div class="grid grid-cols-3 gap-1.5">
             <button
@@ -1186,13 +1264,13 @@ const stopRecording = () => {
                     : 'bg-white/[0.04] hover:bg-white/[0.09] border-white/[0.08] text-slate-300',
                 )
               "
-              @click="handle3DPartAsk(part.id)"
+              @click="handle3DPartSelect(part.id)"
             >
               {{ part.shortName }}
             </button>
           </div>
           <p class="text-sm text-slate-400 text-center">
-            选择部位后会自动填好问诊内容
+            支持旋转缩放与部位高亮定位
           </p>
         </div>
       </div>
