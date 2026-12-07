@@ -97,4 +97,21 @@ describe('router auth guard', () => {
     // 配合有误，这里会表现为跳转次数超限而抛错。
     expect(router.currentRoute.value.path).toBe('/login')
   })
+
+  it('redirects unknown paths like /smart-barn to /dashboard when authenticated', async () => {
+    localStorage.setItem('auth_token', 'a.b.c')
+    const router = await freshRouter()
+
+    await router.push('/smart-barn')
+
+    expect(router.currentRoute.value.path).toBe('/dashboard')
+  })
+
+  it('redirects unknown paths to /login via /dashboard when unauthenticated', async () => {
+    const router = await freshRouter()
+
+    await router.push('/smart-barn')
+
+    expect(router.currentRoute.value.path).toBe('/login')
+  })
 })

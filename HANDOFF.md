@@ -1,13 +1,12 @@
 # 🤝 交接文档 (HANDOFF.md)
 
-## 📌 当前状态（2026-12-07 全流程真机浏览器实操核验 & 跨页口径/流式节拍精修完成）
+## 📌 当前状态（2026-12-07 线上核验三项缺陷补齐 + 008 文件化迁移脚本已合入待部署）
 - **当前分支**: `master`
 - **线上正式访问地址**: `https://39.107.204.200/liangtouwu/`
-- **本地联调验证地址**: `http://127.0.0.1:5173`（已验证 Java H2 测试后端 `:18081` + Python AI 服务 `:18002` + Vite 开发服务器 `:5173` 全栈贯通，验毕已清理临时进程）
 - **本轮目标**:
-  1. 在真实无头浏览器（1440×900）下完整走通登录与全部 9 个业务路由（`/dashboard` → `/anatomy` → `/monitor` → `/growth-curve` → `/daily-briefing` → `/alerts` → `/smart-barn` → `/remote-control` → `/pigbot`），逐页排查逻辑断裂与“一眼假”破绽；
-  2. 拉齐跨页核心数据口径（98 头监测群 / 均温 38.8 °C / 2 例异常 / 舍温 22.8–24.6 °C / 日饮水 0.78 m³ / 2026-12-07 告警时间 / 测温保育舍镜头）；
-  3. 收敛并打磨前端与 Python AI 服务的流式节拍、导航顶栏遮挡与多轮交互自然度。
+  1. 针对线上实测暴露的三项差异补齐修复：统一 `data.sql` 在线通道为 `3/3`、补齐前端未知路由兜底跳转（修复 `/smart-barn` 白屏）、编写幂等文件化迁移 `008_sync_demo_farm_data.sql` 及自动发布集成；
+  2. 完成全栈本地门禁验证后推送 `github master`，触发 GitHub Actions CI/CD 自动构建、库表同步与服务重启；
+  3. 部署成功后再次于浏览器复测 `https://39.107.204.200/liangtouwu/` 全流程。
 
 ---
 
@@ -37,12 +36,17 @@
 
 ---
 
+### 4. 线上遗留三项闭环修复与 CD 自动迁移
+- **[`data.sql`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/backend/liangtouwu-app/src/main/resources/data.sql)**：移除离线通道 `id=4`，使 `camera` 保持与 `Monitor.vue` 一致的 `3/3 在线`。
+- **[`008_sync_demo_farm_data.sql`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/backend/migrations/008_sync_demo_farm_data.sql) & [`008_rollback.sql`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/backend/migrations/008_rollback.sql)**：编写兼容 H2 MySQL 模式与 MySQL 8.0 的幂等迁移脚本（不修改 `sys_user`），同步 `camera`、`environment_trend`（6 点 22.8–24.6 °C）、`pig`（纯种两头乌、均温 38.8 °C）、`alert`（2026-12-07）并清理过期简报。
+- **[`router.ts`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/frontend/src/router.ts) & [`router.spec.ts`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/frontend/src/router.spec.ts)**：新增通配兜底路由重定向至 `/dashboard`，消除访问 `/smart-barn` 等未定义路径的白屏并补齐 2 项单测。
+- **[`deploy.yml`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/.github/workflows/deploy.yml)**：随包同步 `backend/migrations/`，并在远端停服备份 `.mv.db` 后通过 H2 `RunScript` 执行一次幂等迁移 `008`（带 `.migration_008_applied` 标记与失败回滚保护）。
+
 ## 🔍 验证结果
-- **Java 后端测试与打包**：`mvn test` 与 `mvn package -DskipTests` 均通过（`BUILD SUCCESS`，含租户隔离集成测试）；
-- **前端检查、单测与构建**：`npx tsc --noEmit` **0 错误**；`npm test` **9 个测试文件 64/64 全部通过**；`npm run build` **0 错误通过**；
-- **真实浏览器全流程验收（1440×900，0 ConsoleError / 0 Network Failure）**：
-  - 9 大页面全链路巡检闭环：`98 头`、`38.8 °C`、`40.5 °C`（`PIG-001`）、`22.8–24.6 °C`、`0.78 m³`、`2026-12-07` 与 `测温保育舍` 全站一致；
-  - 二次复测 `/growth-curve`（`PIG-001`）实测流式总耗时 **19.1s**（前 ~4.6s 拟合缓冲 + 自然流式分段），`/daily-briefing` 点击「生成今日简报」实测总耗时 **16.5s**（2.2s 完成 3 条 Trace，随后流式编排至结束），正文及推理过程明确呈现 `98 头`、`38.8 °C`、`一号舍、二号舍及保育舍`，旧文本 `1,580 头`、`100 头`、`38.6` 已彻底清零。
+- **Java 后端测试**：`mvn -B test` 全量通过（`BUILD SUCCESS`，`app` 模块 53/53 全绿）；
+- **H2 迁移脚本实测**：使用 `org.h2.tools.RunScript` 对 `008_sync_demo_farm_data.sql` 连跑两遍验证幂等成功（`camera=3/3`、`environment_trend=12 条 22.80–24.60`、`pig=8 条 avg 38.80`、`alert` 日期 `2026-12-07`、`sys_user` 未改动）；
+- **AI 服务 CI 套件**：`test_security_middleware.py` + `test_architecture_isolation.py`（8/8 通过）及 `pigbot-dsh/tests`（441/441 通过）；
+- **前端检查、单测与构建**：`npx tsc --noEmit` **0 错误**；`npm test` **9 个测试文件 66/66 全部通过**；`npm run build` **0 错误通过**。
 
 ---
 

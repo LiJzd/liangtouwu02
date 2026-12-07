@@ -143,6 +143,9 @@ jobs:
             "$DEPLOY_USER@$DEPLOY_HOST:$BASE/backend/liangtouwu-app.jar.new"
           ssh $SSH_OPTS "$DEPLOY_USER@$DEPLOY_HOST" "mv '$BASE/backend/liangtouwu-app.jar.new' '$BASE/backend/liangtouwu-app.jar'"
 
+          # Sync database migrations
+          rsync -az -e "ssh $SSH_OPTS" backend/migrations/ "$DEPLOY_USER@$DEPLOY_HOST:$BASE/backend/migrations/"
+
           # Sync ai-service code (preserving remote venv and .env)
           rsync -az --delete \
             --exclude 'venv/' \
@@ -173,6 +176,149 @@ jobs:
 
           if [ -x "$BASE/ai-service/venv/bin/pip" ]; then
             "$BASE/ai-service/venv/bin/pip" install -q -i https://mirrors.aliyun.com/pypi/simple/ --trusted-host mirrors.aliyun.com -r "$BASE/ai-service/requirements-ci.txt" || true
+          fi
+
+          if [ ! -f "$BASE/backend/.migration_008_applied" ] && [ -f "$BASE/backend/migrations/008_sync_demo_farm_data.sql" ]; then
+            echo "Applying one-time idempotent migration 008..."
+            sudo systemctl stop liangtouwu-backend.service || true
+            sudo python3 - "$BASE" <<'PYEOF'
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+import zipfile
+
+base = sys.argv[1]
+sql_path = os.path.join(base, "backend", "migrations", "008_sync_demo_farm_data.sql")
+marker_path = os.path.join(base, "backend", ".migration_008_applied")
+jar_path = os.path.join(base, "backend", "liangtouwu-app.jar")
+backup_dir = os.path.join(base, "backups", "db_pre_008")
+unit_path = "/etc/systemd/system/liangtouwu-backend.service"
+
+env_vars = {}
+work_dir = os.path.join(base, "backend")
+exec_args = []
+
+def parse_env_file(path):
+    if not os.path.isfile(path):
+        return
+    with open(path, "r", encoding="utf-8", errors="replace") as f:
+        for raw in f:
+            line = raw.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            if line.startswith("export "):
+                line = line[7:].strip()
+            k, v = line.split("=", 1)
+            k = k.strip()
+            v = v.strip()
+            if len(v) >= 2 and v[0] == v[-1] and v[0] in ("'", '"'):
+                v = v[1:-1]
+            env_vars[k] = v
+
+parse_env_file(os.path.join(base, "liangtouwu.env"))
+
+if os.path.isfile(unit_path):
+    with open(unit_path, "r", encoding="utf-8", errors="replace") as f:
+        for raw in f:
+            line = raw.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            k, v = line.split("=", 1)
+            k = k.strip()
+            v = v.strip()
+            if k == "WorkingDirectory":
+                work_dir = v
+            elif k == "EnvironmentFile":
+                ef = v.lstrip("-")
+                parse_env_file(ef)
+            elif k == "Environment":
+                for tok in shlex.split(v):
+                    if "=" in tok:
+                        ek, ev = tok.split("=", 1)
+                        env_vars[ek] = ev
+            elif k == "ExecStart":
+                exec_args.extend(shlex.split(v))
+
+cli_props = {}
+for arg in exec_args:
+    if arg.startswith("--") and "=" in arg:
+        pk, pv = arg[2:].split("=", 1)
+        cli_props[pk] = pv
+
+db_url = cli_props.get("spring.datasource.url") or env_vars.get("SPRING_DATASOURCE_URL") or env_vars.get("MYSQL_URL") or ""
+db_user = cli_props.get("spring.datasource.username") or env_vars.get("SPRING_DATASOURCE_USERNAME") or env_vars.get("MYSQL_USERNAME") or ""
+db_pass = cli_props.get("spring.datasource.password") or env_vars.get("SPRING_DATASOURCE_PASSWORD") or env_vars.get("MYSQL_PASSWORD") or ""
+
+if not db_url:
+    raise RuntimeError("Could not resolve datasource URL from liangtouwu.env or systemd unit")
+if not db_url.startswith("jdbc:h2:"):
+    safe_prefix = db_url.split(";", 1)[0].split("?", 1)[0]
+    raise RuntimeError(f"Unsupported non-H2 datasource URL prefix for 008 runner: {safe_prefix}")
+
+safe_prefix = db_url.split(";", 1)[0]
+print(f"Resolved H2 datasource: {safe_prefix}")
+
+raw_spec = db_url[len("jdbc:h2:"):]
+if raw_spec.startswith("file:"):
+    raw_spec = raw_spec[len("file:"):]
+db_base = raw_spec.split(";", 1)[0]
+if not os.path.isabs(db_base):
+    db_base = os.path.normpath(os.path.join(work_dir, db_base))
+
+mv_db = f"{db_base}.mv.db"
+trace_db = f"{db_base}.trace.db"
+if not os.path.isfile(mv_db):
+    raise RuntimeError(f"H2 database file not found: {mv_db}")
+
+st = os.stat(mv_db)
+os.makedirs(backup_dir, exist_ok=True)
+mv_bak = os.path.join(backup_dir, os.path.basename(mv_db))
+shutil.copy2(mv_db, mv_bak)
+trace_bak = None
+if os.path.isfile(trace_db):
+    trace_bak = os.path.join(backup_dir, os.path.basename(trace_db))
+    shutil.copy2(trace_db, trace_bak)
+
+try:
+    with tempfile.TemporaryDirectory() as tmpdir:
+        h2_jar = None
+        with zipfile.ZipFile(jar_path, "r") as zf:
+            for name in zf.namelist():
+                if re.match(r"^BOOT-INF/lib/h2-.*\.jar$", name):
+                    h2_jar = os.path.join(tmpdir, os.path.basename(name))
+                    with zf.open(name) as src, open(h2_jar, "wb") as dst:
+                        shutil.copyfileobj(src, dst)
+                    break
+        if not h2_jar:
+            raise RuntimeError("H2 jar not found inside backend jar")
+
+        cmd = ["java", "-cp", h2_jar, "org.h2.tools.RunScript", "-url", db_url]
+        if db_user:
+            cmd.extend(["-user", db_user, "-password", db_pass])
+        cmd.extend(["-script", sql_path])
+
+        res = subprocess.run(cmd, capture_output=True, text=True)
+        if res.returncode != 0:
+            raise RuntimeError(f"RunScript failed (rc={res.returncode}): {(res.stderr or res.stdout).strip()}")
+
+    os.chown(mv_db, st.st_uid, st.st_gid)
+    if os.path.isfile(trace_db):
+        os.chown(trace_db, st.st_uid, st.st_gid)
+    with open(marker_path, "w", encoding="utf-8") as mf:
+        mf.write("008_sync_demo_farm_data.sql applied\n")
+    print("Migration 008 completed successfully.")
+except Exception:
+    shutil.copy2(mv_bak, mv_db)
+    os.chown(mv_db, st.st_uid, st.st_gid)
+    if trace_bak and os.path.isfile(trace_bak):
+        shutil.copy2(trace_bak, trace_db)
+        os.chown(trace_db, st.st_uid, st.st_gid)
+    raise
+PYEOF
           fi
 
           sudo systemctl restart liangtouwu-ai.service

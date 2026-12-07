@@ -68,6 +68,10 @@ const routes = [
                 component: RemoteControl
             }
         ]
+    },
+    {
+        path: '/:pathMatch(.*)*',
+        redirect: '/dashboard'
     }
 ]
 

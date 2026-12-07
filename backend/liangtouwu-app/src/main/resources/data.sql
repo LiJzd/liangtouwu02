@@ -1,7 +1,6 @@
 INSERT INTO camera (id, name, status, location) VALUES (1, '保育舍 · 全景通道 #01', 'online', '测温保育舍 · 东侧全景') ON DUPLICATE KEY UPDATE name=VALUES(name), status=VALUES(status), location=VALUES(location);
 INSERT INTO camera (id, name, status, location) VALUES (2, '保育舍 · AI 追踪主路 #02', 'online', '测温保育舍 · 中央栏位') ON DUPLICATE KEY UPDATE name=VALUES(name), status=VALUES(status), location=VALUES(location);
 INSERT INTO camera (id, name, status, location) VALUES (3, '保育舍 · 近景巡检 #03', 'online', '测温保育舍 · 西侧近景') ON DUPLICATE KEY UPDATE name=VALUES(name), status=VALUES(status), location=VALUES(location);
-INSERT INTO camera (id, name, status, location) VALUES (4, '隔离廊道 #04', 'offline', '隔离观察区') ON DUPLICATE KEY UPDATE name=VALUES(name), status=VALUES(status), location=VALUES(location);
 
 INSERT INTO environment_trend (id, time, area, temperature, humidity) VALUES (1, '00:00', '一号舍', 22.8, 62.5) ON DUPLICATE KEY UPDATE time=VALUES(time), area=VALUES(area), temperature=VALUES(temperature), humidity=VALUES(humidity);
 INSERT INTO environment_trend (id, time, area, temperature, humidity) VALUES (2, '04:00', '一号舍', 22.9, 63.4) ON DUPLICATE KEY UPDATE time=VALUES(time), area=VALUES(area), temperature=VALUES(temperature), humidity=VALUES(humidity);
