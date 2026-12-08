@@ -43,7 +43,9 @@
 - **[`deploy.yml`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/.github/workflows/deploy.yml)**：随包同步 `backend/migrations/`，并在远端停服备份 `.mv.db` 后通过 H2 `RunScript` 执行一次幂等迁移 `008`（带 `.migration_008_applied` 标记与失败回滚保护）。
 
 ### 5. PigBOT 6 分支真实意图路由、口稿一致性加固与慢推理节拍升级
-- **[`PigBot.vue`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/frontend/src/pages/PigBot.vue)**：彻底清除“万物皆高热套壳”兜底，重整为 6 条互斥分支（`PIG-099/000` 空集合拒答、实况抓拍、在栏个体正常档案直查、圈舍/全场真实 API 汇总巡检、寒暄引导、明确症状会诊）；优先按 `pigMatch > penMatch > activeClinicalContext` 解析靶标，避免 `/anatomy` 转诊上下文劫持「2 号栏拉稀」等手输提问；静默查库后再决定 Trace 发射防止 `PIG-001` 重复轨迹；将 ReAct 思考/工具等待全面拉慢至 `1.1~2.3s` 并收紧至 3 字步长慢速流式（`48–92ms` + 14% 卡顿）。
+- **[`PigBot.vue`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/frontend/src/pages/PigBot.vue)**:
+  - 彻底清除“万物皆高热套壳”兜底，重整为 6 条互斥分支，并新增纯关键词驱动（支持裸号 `001`/`009`、`2号栏`、`拉稀`、`抓拍`、`猪场` 等无需整句匹配）：`PIG-009`/`009`/`PIG-099`/`000` 走 `DataAgent` 空检索拦截拒答；`PIG-001`/`001` 走高热急诊 SOP，其余异常归并精准病灶路由；
+  - 默认 3D 解剖模型保持**活体闭合且零高亮**，移除下方 6 枚部位手选胶囊与底部提示语；在生病/临床问诊分支推理与流式输出结束后，自动切换 `3D 模型`、展开机芯拆解并高亮对应病灶靶区（非异常查询维持闭合）；将 ReAct 思考/工具等待全面拉慢至 `1.1~2.3s` 并收紧至 3 字步长慢速流式（`48–92ms` + 14% 卡顿）。
 - **[`demoPacing.ts`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/frontend/src/services/demoPacing.ts)、[`GrowthCurve.vue`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/frontend/src/pages/GrowthCurve.vue)、[`DailyBriefing.vue`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/frontend/src/pages/DailyBriefing.vue) & [`inspection_controller.py`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/ai-service/v1/logic/inspection_controller.py)**：统一放大基准吐字延迟与标点停顿（`GrowthCurve` 约 `24–32s`、`DailyBriefing` 约 `25–33s`）；简报正文补齐「保育舍」，Trace 面板断点收敛至 `lg:` 且按钮明确区分「收起推理 / 推理过程」。
 - **[`智能体网页演示流程与口稿.md`](file:///c:/Users/lost/Desktop/开发项目/03_两头乌专项工程/两头乌/docs/智能体网页演示流程与口稿.md)**：同步更新生长全息耗时描述（约 `22~30s`），保障现场口播与前端节拍丝滑咬合。
 

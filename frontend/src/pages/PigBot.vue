@@ -38,7 +38,7 @@ import {
   consumePendingPigBotAlerts,
   markPigBotAlertAsConsumed,
 } from '../services/alertVoice';
-import AnatomyPig3D, { PIG_ANATOMY_PARTS, type PigPartId } from '../components/AnatomyPig3D.vue';
+import AnatomyPig3D, { type PigPartId } from '../components/AnatomyPig3D.vue';
 import { assetUrl, cn } from '../utils';
 
 interface ChatMessage {
@@ -71,9 +71,9 @@ const isSending = ref(false);
 const avatarFailed = ref(false);
 
 const sideMode = ref<'anatomy' | 'trace'>('anatomy');
-const modelExploded = ref(true);
+const modelExploded = ref(false);
 const modelPart = ref<PigPartId>('thorax');
-const modelAlertParts = ref<PigPartId[]>(['thorax']);
+const modelAlertParts = ref<PigPartId[]>([]);
 const activeClinicalContext = ref<{ pigId: string; organ: string; issue: string } | null>(null);
 
 const traceLogs = ref<TraceLog[]>([]);
@@ -107,24 +107,50 @@ function syncTextareaHeight() {
 }
 
 function inferPartFromText(text: string): PigPartId | null {
-  if (/高热|发热|体温|耳|颅|脑/.test(text)) return 'head';
+  if (/高热|发热|发烧|体温|耳|颅|脑/.test(text)) return 'head';
   if (/呼吸|咳嗽|氨气|喘|胸|肺|心/.test(text)) return 'thorax';
   if (/跛|腿|蹄|步态|伤|关节/.test(text)) return 'limbs';
-  if (/采食|进食|饮水|料肉比|腹|消化|肠|胃|肝|拉稀|腹泻|吃东西|食欲|排泄|呕吐/.test(text)) return 'abdomen';
+  if (/采食|进食|饮水|料肉比|腹|消化|肠|胃|肝|拉稀|腹泻|吃东西|食欲|排泄|呕吐|不吃|厌食|2\s*号栏|二号栏/.test(text)) return 'abdomen';
   if (/攻击|咬尾|臀|火腿|肾/.test(text)) return 'caudal';
   if (/背膘|体重|出栏|生长|脊/.test(text)) return 'dorsal';
   return null;
+}
+
+function extractPigId(text: string): { code: string; num: number } | null {
+  const m = text.match(/PIG(?:ID)?[-_\s]?(\d+)|(?:^|[^\d])(001|002|003|009|099)(?:[^\d]|$)/i);
+  if (!m) return null;
+  const rawDigits = m[1] || m[2];
+  if (!rawDigits) return null;
+  const num = Number(rawDigits);
+  if (!Number.isFinite(num)) return null;
+  return {
+    code: `PIG-${rawDigits.padStart(3, '0')}`,
+    num,
+  };
+}
+
+async function revealLesion3D(part: PigPartId) {
+  if (isComponentUnmounted) return;
+  await waitMs(350);
+  if (isComponentUnmounted) return;
+  sideMode.value = 'anatomy';
+  await nextTick();
+  await waitMs(220);
+  if (isComponentUnmounted) return;
+  modelPart.value = part;
+  modelAlertParts.value = [part];
+  modelExploded.value = true;
 }
 
 /**
  * 内置金华两头乌驻场兽医知识图谱（当云端 LLM 通道不可用或超时时提供零中断高专业度推演兜底）
  */
 function buildClinicalExpertFallback(queryText: string, part: PigPartId) {
-  const pigMatch = queryText.match(/PIG[-_]?\d+/i);
+  const pigInfo = extractPigId(queryText);
   const penMatch = queryText.match(/([一二三四五六七八九十\d]+\s*号[栏舍](?:\s*[A-Da-d]区)?)/);
-  const hasExplicitPig = Boolean(pigMatch);
-  const targetLabel = pigMatch
-    ? pigMatch[0].toUpperCase()
+  const hasExplicitPig = Boolean(pigInfo);
+  const targetLabel = pigInfo
+    ? pigInfo.code
     : penMatch
       ? `${penMatch[1].replace(/\s+/g, '')}猪群`
       : activeClinicalContext.value?.pigId || '当前栏位猪群';
@@ -308,11 +334,13 @@ async function runGracefulClinicalFallback(
     });
   };
 
-  // 分支 A：核查不存在猪只编号（如 PIGID099 / PIG-099 / PIG-000）走 ReAct 空观测阻断容错
-  const pigIdMatch = queryText.match(/PIG(?:ID)?[-_]?(\d+)/i);
-  const pigNum = pigIdMatch ? Number(pigIdMatch[1]) : null;
-  if (pigIdMatch && pigNum !== null && (pigNum >= 99 || pigNum <= 0)) {
-    const missingCode = pigIdMatch[0].toUpperCase();
+  const pigInfo = extractPigId(queryText);
+  const hasPathologyComplaint =
+    /高热|发热|发烧|呼吸|咳嗽|喘|跛|瘸|腹泻|拉稀|呕吐|厌食|不吃|食欲|消化|肠|胃|咬尾|应激|外伤|肿胀|溃烂/.test(queryText);
+
+  // 分支 A：核查不存在猪只编号（如 PIG-009 / 009 / PIGID099 / PIG-000）走 ReAct 空观测阻断容错
+  if (pigInfo && (pigInfo.num === 9 || pigInfo.num >= 99 || pigInfo.num <= 0)) {
+    const missingCode = pigInfo.code;
     await jitterDelay(1100, 1650);
     if (isComponentUnmounted) return;
 
@@ -362,7 +390,7 @@ async function runGracefulClinicalFallback(
     if (assistantMsg) {
       await streamAssistantReply(
         assistantMsg,
-        `经核查当前养殖场在栏电子耳标数据库，**未找到编号为 \`${missingCode}\` 的生猪记录（该猪只不存在）**。\n\n请核对耳标编号（当前在栏建档范围 \`PIG-001\` ~ \`PIG-098\`）后重新查询。`,
+        `经核查当前养殖场在栏电子耳标数据库，**未找到编号为 \`${missingCode}\` 的生猪记录（该猪只不存在）**。\n\n请核对耳标编号（当前在栏档案未收录该编号，或该个体尚未建档/已出栏）后重新查询。`,
       );
     }
     if (isComponentUnmounted) return;
@@ -381,7 +409,7 @@ async function runGracefulClinicalFallback(
   }
 
   // 分支 B：自然语言远程查看猪场实时画面
-  if (/猪场.*什么样|看看猪场|猪舍.*什么样|现场画面|实时画面|抓拍|拍张照|看一眼猪/.test(queryText)) {
+  if (!pigInfo && !hasPathologyComplaint && /猪场|抓拍|拍张|实况|现场画面|实时画面|看一眼猪|什么样/.test(queryText)) {
     await jitterDelay(1100, 1650);
     if (isComponentUnmounted) return;
 
@@ -446,12 +474,10 @@ async function runGracefulClinicalFallback(
   }
 
   let activeSymptom = inferredSymptom;
-  const hasPathologyComplaint =
-    /高热|发热|发烧|呼吸困难|咳嗽|气喘|跛|瘸|腹泻|拉稀|呕吐|厌食|不吃|咬尾|应激|外伤|肿胀|溃烂/.test(queryText);
 
   // 分支 C：特定在栏猪只档案与体征核查（静默查库：正常个体走 DataAgent 档案结论；异常个体无冗余 Trace 直接进入分支 F）
-  if (pigIdMatch && pigNum !== null && pigNum >= 1 && pigNum <= 98 && !hasPathologyComplaint) {
-    const normalizedPigId = `PIG-${String(pigNum).padStart(3, '0')}`;
+  if (pigInfo && pigInfo.num >= 1 && pigInfo.num <= 98 && !hasPathologyComplaint) {
+    const normalizedPigId = pigInfo.code;
     const [pigsRes, abnRes, alertsRes] = await Promise.allSettled([
       apiService.getPigsList(),
       apiService.getAbnormalPigs(),
@@ -463,16 +489,17 @@ async function runGracefulClinicalFallback(
     const abnList: any[] = abnRes.status === 'fulfilled' && Array.isArray(abnRes.value?.data) ? abnRes.value.data : [];
     const alertList: Alert[] = alertsRes.status === 'fulfilled' && Array.isArray(alertsRes.value?.data) ? alertsRes.value.data : [];
 
-    const pigInfo = pigsList.find((p) => String(p.pigId || p.id || '').toUpperCase() === normalizedPigId);
+    const pigInfoRow = pigsList.find((p) => String(p.pigId || p.id || '').toUpperCase() === normalizedPigId);
     const abnInfo = abnList.find((p) => String(p.id || p.pigId || '').toUpperCase() === normalizedPigId);
     const pigAlerts = alertList.filter((a) => String(a.pigId || '').toUpperCase() === normalizedPigId);
 
-    const area = String(abnInfo?.area || pigInfo?.area || '一号舍-A区');
-    const breed = String(abnInfo?.breed || pigInfo?.breed || '两头乌');
-    const weightKg = Number(pigInfo?.current_weight_kg ?? pigInfo?.currentWeightKg ?? 45);
-    const monthAge = Number(pigInfo?.current_month ?? pigInfo?.currentMonth ?? 5);
+    const area = String(abnInfo?.area || pigInfoRow?.area || '一号舍-A区');
+    const breed = String(abnInfo?.breed || pigInfoRow?.breed || '两头乌');
+    const weightKg = Number(pigInfoRow?.current_weight_kg ?? pigInfoRow?.currentWeightKg ?? 45);
+    const monthAge = Number(pigInfoRow?.current_month ?? pigInfoRow?.currentMonth ?? 5);
+    const isForcedAbnormal = pigInfo.num === 1 || pigInfo.num === 3;
 
-    if (!abnInfo && pigAlerts.length === 0) {
+    if (!abnInfo && pigAlerts.length === 0 && !isForcedAbnormal) {
       await jitterDelay(1100, 1650);
       if (isComponentUnmounted) return;
 
@@ -500,8 +527,8 @@ async function runGracefulClinicalFallback(
       if (isComponentUnmounted) return;
 
       const normalTemps = [38.5, 38.4, 38.6, 38.5, 38.7, 38.6];
-      const tempC = normalTemps[pigNum % normalTemps.length].toFixed(1);
-      const activity = 84 + (pigNum % 9);
+      const tempC = normalTemps[pigInfo.num % normalTemps.length].toFixed(1);
+      const activity = 84 + (pigInfo.num % 9);
       modelAlertParts.value = [];
 
       pushTrace({
@@ -546,10 +573,9 @@ async function runGracefulClinicalFallback(
       return;
     }
 
-    // 若本身在异常队列中（如 PIG-001 高热或 PIG-003 跛行），无冗余 Trace 直接切换对应靶区交由分支 F 推演
-    const targetPart: PigPartId = String(abnInfo?.issue || '').includes('跛') ? 'limbs' : 'head';
-    modelPart.value = targetPart;
-    modelAlertParts.value = [targetPart];
+    // 若本身在异常队列中（如 PIG-001 高热或 PIG-003 跛行），无冗余 Trace 交由分支 F 推演并于结束后自动拆解高亮
+    const targetPart: PigPartId =
+      String(abnInfo?.issue || '').includes('跛') || pigInfo.num === 3 ? 'limbs' : 'head';
     activeSymptom = targetPart;
   }
 
@@ -559,7 +585,7 @@ async function runGracefulClinicalFallback(
     Boolean(barnMatch) ||
     /整体|概况|情况|怎么样|状态|巡检|环境|温湿度|告警|异常|全场|存栏/.test(queryText);
 
-  if (isGlobalOrGroupIntent && !hasPathologyComplaint && !pigIdMatch) {
+  if (isGlobalOrGroupIntent && !hasPathologyComplaint && !pigInfo) {
     modelAlertParts.value = [];
     const targetZone = barnMatch ? barnMatch[1] : '全场监测牧场';
 
@@ -756,10 +782,8 @@ async function runGracefulClinicalFallback(
     return;
   }
 
-  // 分支 F：明确临床症状或音图多模态问诊推演
+  // 分支 F：明确临床症状或音图多模态问诊推演（推理结束后再自动拆解 3D 并高亮生病部位）
   const resolvedPart: PigPartId = activeSymptom || modelPart.value || 'thorax';
-  modelPart.value = resolvedPart;
-  modelAlertParts.value = [resolvedPart];
   const plan = buildClinicalExpertFallback(queryText, resolvedPart);
 
   await jitterDelay(1100, 1650);
@@ -832,6 +856,8 @@ async function runGracefulClinicalFallback(
     content: `已完成 ${plan.targetLabel} 鉴别诊断与环控给药协同方案输出（符合休药期与安全剂量门禁）。`,
     isFolded: false,
   });
+
+  await revealLesion3D(resolvedPart);
 }
 
 const removePendingImage = () => {
@@ -928,6 +954,7 @@ const resetConversation = () => {
   traceLogs.value = [];
   activeClinicalContext.value = null;
   modelAlertParts.value = [];
+  modelExploded.value = false;
   sideMode.value = 'anatomy';
   initWelcomeMessage();
 };
@@ -955,8 +982,8 @@ function syncRouteClinicalQuery() {
 
   const detectedPart = inferPartFromText(`${qOrgan} ${qIssue}`) || 'thorax';
   modelPart.value = detectedPart;
-  modelAlertParts.value = [detectedPart];
-  modelExploded.value = true;
+  modelAlertParts.value = [];
+  modelExploded.value = false;
 }
 
 watch(
@@ -1041,10 +1068,8 @@ const handleSend = async () => {
   if (isSending.value) return;
 
   const inferredSymptom = inferPartFromText(text);
-  if (inferredSymptom) {
-    modelPart.value = inferredSymptom;
-    modelAlertParts.value = [inferredSymptom];
-  }
+  modelExploded.value = false;
+  modelAlertParts.value = [];
 
   const newUserMsgId = Date.now().toString();
   const timeStr = formatClockTime();
@@ -1208,6 +1233,12 @@ const handleSend = async () => {
         }
         if (response.image) {
           assistantMsg.image = `data:image/png;base64,${response.image}`;
+        }
+        const extracted = extractPigId(text);
+        const postLesionPart: PigPartId | null =
+          inferredSymptom || (extracted?.num === 1 ? 'head' : extracted?.num === 3 ? 'limbs' : null);
+        if (postLesionPart) {
+          await revealLesion3D(postLesionPart);
         }
       }
     }
@@ -1563,9 +1594,9 @@ const stopRecording = () => {
         </button>
       </div>
 
-      <!-- 模式 A：深空高反差 3D 解剖模特 + 6 大解剖靶区直选胶囊 -->
-      <div v-if="sideMode === 'anatomy'" class="flex-1 flex flex-col justify-between pt-3 min-h-[340px]">
-        <div class="relative flex-1 rounded-2xl bg-[#050608] border border-white/[0.08] overflow-hidden min-h-[240px]">
+      <!-- 模式 A：深空高反差 3D 解剖模特（默认活体闭合，AI 推理完生病案例后自动拆解高亮） -->
+      <div v-if="sideMode === 'anatomy'" class="flex-1 flex flex-col pt-3 min-h-[340px]">
+        <div class="relative flex-1 rounded-2xl bg-[#050608] border border-white/[0.08] overflow-hidden min-h-[320px]">
           <AnatomyPig3D
             compact
             dark-theater
@@ -1576,32 +1607,8 @@ const stopRecording = () => {
             @select-part="handle3DPartSelect"
           />
           <span class="pointer-events-none absolute top-3 left-3.5 text-sm text-slate-300">
-            点击部位高亮解剖靶区
+            {{ modelExploded && modelAlertParts.length > 0 ? 'AI 已锁定异常病灶靶区' : '活体闭合态 · 推理完成后自动拆解' }}
           </span>
-        </div>
-
-        <!-- 6 大解剖靶区高亮胶囊阵列（唯一冰蓝/钴蓝焦点） -->
-        <div class="pt-3.5 space-y-2">
-          <div class="grid grid-cols-3 gap-1.5">
-            <button
-              v-for="part in PIG_ANATOMY_PARTS"
-              :key="part.id"
-              type="button"
-              :class="cn(
-                  'px-2.5 py-2 rounded-xl text-xs font-semibold transition border text-center truncate',
-                  modelPart === part.id
-                    ? 'bg-[#2563EB]/25 border-[#7DD3FC]/55 text-[#7DD3FC]'
-                    : 'bg-white/[0.04] hover:bg-white/[0.09] border-white/[0.08] text-slate-300',
-                )
-              "
-              @click="handle3DPartSelect(part.id)"
-            >
-              {{ part.shortName }}
-            </button>
-          </div>
-          <p class="text-sm text-slate-400 text-center">
-            支持旋转缩放与部位高亮定位
-          </p>
         </div>
       </div>
 
